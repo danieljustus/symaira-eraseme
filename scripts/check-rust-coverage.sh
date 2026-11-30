@@ -20,6 +20,13 @@ if [[ ${#critical_files[@]} -eq 0 ]]; then
   printf 'No critical Rust files found; cannot establish coverage.\n' >&2
   exit 1
 fi
+# Test subprocesses that do not inherit LLVM_PROFILE_FILE write LLVM's default
+# profile into their working directory (#1373). They are not part of the report.
+remove_stray_profraw() {
+  find crates build -name '*.profraw' -type f -delete 2>/dev/null || true
+}
+remove_stray_profraw
+trap remove_stray_profraw EXIT
 coverage_json="${COVERAGE_FILE:-${RUNNER_TEMP:-${CARGO_TARGET_DIR:-target}}/rust-coverage.json}"
 mkdir -p "$(dirname "$coverage_json")"
 "$cargo_command" +1.98.1 llvm-cov --workspace --all-features --json \
