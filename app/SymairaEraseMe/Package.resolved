@@ -1,13 +1,13 @@
 {
-  "originHash" : "3eea8964af2990e8dd706dac8a79f29d76143e3d0675a82b6504c75a8199b0b1",
+  "originHash" : "ce6c16b3dac3733531e8150c1de69434a98eb4e665ea0dc8ca14ff6311cc5a38",
   "pins" : [
     {
       "identity" : "symaira-corekit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/danieljustus/symaira-corekit.git",
       "state" : {
-        "revision" : "d314b43572613ae6adacdcb40f2b67e40bfee19f",
-        "version" : "0.28.0"
+        "revision" : "8244ab337ca651047c3caa69f12e8429d6a40933",
+        "version" : "0.28.2"
       }
     }
   ],
