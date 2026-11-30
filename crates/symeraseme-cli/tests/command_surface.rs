@@ -23,6 +23,8 @@ mod post_cutover_1302;
 mod post_cutover_1366;
 #[path = "support/post_cutover_1374.rs"]
 mod post_cutover_1374;
+#[path = "support/post_cutover_1377.rs"]
+mod post_cutover_1377;
 
 #[path = "support/frozen_review_oracle.rs"]
 mod frozen_review_oracle;
@@ -964,7 +966,10 @@ fn frozen_command_surface_matches_phase_two_contract() {
             "operate-generate-report" => post_cutover_1366::report_text(&decode_base64(
                 case["stdout_base64"].as_str().unwrap(),
             )),
-            _ => decode_base64(case["stdout_base64"].as_str().unwrap()),
+            // Post-cutover registry update #1377: the `actioniq-eu` endpoint.
+            _ => post_cutover_1377::registry_update(&decode_base64(
+                case["stdout_base64"].as_str().unwrap(),
+            )),
         };
         // Post-cutover contract change #1303: the changed command descriptions.
         let expected_stdout = if id.starts_with("help-") || id == "operate-help" {
@@ -1203,7 +1208,9 @@ fn brokers_json_operations_match_source_bound_goldens() {
         );
         assert_eq!(
             output.stdout,
-            decode_base64(case["stdout_base64"].as_str().expect("stdout golden")),
+            post_cutover_1377::registry_update(&decode_base64(
+                case["stdout_base64"].as_str().expect("stdout golden")
+            )),
             "{id} stdout"
         );
         assert_eq!(

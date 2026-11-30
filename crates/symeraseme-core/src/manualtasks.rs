@@ -44,8 +44,12 @@ pub const FALLBACK_REASONS: [&str; 9] = [
 /// Completing such a task records the matching event, see [`complete`].
 pub const TICK_REASONS: [&str; 2] = ["reminder_due", "dpa_escalation_due"];
 
+/// A bounced request needs a new broker address (#1377). Completing the task
+/// records only the note: the person plans a new request themselves.
+pub const BOUNCE_REASON: &str = "endpoint_bounced";
+
 fn is_known_reason(reason: &str) -> bool {
-    FALLBACK_REASONS.contains(&reason) || TICK_REASONS.contains(&reason)
+    FALLBACK_REASONS.contains(&reason) || TICK_REASONS.contains(&reason) || reason == BOUNCE_REASON
 }
 
 /// The durable manual-fallback queue record.
@@ -437,6 +441,11 @@ pub fn instructions_for_reason(reason: &str, broker_name: &str) -> String {
         "dpa_escalation_due" => {
             return format!(
                 "{broker_name} has not answered within the legal deadline. Prepare a complaint to the data protection authority, then mark this task completed; that records the complaint as drafted."
+            );
+        }
+        BOUNCE_REASON => {
+            return format!(
+                "The erasure request to {broker_name} bounced: the address no longer accepts mail. Find {broker_name}'s current privacy contact, update the registry entry and plan a new request, then mark this task completed."
             );
         }
         _ => {}

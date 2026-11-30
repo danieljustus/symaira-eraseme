@@ -10,7 +10,7 @@ data_sensitivity: 3
 priority: medium
 opt_out:
 - type: email
-  endpoint: privacy@actioniq.com
+  endpoint: privacy@uniphore.com
   template: gdpr-art17
   locale: de
   required_fields:

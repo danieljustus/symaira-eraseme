@@ -55,6 +55,22 @@ pub fn classify_reply(
     profile: Option<&RedactionProfile>,
     llm: Option<&LlmCall<'_>>,
 ) -> ClassifyOutcome {
+    if is_permanent_bounce(&options.reply_subject, &options.reply_body) {
+        return ClassifyOutcome {
+            result: ClassificationResult {
+                classification: "bounce".to_owned(),
+                event_type: "BOUNCE".to_owned(),
+                confidence: 1.0,
+                summary: SummaryBytes::from_text(
+                    "Permanent delivery failure: the address does not accept mail",
+                ),
+                needs_human_review: false,
+                ..ClassificationResult::default()
+            },
+            error: None,
+            usage: UsageRecord::default(),
+        };
+    }
     let Some(llm) = llm else {
         let result = ClassificationResult {
             summary: SummaryBytes::from_text("Classifier not initialized"),
@@ -97,6 +113,48 @@ pub fn classify_reply(
             }
         }
     }
+}
+
+/// A delivery status notification for a permanent failure (#1377): a
+/// mail-system subject together with an SMTP 5.x.x status or a permanent
+/// failure phrase. It needs no model, and a missing model must not leave it
+/// unclassified, because only a recorded `BOUNCE` stops the reminders.
+pub fn is_permanent_bounce(subject: &str, body: &str) -> bool {
+    let subject = subject.to_lowercase();
+    let dsn_subject = [
+        "delivery status notification",
+        "undelivered mail",
+        "undeliverable",
+        "mail delivery failed",
+        "delivery failure",
+        "returned mail",
+        "unzustellbar",
+        "nicht zustellbar",
+    ]
+    .iter()
+    .any(|marker| subject.contains(marker));
+    if !dsn_subject {
+        return false;
+    }
+    let body = body.to_lowercase();
+    let permanent_status = body.as_bytes().windows(5).any(|window| {
+        window[0] == b'5'
+            && window[1] == b'.'
+            && window[2].is_ascii_digit()
+            && window[3] == b'.'
+            && window[4].is_ascii_digit()
+    });
+    permanent_status
+        || [
+            "failed permanently",
+            "does not exist",
+            "address not found",
+            "no such user",
+            "user unknown",
+            "unknown user",
+        ]
+        .iter()
+        .any(|marker| body.contains(marker))
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -516,4 +574,41 @@ fn render_context(
         context.jurisdictions = profile.jurisdictions.clone();
     }
     context
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_permanent_delivery_failure_is_a_bounce_without_the_model() {
+        // #1377: the corpus bounce and the web.de/Google DSN shape.
+        let corpus = include_str!("../../../tests/fixtures/broker_replies/bounce_no_mailbox.txt");
+        let (head, body) = corpus.split_once("\n\n").expect("headers");
+        let subject = head
+            .lines()
+            .find_map(|line| line.strip_prefix("Subject: "))
+            .expect("subject");
+        assert!(super::is_permanent_bounce(subject, body));
+        assert!(super::is_permanent_bounce(
+            "Delivery Status Notification (Failure)",
+            "Address not found. Your message wasn't delivered to privacy@actioniq.com"
+        ));
+        let outcome = super::classify_reply(
+            &super::ClassifyOptions {
+                reply_subject: subject.to_owned(),
+                reply_body: body.to_owned(),
+                ..super::ClassifyOptions::default()
+            },
+            None,
+            None,
+        );
+        assert_eq!(outcome.result.classification, "bounce");
+        assert_eq!(outcome.result.event_type, "BOUNCE");
+        // A delay notice or an out-of-office reply is no permanent failure.
+        assert!(!super::is_permanent_bounce(
+            "Delivery Status Notification (Delay)",
+            "Delivery incomplete. There was a temporary problem delivering your message."
+        ));
+        let ooto = include_str!("../../../tests/fixtures/broker_replies/autoresponder_ooto.txt");
+        assert!(!super::is_permanent_bounce("Out of office", ooto));
+    }
 }

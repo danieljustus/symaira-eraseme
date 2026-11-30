@@ -22,7 +22,11 @@ pub const RETIREMENT_SOURCE_REVISION: &str = "22615ae67325c581fbe60cb0f2d3d2b213
 
 #[allow(dead_code)]
 fn is_retired_source(name: &str) -> bool {
-    name.ends_with(".go")
+    // #1377: the retired Go binary embedded `registry/`; its observations were
+    // made with the registry of the retirement revision, which no broker-data
+    // change preceded. Post-cutover registry updates leave those inputs alone.
+    name.starts_with("registry/")
+        || name.ends_with(".go")
         || name.ends_with(".go.in")
         || name.ends_with(".gotmpl")
         || name == "go.mod"

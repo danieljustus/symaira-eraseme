@@ -36,6 +36,33 @@ unit must reproduce the recorded Go digest once their one changed line (`cd`
 and the wrapper path) is undone. Pinned by the three `tick_only` tests in
 `crates/symeraseme-engine/src/scheduler/install.rs`.
 
+## Post-cutover rule: registry data updates and bounced requests (2026-11-30, #1377)
+
+The retired Go binary embedded `registry/`, and every frozen observation was
+made with the registry of the retirement revision `22615ae`; no broker data
+changed between the cutover and this rule. Frozen readers bind their Go inputs
+through `go_source_pin::current_source`, which now serves `registry/**` from
+`22615ae` like the Go sources, so a post-cutover registry update does not
+count as source drift. The current product embeds the updated registry; a
+recorded output that shows a changed broker field goes through an explicit
+transform of exactly that field. First update: `actioniq-eu` moves from
+`privacy@actioniq.com` (Google DSN `5.1.3` NoSuchUser since Uniphore took
+ActionIQ over) to `privacy@uniphore.com`, the address in Uniphore's privacy
+notice of 2026-08-25 (Appendix B, EU).
+
+Go left a request in `BOUNCE` without any tick action, so it stalled silently.
+`tick` now emits `find_new_endpoint` for it and `apply_tick` queues one
+`endpoint_bounced` manual task (`HUMAN_ACTION_REQUIRED`, so later ticks do not
+repeat it; completion records only the note). `classify-reply` classifies a
+permanent delivery status notification (mail-system subject plus a 5.x.x
+status or a permanent failure phrase) as `bounce` without calling the model,
+because only a recorded `BOUNCE` stops the reminders; no frozen triage record
+contains such a message. A DSN that a provider files outside `INBOX` (web.de:
+`Unbekannt`) is seen with `poll-inbox --folders INBOX,Unbekannt`. Pinned by
+`a_bounced_request_queues_one_new_endpoint_task`
+(`crates/symeraseme-core/tests/tick_apply_contract.rs`) and
+`a_permanent_delivery_failure_is_a_bounce_without_the_model`.
+
 ## Post-cutover contract change: `plan execute` renders and sends the request letter (2026-11-30, #1376)
 
 Go's `realPlanCommand` injected neither `ExecuteOpts.Render` nor

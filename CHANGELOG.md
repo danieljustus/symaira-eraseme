@@ -2,6 +2,41 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `plan execute` and the MCP tool `plan_execute` render the request letter
+  from its template (German or English, subject from the letter's
+  `Betreff:`/`Subject:` line) instead of Go's placeholder, and a consented
+  live run sends it through the SMTP sender configured with
+  `SYMERASEME_SMTP_*`, recording `SENT` with the Message-ID (#1376).
+- `tick` turns a bounced request into one manual task `endpoint_bounced`
+  asking for the broker's current address, and `classify-reply` recognises a
+  permanent delivery failure (DSN with a 5.x.x status) as `bounce` without a
+  model (#1377).
+
+### Changed
+
+- ActionIQ (`actioniq-eu`) requests go to `privacy@uniphore.com`; the old
+  address bounces since Uniphore took ActionIQ over (#1377).
+- `schedule install` installs only the daily `tick`, with its wrapper and
+  working directory under the data directory, and removes `poll`/`rescan`
+  units of earlier releases; the old units could not run under launchd
+  (#1374).
+- The macOS CLI in the release archive is signed with the Developer ID and
+  the identifier `symeraseme`, so the Keychain permission survives upgrades.
+  A headless run (`SYMERASEME_HEADLESS=1`) fails after 10 seconds with
+  `identity: keychain access was not granted` instead of hanging (#1381).
+- CoreKit crates 0.28.2 (#1379).
+
+### Fixed
+
+- MCP handlers resolve the identity profile from their own configuration;
+  tests no longer reach the developer's real profile and keychain (#1380).
+- DMG packaging retries a busy `hdiutil detach` (#1372), and `make coverage`
+  removes the stray `*.profraw` files it leaves in the source tree (#1373).
+
 ## [v0.20.0] - 2026-11-30
 
 ### Added

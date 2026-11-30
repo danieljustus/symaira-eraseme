@@ -457,3 +457,53 @@ fn seed_golden_histories(store: &Store, now: OffsetDateTime) {
     }
     store.rebuild_all_states(500).expect("rebuild states");
 }
+
+/// #1377: a bounced request gets one task asking for the broker's current
+/// address instead of silently stopping, and later ticks do not repeat it.
+#[test]
+fn a_bounced_request_queues_one_new_endpoint_task() {
+    let tree = tempdir().expect("temp dir");
+    let store = Store::open(tree.path().join("db.sqlite")).expect("open store");
+    let now = pinned_now();
+    let request_id = Repository::new(&store)
+        .create_removal_request("broker-a", "email", "tick-contract", "DE", "", "")
+        .expect("create request");
+    for (event_type, days) in [(EventType::Sent, 30), (EventType::Bounce, 29)] {
+        store
+            .append_and_project(
+                request_id,
+                &event_type,
+                &Map::new(),
+                &Source::System,
+                now - Duration::days(days),
+            )
+            .expect("event");
+    }
+    let actions = tick(&store, now);
+    assert_eq!(actions.len(), 1, "{actions:?}");
+    assert_eq!(actions[0].action_type, "find_new_endpoint");
+    let outcomes = apply_tick(&store, &actions, now);
+    assert_eq!(
+        outcomes[0].event_type, "HUMAN_ACTION_REQUIRED",
+        "{outcomes:?}"
+    );
+    let task_id = outcomes[0].manual_task_id.expect("manual task");
+    let task = symeraseme_core::manualtasks::list(
+        &store,
+        &symeraseme_core::manualtasks::ListOpts {
+            status: Some("pending".to_owned()),
+            request_id: Some(request_id),
+        },
+    )
+    .expect("tasks")
+    .into_iter()
+    .find(|task| task.id == task_id)
+    .expect("pending task");
+    assert_eq!(task.reason, "endpoint_bounced");
+    assert!(
+        task.instructions.contains("bounced"),
+        "{}",
+        task.instructions
+    );
+    assert!(tick(&store, now).is_empty(), "the task is queued only once");
+}

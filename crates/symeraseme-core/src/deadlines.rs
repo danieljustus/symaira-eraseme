@@ -46,6 +46,7 @@ pub fn actions_for_candidate(
         "AWAITING_RESPONSE" => deadline(request, now, dry_run).into_iter().collect(),
         "OVERDUE" => dpa(request, now, dry_run).into_iter().collect(),
         "CONFIRMED" => rescan(request, now, dry_run).into_iter().collect(),
+        "BOUNCE" => vec![bounced(request, dry_run)],
         _ => Vec::new(),
     }
 }
@@ -100,6 +101,22 @@ fn reminder(request: &TickCandidate, now: OffsetDateTime, dry_run: bool) -> Opti
         ]),
         request_id: request.id,
     })
+}
+
+/// #1377: a hard bounce stops the reminders, and a person must find the
+/// broker's current address. Go left a `BOUNCE` request without any action.
+fn bounced(request: &TickCandidate, dry_run: bool) -> TickAction {
+    TickAction {
+        action_type: "find_new_endpoint".into(),
+        broker_id: request.broker_id.clone(),
+        campaign_id: request.campaign_id.clone(),
+        current_status: "BOUNCE".into(),
+        description: "The request bounced; find the broker's current address".into(),
+        dry_run,
+        event_type: "HUMAN_ACTION_REQUIRED".into(),
+        payload: Map::new(),
+        request_id: request.id,
+    }
 }
 
 fn deadline(request: &TickCandidate, now: OffsetDateTime, dry_run: bool) -> Option<TickAction> {
@@ -369,6 +386,7 @@ pub fn apply_tick(store: &Store, actions: &[TickAction], now: OffsetDateTime) ->
             let task_reason = match action.action_type.as_str() {
                 "send_reminder" => Some("reminder_due"),
                 "draft_dpa_complaint" => Some("dpa_escalation_due"),
+                "find_new_endpoint" => Some(crate::manualtasks::BOUNCE_REASON),
                 _ => None,
             };
             if let Some(reason) = task_reason {
