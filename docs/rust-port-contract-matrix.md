@@ -11,6 +11,25 @@ tracked separately in #1276. Historical rows below preserve what was measured
 and must not be edited to erase those observations. Remove a Windows-only
 fixture only after checking its replay and provenance consumers.
 
+## Post-cutover contract change: `schedule install` installs a runnable tick (2026-11-30, #1374)
+
+Go's `schedule install` wrote its wrappers to `./schedules` under the caller's
+working directory, `cd`ed into that directory and put the relative wrapper path
+into each launchd plist, systemd unit and crontab line; launchd starts agents in
+`/`, so none of them could run. It also installed `poll`, which never receives
+IMAP settings under launchd, systemd or cron, and `rescan`, which only repeats
+`tick`. The real install of the CLI and of the MCP tool `schedule_install` now
+calls `store::prepare_installed_schedule`: output directory
+`<data_dir>/schedules`, project directory `<data_dir>` and the engine flag
+`InstallOptions::tick_only`, which rejects a relative output directory, keeps
+only the tick files (`scheduler::install::retain_tick_only`, also for the
+crontab block) and unloads and removes stale `poll`/`rescan` units. The flag
+defaults to `false`, so the engine's Go install, status and uninstall records
+(`crates/symeraseme-engine/tests/scheduler_install_parity.rs`) are unchanged;
+`schedule install --dry-run`, `generate-scheduler` and their recorded bytes
+keep the full Go generator output. Pinned by the three `tick_only` tests in
+`crates/symeraseme-engine/src/scheduler/install.rs`.
+
 ## Post-cutover addition: sending due reminders (2026-11-30, #1375)
 
 Go's CLI and MCP never wired an email sender: `realPlanCommand` left

@@ -114,6 +114,11 @@ pub struct InstallOptions<'a> {
     pub xdg_config_home: Option<PathBuf>,
     /// Whether existing units may be replaced.
     pub replace_legacy: bool,
+    /// Install only the daily `tick` unit and remove stale `poll`/`rescan`
+    /// units (#1374). Go installs all three: `poll` has no IMAP settings under
+    /// launchd/systemd/cron and `rescan` only repeats `tick`. Requires an
+    /// absolute output directory, because the units start outside any project.
+    pub tick_only: bool,
     pub runner: Option<&'a dyn Runner>,
 }
 
@@ -125,6 +130,7 @@ impl<'a> InstallOptions<'a> {
             home_dir: None,
             xdg_config_home: None,
             replace_legacy: false,
+            tick_only: false,
             runner: None,
         }
     }
@@ -275,6 +281,31 @@ fn unit_short_names() -> [&'static str; 3] {
     ["symeraseme-tick", "symeraseme-poll", "symeraseme-rescan"]
 }
 
+/// The units a tick-only install leaves out and removes when present.
+const NON_TICK_UNITS: [&str; 2] = ["symeraseme-poll", "symeraseme-rescan"];
+
+/// Drops the `poll` and `rescan` wrappers, units and crontab entries from a
+/// generated file set, keeping everything the daily `tick` needs (#1374).
+pub fn retain_tick_only(files: &mut BTreeMap<String, String>) {
+    files.retain(|name, _| {
+        !name.contains("-poll")
+            && !name.contains(".poll.")
+            && !name.contains("-rescan")
+            && !name.contains(".rescan.")
+    });
+    if let Some(crontab) = files.get_mut("crontab.txt") {
+        *crontab = crontab
+            .split("\n\n")
+            .filter(|block| {
+                !NON_TICK_UNITS
+                    .iter()
+                    .any(|unit| block.contains(&format!("/{unit}.sh")))
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n");
+    }
+}
+
 /// Go's `ErrLegacyUnits` text.
 pub const ERR_LEGACY_UNITS: &str = "legacy scheduler units detected; replacement was not requested";
 
@@ -308,6 +339,14 @@ pub fn install(options: &InstallOptions<'_>) -> Result<InstallResult, SchedulerE
     if config.output_dir.is_empty() {
         config.output_dir = Config::default().output_dir;
     }
+    if options.tick_only && !Path::new(&config.output_dir).is_absolute() {
+        return Err(SchedulerError::ResolveOutputDirectory(io::Error::other(
+            format!(
+                "installed units need an absolute output directory, got {:?}",
+                config.output_dir
+            ),
+        )));
+    }
     let legacy = scan_legacy_python_units(home_str(options), Some(platform))?;
     let mut result = InstallResult {
         platform,
@@ -320,7 +359,10 @@ pub fn install(options: &InstallOptions<'_>) -> Result<InstallResult, SchedulerE
         return Err(SchedulerError::LegacyUnitsDetected);
     }
 
-    let generated = super::generate(&config)?;
+    let mut generated = super::generate(&config)?;
+    if options.tick_only {
+        retain_tick_only(&mut generated);
+    }
     let written = write_files(&config.output_dir, &generated)?;
     result.files = written
         .iter()
@@ -347,10 +389,18 @@ pub fn install(options: &InstallOptions<'_>) -> Result<InstallResult, SchedulerE
 
     let root = install_root(options, platform)?;
     fs::create_dir_all(&root).map_err(SchedulerError::CreateNativeUnitDirectory)?;
+    let units: &[&str] = if options.tick_only {
+        for short in NON_TICK_UNITS {
+            remove_native_unit(options, &root, platform, short)?;
+        }
+        &["symeraseme-tick"]
+    } else {
+        &unit_short_names()
+    };
     install_native_units(&generated, &root, &config.output_dir, platform)?;
 
     if platform == Platform::Launchd {
-        for short in unit_short_names() {
+        for &short in units {
             // Go reports the bare unit name in the failure, not the full path,
             // so the message stays comparable across install roots.
             let name = launchd_label(short) + ".plist";
@@ -367,7 +417,7 @@ pub fn install(options: &InstallOptions<'_>) -> Result<InstallResult, SchedulerE
     if let Err(source) = run(options, "systemctl", &["--user", "daemon-reload"]) {
         return Err(SchedulerError::SystemctlDaemonReload(source));
     }
-    for short in unit_short_names() {
+    for &short in units {
         let timer = format!("{short}.timer");
         if let Err(source) = run(options, "systemctl", &["--user", "enable", "--now", &timer]) {
             return Err(SchedulerError::EnableSystemdTimer {
@@ -558,42 +608,179 @@ pub fn uninstall(options: &InstallOptions<'_>) -> Result<(), SchedulerError> {
     }
 
     let root = install_root(options, platform)?;
-    if platform == Platform::Launchd {
-        for short in unit_short_names() {
-            let path = root.join(launchd_label(short) + ".plist");
-            let path_arg = path.to_string_lossy().to_string();
-            let _ = run(options, "launchctl", &["unload", &path_arg]);
-            match fs::remove_file(&path) {
-                Ok(()) => {}
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(source) => return Err(SchedulerError::RemoveNativeUnit { path, source }),
-            }
-        }
-        return Ok(());
-    }
-
     for short in unit_short_names() {
+        remove_native_unit(options, &root, platform, short)?;
+    }
+    if platform == Platform::Systemd {
+        let _ = run(options, "systemctl", &["--user", "daemon-reload"]);
+    }
+    Ok(())
+}
+
+/// Stops one launchd or systemd unit and removes its files; a missing unit is
+/// not an error.
+fn remove_native_unit(
+    options: &InstallOptions<'_>,
+    root: &Path,
+    platform: Platform,
+    short: &str,
+) -> Result<(), SchedulerError> {
+    let paths = if platform == Platform::Launchd {
+        let path = root.join(launchd_label(short) + ".plist");
+        let path_arg = path.to_string_lossy().to_string();
+        let _ = run(options, "launchctl", &["unload", &path_arg]);
+        vec![path]
+    } else {
         let timer = format!("{short}.timer");
         let _ = run(
             options,
             "systemctl",
             &["--user", "disable", "--now", &timer],
         );
-        for extension in [".service", ".timer"] {
-            let path = root.join(format!("{short}{extension}"));
-            match fs::remove_file(&path) {
-                Ok(()) => {}
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                Err(source) => return Err(SchedulerError::RemoveNativeUnit { path, source }),
-            }
+        vec![
+            root.join(format!("{short}.service")),
+            root.join(format!("{short}.timer")),
+        ]
+    };
+    for path in paths {
+        match fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(source) => return Err(SchedulerError::RemoveNativeUnit { path, source }),
         }
     }
-    let _ = run(options, "systemctl", &["--user", "daemon-reload"]);
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Recorder(Mutex<Vec<String>>);
+
+    impl Runner for Recorder {
+        fn run(&self, name: &str, args: &[&str]) -> io::Result<Vec<u8>> {
+            self.0
+                .lock()
+                .unwrap()
+                .push(format!("{name} {}", args.join(" ")));
+            Ok(Vec::new())
+        }
+    }
+
+    fn tick_only_options<'a>(
+        home: &Path,
+        output_dir: &str,
+        platform: Platform,
+        runner: &'a Recorder,
+    ) -> InstallOptions<'a> {
+        let mut options = InstallOptions::new(Config {
+            platform: Some(platform),
+            output_dir: output_dir.to_owned(),
+            project_dir: "/data/symeraseme".to_owned(),
+            binary_path: "/opt/homebrew/bin/symeraseme".to_owned(),
+            ..Config::default()
+        });
+        options.home_dir = Some(home.to_path_buf());
+        options.xdg_config_home = Some(home.join(".config"));
+        options.tick_only = true;
+        options.runner = Some(runner);
+        options
+    }
+
+    #[test]
+    fn tick_only_launchd_install_uses_absolute_paths_and_drops_stale_units() {
+        // #1374: launchd starts agents in `/`, so the plist must name the
+        // wrapper absolutely; poll/rescan are removed instead of installed.
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let agents = home.join("Library").join("LaunchAgents");
+        fs::create_dir_all(&agents).unwrap();
+        // A poll unit as the previous release installed it (relative wrapper).
+        let previous = super::super::launchd::generate(
+            &Config::default(),
+            "/opt/homebrew/bin/symeraseme",
+            "/checkout",
+            &[8],
+        );
+        fs::write(
+            agents.join("com.symeraseme.poll.plist"),
+            previous["com.symeraseme.poll.plist"].replace(WRAPPER_DIR_PLACEHOLDER, "./schedules"),
+        )
+        .unwrap();
+        let output = temp.path().join("data").join("schedules");
+        let runner = Recorder::default();
+        let options =
+            tick_only_options(&home, output.to_str().unwrap(), Platform::Launchd, &runner);
+        install(&options).expect("tick-only install");
+
+        let tick = fs::read_to_string(agents.join("com.symeraseme.tick.plist")).unwrap();
+        let wrapper = output.join("symeraseme-tick.sh");
+        assert!(tick.contains(&format!("<string>{}</string>", wrapper.display())));
+        assert!(!agents.join("com.symeraseme.poll.plist").exists());
+        assert!(!agents.join("com.symeraseme.rescan.plist").exists());
+        assert!(!output.join("symeraseme-poll.sh").exists());
+        let script = fs::read_to_string(&wrapper).unwrap();
+        assert!(script.contains("cd '/data/symeraseme'"));
+        let commands = runner.0.lock().unwrap().clone();
+        let tick_plist = agents.join("com.symeraseme.tick.plist");
+        assert_eq!(
+            commands,
+            vec![
+                format!(
+                    "launchctl unload {}",
+                    agents.join("com.symeraseme.poll.plist").display()
+                ),
+                format!(
+                    "launchctl unload {}",
+                    agents.join("com.symeraseme.rescan.plist").display()
+                ),
+                format!("launchctl unload {}", tick_plist.display()),
+                format!("launchctl load {}", tick_plist.display()),
+            ]
+        );
+    }
+
+    #[test]
+    fn tick_only_install_rejects_a_relative_output_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let runner = Recorder::default();
+        let options = tick_only_options(temp.path(), "./schedules", Platform::Launchd, &runner);
+        let error = install(&options).expect_err("relative output dir");
+        assert!(
+            error.to_string().contains("absolute output directory"),
+            "{error}"
+        );
+        assert!(runner.0.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn retain_tick_only_keeps_only_the_tick_crontab_entry() {
+        let mut files =
+            super::super::cron::generate(&Config::default(), "/bin/symeraseme", "/data", &[8]);
+        retain_tick_only(&mut files);
+        let names: Vec<&str> = files.keys().map(String::as_str).collect();
+        assert_eq!(
+            names,
+            vec![
+                "crontab.txt",
+                "install.sh",
+                "symeraseme-tick.sh",
+                "uninstall.sh"
+            ]
+        );
+        let crontab = &files["crontab.txt"];
+        assert!(crontab.contains("{wrapper_dir}/symeraseme-tick.sh"));
+        assert!(
+            !crontab.contains("poll") && !crontab.contains("rescan"),
+            "{crontab}"
+        );
+        assert!(crontab.starts_with("# Symaira EraseMe scheduled tasks\n"));
+        assert!(crontab.ends_with("# End Symaira EraseMe scheduled tasks\n"));
+    }
+
     #[test]
     fn missing_executable_matches_go_platform_wording() {
         assert_eq!(

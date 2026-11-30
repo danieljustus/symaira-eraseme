@@ -819,6 +819,10 @@ fn schedule_install(parsed: &Parsed) -> Outcome {
         }
         return Outcome::Stdout(b"success\n".to_vec());
     }
+    let mut options = options;
+    if let Err(error) = crate::store::prepare_installed_schedule(&mut options, &process_context()) {
+        return Outcome::Stderr(format!("{error}\n").into_bytes());
+    }
     if let Err(error) = install::install(&options) {
         return Outcome::Stderr(format!("{error}\n").into_bytes());
     }

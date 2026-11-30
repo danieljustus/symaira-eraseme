@@ -6,6 +6,24 @@ use symeraseme_core::identity::MasterKeyResolver;
 use symeraseme_core::storage::encryption::detect_version;
 use symeraseme_core::storage::{EncryptedStoreError, Store, open_configured, set_master_key};
 
+/// A real `schedule install` runs from launchd, systemd or cron, outside any
+/// checkout: install only the daily `tick`, with its wrappers and working
+/// directory under the data directory (#1374).
+pub(crate) fn prepare_installed_schedule(
+    options: &mut symeraseme_engine::scheduler::install::InstallOptions<'_>,
+    context: &ConfigContext,
+) -> Result<(), String> {
+    let storage = resolve_storage(context).map_err(|error| error.to_string())?;
+    options.config.output_dir = storage
+        .data_dir
+        .join("schedules")
+        .to_string_lossy()
+        .into_owned();
+    options.config.project_dir = storage.data_dir.to_string_lossy().into_owned();
+    options.tick_only = true;
+    Ok(())
+}
+
 pub(crate) fn open(context: &ConfigContext) -> Result<Store, String> {
     let storage = resolve_storage(context).map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&storage.db_dir)

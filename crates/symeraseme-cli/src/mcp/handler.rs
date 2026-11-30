@@ -992,6 +992,16 @@ impl ContractHandler {
         let mut options = scheduler::install::InstallOptions::new(config);
         options.platform_name = Some(get_str(arguments, "platform", ""));
         options.replace_legacy = get_bool(arguments, "replace_legacy", false);
+        let context = self.config.clone().unwrap_or_else(|| {
+            ConfigContext::new(
+                std::env::var_os("HOME")
+                    .map(PathBuf::from)
+                    .unwrap_or_default(),
+                self.workspace_root.clone(),
+                std::env::vars().collect(),
+            )
+        });
+        crate::store::prepare_installed_schedule(&mut options, &context).map_err(ToolError)?;
         let result =
             scheduler::install::install(&options).map_err(|error| ToolError(error.to_string()))?;
         let legacy = result
