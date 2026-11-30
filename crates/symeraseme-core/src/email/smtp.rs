@@ -19,10 +19,6 @@ pub struct EmailMessage {
     pub body: String,
     pub cc: String,
     pub bcc: String,
-    /// Message-ID this message answers. When set, `In-Reply-To` and
-    /// `References` carry it so the recipient's mail client threads the reply
-    /// with the original; empty leaves the MIME bytes unchanged.
-    pub in_reply_to: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +59,22 @@ pub fn build_mime_at(
     local_offset: UtcOffset,
     message_id: &str,
 ) -> Result<(Vec<u8>, String), SmtpError> {
+    build_reply_mime_at(message, "", from, now, local_offset, message_id)
+}
+
+/// [`build_mime_at`] for a reply: a non-empty `in_reply_to` Message-ID is
+/// written to `In-Reply-To` and `References`, so the recipient's mail client
+/// threads the reply with the original (#1375). `EmailMessage` keeps its
+/// fields, so code built against them, such as the retired Go comparators a
+/// dependency capture compiles, stays valid.
+pub fn build_reply_mime_at(
+    message: &EmailMessage,
+    in_reply_to: &str,
+    from: &str,
+    now: OffsetDateTime,
+    local_offset: UtcOffset,
+    message_id: &str,
+) -> Result<(Vec<u8>, String), SmtpError> {
     if from.trim().is_empty() {
         return Err(SmtpError::MissingFrom);
     }
@@ -96,9 +108,9 @@ pub fn build_mime_at(
             .expect("timestamp fields are in range"),
     );
     write_header(&mut mime, "Message-ID", &message_id);
-    if !message.in_reply_to.is_empty() {
-        write_header(&mut mime, "In-Reply-To", &message.in_reply_to);
-        write_header(&mut mime, "References", &message.in_reply_to);
+    if !in_reply_to.is_empty() {
+        write_header(&mut mime, "In-Reply-To", in_reply_to);
+        write_header(&mut mime, "References", in_reply_to);
     }
     write_header(&mut mime, "MIME-Version", "1.0");
     write_header(
@@ -138,7 +150,21 @@ pub fn send_message_at(
     message_id: &str,
     transport: &dyn SmtpTransport,
 ) -> Result<String, SmtpError> {
-    let (raw, message_id) = build_mime_at(message, from, now, local_offset, message_id)?;
+    send_reply_at(message, "", from, now, local_offset, message_id, transport)
+}
+
+/// [`send_message_at`] for a reply; see [`build_reply_mime_at`].
+pub fn send_reply_at(
+    message: &EmailMessage,
+    in_reply_to: &str,
+    from: &str,
+    now: OffsetDateTime,
+    local_offset: UtcOffset,
+    message_id: &str,
+    transport: &dyn SmtpTransport,
+) -> Result<String, SmtpError> {
+    let (raw, message_id) =
+        build_reply_mime_at(message, in_reply_to, from, now, local_offset, message_id)?;
     transport
         .send(recipients(message).as_deref(), &raw)
         .map_err(SmtpError::Transport)?;

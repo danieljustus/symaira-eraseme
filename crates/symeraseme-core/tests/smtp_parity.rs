@@ -24,7 +24,6 @@ fn message(case: &Value) -> EmailMessage {
         body: source["Body"].as_str().unwrap_or_default().to_owned(),
         cc: source["CC"].as_str().unwrap_or_default().to_owned(),
         bcc: source["BCC"].as_str().unwrap_or_default().to_owned(),
-        in_reply_to: String::new(),
     }
 }
 
@@ -175,7 +174,6 @@ fn empty_message_id_uses_go_shaped_random_id_and_boundary() {
         body: "body".to_owned(),
         cc: String::new(),
         bcc: String::new(),
-        in_reply_to: String::new(),
     };
     let now = symeraseme_core::timeutil::parse_rfc3339("2026-08-31T12:00:00Z").unwrap();
     let (raw, message_id) =

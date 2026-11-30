@@ -16,7 +16,7 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value, json};
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::email::smtp::{EmailMessage, SmtpTransport, send_message_at};
+use crate::email::smtp::{EmailMessage, SmtpTransport, send_reply_at};
 use crate::identity::Profile;
 use crate::manualtasks;
 use crate::storage::{EventType, Repository, Store};
@@ -296,10 +296,17 @@ pub fn send(
         body: draft.body.clone(),
         cc: String::new(),
         bcc: String::new(),
-        in_reply_to: draft.in_reply_to.clone(),
     };
-    let message_id = send_message_at(&message, from, now, local_offset, "", transport)
-        .map_err(|error| ReminderError::Send(error.to_string()))?;
+    let message_id = send_reply_at(
+        &message,
+        &draft.in_reply_to,
+        from,
+        now,
+        local_offset,
+        "",
+        transport,
+    )
+    .map_err(|error| ReminderError::Send(error.to_string()))?;
     let mut details = Map::new();
     details.insert("message_id".to_owned(), json!(message_id));
     details.insert("to".to_owned(), json!(draft.to));
