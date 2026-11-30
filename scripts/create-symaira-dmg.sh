@@ -42,9 +42,23 @@ RW_DMG="$WORK_DIR/installer-rw.dmg"
 MOUNT_DIR=""
 DEVICE=""
 
+# Finder can still hold the volume after the layout script, so detach
+# retries and forces the last attempt (#1372). Errors stay visible.
+detach_device() {
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if hdiutil detach "$1" >/dev/null; then
+      return 0
+    fi
+    echo "hdiutil detach $1 failed (attempt $attempt); retrying" >&2
+    sleep 2
+  done
+  hdiutil detach "$1" -force
+}
+
 cleanup() {
   if [ -n "$DEVICE" ]; then
-    hdiutil detach "$DEVICE" -quiet 2>/dev/null || true
+    hdiutil detach "$DEVICE" -force >/dev/null 2>&1 || true
   fi
   rm -rf "$WORK_DIR"
 }
@@ -56,7 +70,6 @@ ln -s /Applications "$STAGE_DIR/Applications"
 cp "$BACKGROUND_PATH" "$STAGE_DIR/.background/symaira-dmg-background.png"
 
 hdiutil create \
-  -quiet \
   -fs HFS+ \
   -format UDRW \
   -volname "$VOL_NAME" \
@@ -97,9 +110,9 @@ end tell
 APPLESCRIPT
 
 sync
-hdiutil detach "$DEVICE" -quiet
+detach_device "$DEVICE"
 DEVICE=""
 
 rm -f "$DMG_PATH"
-hdiutil convert -quiet "$RW_DMG" -format UDZO -imagekey zlib-level=9 -o "$DMG_PATH"
+hdiutil convert "$RW_DMG" -format UDZO -imagekey zlib-level=9 -o "$DMG_PATH"
 echo "Created $DMG_PATH"
