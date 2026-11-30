@@ -321,7 +321,7 @@ pub fn send(
 }
 
 /// Splits a leading `Betreff:` / `Subject:` line off a rendered letter.
-fn split_subject(rendered: &str) -> (String, String) {
+pub(crate) fn split_subject(rendered: &str) -> (String, String) {
     let (first, rest) = rendered.split_once('\n').unwrap_or((rendered, ""));
     for prefix in ["Betreff:", "Subject:"] {
         if let Some(subject) = first.strip_prefix(prefix) {

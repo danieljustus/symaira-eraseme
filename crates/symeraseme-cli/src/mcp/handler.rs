@@ -711,9 +711,9 @@ impl ContractHandler {
     }
 
     /// Go's non-interactive `execute`: require explicit consent for live
-    /// execution, then dispatch through the core executor with no email sender
-    /// or browser executor configured. Web forms can create manual tasks; no
-    /// request can reach a network adapter.
+    /// execution, then dispatch through the core executor. Letters are
+    /// rendered from their templates and sent through SMTP when
+    /// `SYMERASEME_SMTP_*` is set (#1376); web forms create manual tasks.
     fn execute_campaign(&self, arguments: &Map<String, Value>) -> Result<Value, ToolError> {
         self.with_open_store(|store| {
             let dry_run = get_bool(arguments, "dry_run", false);
@@ -731,18 +731,36 @@ impl ContractHandler {
                 .as_ref()
                 .map(|profile| profile.as_ref())
                 .map_err(String::as_str);
+            let now = self.recorded_instant()?;
+            let renderer = campaign::letter_renderer(&brokers);
+            // #1376: as in the CLI, a live run sends through SMTP when it is
+            // configured; the consent check above already ran.
+            let smtp = if dry_run {
+                None
+            } else {
+                load_smtp_config().map_err(ToolError)?.map(|config| {
+                    let from = config.from.clone();
+                    (NetSmtpTransport::new(config), from)
+                })
+            };
+            let sender = smtp
+                .as_ref()
+                .map(|(transport, from)| campaign::smtp_sender(transport, from, now));
             let result = campaign::execute_campaign(
                 store,
                 &get_str(arguments, "campaign_id", ""),
                 &campaign::ExecuteOpts {
                     account: get_str(arguments, "account", ""),
                     dry_run,
-                    email_sender: None,
+                    email_sender: sender
+                        .as_ref()
+                        .map(|sender| sender as &campaign::EmailSender<'_>),
                     brokers: &brokers,
+                    renderer: Some(&renderer),
                 },
                 profile,
                 get_int(arguments, "batch_size", 5),
-                self.recorded_instant()?,
+                now,
             )
             .map_err(|error| ToolError(error.to_string()))?;
             Ok(Value::Object(result))

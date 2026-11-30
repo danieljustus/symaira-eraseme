@@ -1104,9 +1104,9 @@ fn plan_show(parsed: &Parsed) -> Outcome {
 /// `plan execute` — Go's `realPlanCommand`'s `execute`.
 ///
 /// Go gates a non-dry run behind a consent token, then builds a web-form
-/// adapter with no `FormExecutor` and leaves the email sender nil, so no branch
-/// of this command can reach the network. [`campaign::ExecuteOpts`] carries no
-/// adapters at all, which keeps that true by construction.
+/// adapter with no `FormExecutor` and leaves the email sender nil. Since #1376
+/// the letters are rendered from their templates and a live run sends them
+/// through the SMTP sender configured with `SYMERASEME_SMTP_*`.
 fn plan_execute(parsed: &Parsed) -> Outcome {
     let campaign_id = string_flag(parsed, "campaign");
     if campaign_id.is_empty() {
@@ -1126,18 +1126,42 @@ fn plan_execute(parsed: &Parsed) -> Outcome {
             Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
         };
         let profile = planning_profile(parsed);
+        let now = now_utc();
+        let renderer = campaign::letter_renderer(&brokers);
+        // #1376: a live run sends through SMTP when SYMERASEME_SMTP_* is set;
+        // without it email requests keep Go's "email_sender is required".
+        let smtp = if dry_run {
+            None
+        } else {
+            match symeraseme_core::email::config::load_smtp_config() {
+                Ok(config) => config.map(|config| {
+                    let from = config.from.clone();
+                    (
+                        symeraseme_core::email::smtp::NetSmtpTransport::new(config),
+                        from,
+                    )
+                }),
+                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+            }
+        };
+        let sender = smtp
+            .as_ref()
+            .map(|(transport, from)| campaign::smtp_sender(transport, from, now));
         let result = match campaign::execute_campaign(
             store,
             &campaign_id,
             &campaign::ExecuteOpts {
                 account: string_flag(parsed, "account"),
                 dry_run,
-                email_sender: None,
+                email_sender: sender
+                    .as_ref()
+                    .map(|sender| sender as &campaign::EmailSender<'_>),
                 brokers: &brokers,
+                renderer: Some(&renderer),
             },
             profile.as_ref().map(Option::as_ref).map_err(String::as_str),
             int_flag(parsed, "batch-size", 5),
-            now_utc(),
+            now,
         ) {
             Ok(result) => result,
             Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),

@@ -27,8 +27,40 @@ crontab block) and unloads and removes stale `poll`/`rescan` units. The flag
 defaults to `false`, so the engine's Go install, status and uninstall records
 (`crates/symeraseme-engine/tests/scheduler_install_parity.rs`) are unchanged;
 `schedule install --dry-run`, `generate-scheduler` and their recorded bytes
-keep the full Go generator output. Pinned by the three `tick_only` tests in
+keep the full Go generator output. The frozen CLI records
+`install-launchd-without-launchctl` and `install-launchd-replaces-python-legacy`
+(`refresh-13ddc6a4/services`) go through
+`crates/symeraseme-cli/tests/support/post_cutover_1374.rs`: the three unchanged
+files keep their Go digest under the new directory, and the tick wrapper and
+unit must reproduce the recorded Go digest once their one changed line (`cd`
+and the wrapper path) is undone. Pinned by the three `tick_only` tests in
 `crates/symeraseme-engine/src/scheduler/install.rs`.
+
+## Post-cutover contract change: `plan execute` renders and sends the request letter (2026-11-30, #1376)
+
+Go's `realPlanCommand` injected neither `ExecuteOpts.Render` nor
+`ExecuteOpts.Email`, so `plan execute` previewed the placeholder
+`[template <id> — <broker> / <name>]` with the subject
+`Data Deletion Request — <broker_id>` and could not send. `ExecuteOpts` gains
+`renderer` (Go's `Render`); the CLI and the MCP tool `plan_execute` pass
+`campaign::letter_renderer`, which renders the request's `template_id` with the
+identity profile and the registry broker's name and website and takes the
+subject from the letter's `Betreff:`/`Subject:` line. A live run also gets
+`campaign::smtp_sender` when `SYMERASEME_SMTP_*` is configured, after the
+unchanged consent gate; `SENT` records the Message-ID. Without SMTP the email
+branch keeps Go's `email_sender is required` failure, so the frozen
+`plan-processes` `senderless-email` records are unchanged. `renderer: None`
+keeps Go's placeholder, so the core SMTP campaign replay
+(`crates/symeraseme-core/tests/campaign_smtp.rs`, which injects its own sender
+and no renderer) is unchanged too. The `command_surface` plan test now expects
+the CCPA letter. Pinned by `plan_execute_renders_and_sends_the_request_letter`
+(`crates/symeraseme-cli/tests/manual_tasks_send_process.rs`, real CLI process
+and local SMTP server).
+
+The reply header of #1375 moved out of `EmailMessage` into
+`email::smtp::build_reply_mime_at`/`send_reply_at`: the retired comparator
+`campaign_smtp.rs` that a dependency capture compiles builds `EmailMessage`
+with its five Go-era fields (capture run `46491151425` failed with E0063).
 
 ## Post-cutover addition: sending due reminders (2026-11-30, #1375)
 

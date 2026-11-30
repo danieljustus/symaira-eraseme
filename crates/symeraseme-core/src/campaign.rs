@@ -431,6 +431,87 @@ pub struct ExecuteOpts<'a> {
     /// The registry the web-form adapter previews against, as
     /// `realPlanCommand` passes `loadRegistry()` to `NewWebFormAdapter`.
     pub brokers: &'a [Broker],
+    /// Go's `ExecuteOpts.Render`. `None` keeps Go's `defaultRenderer`
+    /// placeholder and fixed subject; the CLI and MCP pass
+    /// [`letter_renderer`] (#1376).
+    pub renderer: Option<&'a Renderer<'a>>,
+}
+
+/// Renders the letter of one email request:
+/// `(template_id, profile, broker_id) -> (subject, body)`.
+pub type Renderer<'a> = dyn Fn(&str, &Profile, &str) -> Result<(String, String), String> + 'a;
+
+/// An [`EmailSender`] over SMTP (#1376): sends each letter from `from`
+/// through `transport` and returns its Message-ID for the `SENT` event.
+pub fn smtp_sender<'a>(
+    transport: &'a dyn crate::email::smtp::SmtpTransport,
+    from: &'a str,
+    now: OffsetDateTime,
+) -> impl Fn(&str, &str, &str) -> Result<Map<String, Value>, String> + 'a {
+    move |to, subject, body| {
+        let message = crate::email::smtp::EmailMessage {
+            to: to.to_owned(),
+            subject: subject.to_owned(),
+            body: body.to_owned(),
+            cc: String::new(),
+            bcc: String::new(),
+        };
+        let message_id = crate::email::smtp::send_message_at(
+            &message,
+            from,
+            now,
+            time::UtcOffset::UTC,
+            "",
+            transport,
+        )
+        .map_err(|error| error.to_string())?;
+        let mut result = Map::new();
+        result.insert("message_id".to_owned(), json!(message_id));
+        Ok(result)
+    }
+}
+
+/// The request letter renderer (#1376): renders the request's template with
+/// the identity profile and the registry's broker name and website, and takes
+/// the subject from the letter's `Betreff:`/`Subject:` line.
+pub fn letter_renderer(
+    brokers: &[Broker],
+) -> impl Fn(&str, &Profile, &str) -> Result<(String, String), String> + '_ {
+    move |template_id, profile, broker_id| {
+        let broker = brokers.iter().find(|broker| broker.id == broker_id);
+        let context = crate::templating::RenderContext {
+            full_name: profile.full_name.clone(),
+            name_variants: profile.name_variants.clone(),
+            date_of_birth: profile.date_of_birth.clone(),
+            addresses: profile
+                .addresses
+                .iter()
+                .map(|address| crate::templating::Address {
+                    street: address.street.clone(),
+                    city: address.city.clone(),
+                    postal_code: address.postal_code.clone(),
+                    country: address.country.clone(),
+                })
+                .collect(),
+            email_addresses: profile.email_addresses.clone(),
+            phone_numbers: profile.phone_numbers.clone(),
+            jurisdictions: profile.jurisdictions.clone(),
+            broker_name: broker.map_or_else(|| broker_id.to_owned(), |broker| broker.name.clone()),
+            broker_website: broker
+                .map(|broker| broker.website.clone())
+                .unwrap_or_default(),
+            ..crate::templating::RenderContext::default()
+        };
+        let rendered = crate::templating::render(template_id, &context)
+            .map_err(|error| format!("render {template_id}: {error}"))?;
+        let (subject, body) = crate::reminders::split_subject(&rendered);
+        if subject.is_empty() {
+            return Err(format!(
+                "render {template_id}: the letter has no subject line"
+            ));
+        }
+        Ok((subject, body))
+    }
 }
 
 #[derive(Debug)]
@@ -611,8 +692,18 @@ fn execute_email_request(
         )));
     }
 
-    let rendered = default_renderer(template_id, profile, broker_name);
-    let subject = format!("Data Deletion Request — {broker_name}");
+    let (subject, rendered) = match opts.renderer {
+        Some(render) => render(template_id, profile, broker_name).map_err(|message| {
+            ExecuteError::EmailSend {
+                request_id,
+                message,
+            }
+        })?,
+        None => (
+            format!("Data Deletion Request — {broker_name}"),
+            default_renderer(template_id, profile, broker_name),
+        ),
+    };
     if opts.dry_run {
         let mut out = Map::new();
         out.insert("success".to_owned(), json!(true));

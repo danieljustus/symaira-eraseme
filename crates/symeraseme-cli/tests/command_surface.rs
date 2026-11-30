@@ -21,6 +21,8 @@ mod manual_tasks_send;
 mod post_cutover_1302;
 #[path = "support/post_cutover_1366.rs"]
 mod post_cutover_1366;
+#[path = "support/post_cutover_1374.rs"]
+mod post_cutover_1374;
 
 #[path = "support/frozen_review_oracle.rs"]
 mod frozen_review_oracle;
@@ -1632,6 +1634,25 @@ fn schedule_commands_match_the_go_oracle() {
 
         let expected_files: std::collections::BTreeMap<String, String> =
             serde_json::from_value(case["files"].clone()).expect("files shape");
+        // Post-cutover contract change #1374: a real install writes only the
+        // tick wrapper and unit, under the data directory.
+        let expected_files = if matches!(
+            id,
+            "install-launchd-without-launchctl" | "install-launchd-replaces-python-legacy"
+        ) {
+            post_cutover_1374::launchd_install_files(&expected_files, |relative| {
+                let data = fs::read(case_root.join(relative)).unwrap_or_default();
+                fold_volatile(
+                    &String::from_utf8_lossy(&data),
+                    &case_root,
+                    &case_root,
+                    &resolved_binary,
+                )
+                .into_bytes()
+            })
+        } else {
+            expected_files
+        };
         assert_eq!(
             hash_tree(&case_root, &case_root, &resolved_binary),
             expected_files,
@@ -2228,8 +2249,8 @@ fn plan_populated_paths_match_the_go_bodies() {
     assert_eq!(all["campaign_id"], "all");
     assert_eq!(all["total"], 3);
 
-    // `execute --dry-run` previews both channels. The email branch renders Go's
-    // placeholder body, because `realPlanCommand` injects no renderer.
+    // `execute --dry-run` previews both channels. Since #1376 the email branch
+    // renders the request's letter; Go's `realPlanCommand` rendered a placeholder.
     let executed = json_stdout(&plan(&[
         "--output",
         "json",
@@ -2247,13 +2268,15 @@ fn plan_populated_paths_match_the_go_bodies() {
     assert_eq!(results[0]["success"], true);
     assert_eq!(results[0]["dry_run"], true);
     assert_eq!(results[0]["to"], "privacy@aa.example");
-    // Go reads `req["broker_id"]` into `brokerName`, so the id is what reaches
-    // the subject line and the rendered body.
-    assert_eq!(results[0]["subject"], "Data Deletion Request — aa-mail-us");
+    // The subject is the letter's `Subject:` line, the body the rest of it.
     assert_eq!(
-        results[0]["body"],
-        "[template ccpa-deletion.en.md.j2 — aa-mail-us / Jane Doe]"
+        results[0]["subject"],
+        "Request to delete personal information under CCPA"
     );
+    let body = results[0]["body"].as_str().expect("letter body");
+    assert!(body.contains("Jane Doe"), "{body}");
+    assert!(!body.starts_with("Subject:"), "{body}");
+    assert!(!body.contains("[template "), "{body}");
     assert_eq!(results[1]["success"], true);
     assert_eq!(results[1]["broker_id"], "zz-form-us");
     assert_eq!(results[1]["url"], "https://zz.example/optout");

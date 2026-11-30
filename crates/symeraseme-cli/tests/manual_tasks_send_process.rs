@@ -1,6 +1,7 @@
 //! `manual-tasks send` end to end (#1375): a real CLI process ticks a due
 //! request, previews the reminder, refuses to send without consent and then
 //! sends it through a local SMTP server, threaded to the original request.
+//! `plan execute` (#1376) sends a planned request's letter the same way.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -316,4 +317,138 @@ fn reminder_is_previewed_gated_and_sent_as_a_threaded_reply() {
         !again.status.success(),
         "a completed task is not sent twice"
     );
+}
+
+/// #1376: `plan execute` previews the real German letter and a consented run
+/// sends it through SMTP and records `SENT` with the Message-ID.
+#[test]
+fn plan_execute_renders_and_sends_the_request_letter() {
+    let root = tempfile::tempdir().expect("temp dir");
+    let sandbox = Sandbox {
+        home: root.path().join("home"),
+        data: root.path().join("data"),
+        cwd: root.path().join("cwd"),
+        _root: root,
+    };
+    for directory in [&sandbox.home, &sandbox.data, &sandbox.cwd] {
+        fs::create_dir_all(directory).expect("sandbox directory");
+    }
+    ok(&run(
+        &sandbox,
+        &[
+            "init-profile",
+            "--full-name",
+            "Erika Example",
+            "--email",
+            "erika@example.test",
+        ],
+        None,
+    ));
+    let store = Store::open(sandbox.data.join("symeraseme.db")).expect("store");
+    let repository = Repository::new(&store);
+    repository
+        .create_campaign("letters", "initial", "")
+        .expect("campaign");
+    let request = repository
+        .create_removal_request(
+            "broker-a",
+            "email",
+            "letters",
+            "DE",
+            "gdpr-art17.de.md.j2",
+            "",
+        )
+        .expect("request");
+    store
+        .append_and_project(
+            request,
+            &EventType::Planned,
+            &object(json!({
+                "broker_name": "Broker A",
+                "channel": "email",
+                "endpoint": BROKER_ADDRESS,
+                "template": "gdpr-art17.de.md.j2",
+                "locale": "de",
+                "expected_response_days": 30
+            })),
+            &Source::System,
+            OffsetDateTime::now_utc(),
+        )
+        .expect("planned");
+    drop(store);
+
+    let preview = ok(&run(
+        &sandbox,
+        &[
+            "--output",
+            "json",
+            "plan",
+            "execute",
+            "--campaign",
+            "letters",
+            "--dry-run",
+        ],
+        None,
+    ));
+    let preview: Value = serde_json::from_str(&preview).expect("preview JSON");
+    let letter = &preview["results"][0];
+    assert_eq!(letter["subject"], "Löschungsantrag gemäß Art. 17 DSGVO");
+    assert_eq!(letter["to"], BROKER_ADDRESS);
+    let body = letter["body"].as_str().expect("body");
+    assert!(body.starts_with("Sehr geehrte Damen und Herren,"), "{body}");
+    assert!(
+        body.contains("hiermit beantrage ich, Erika Example,"),
+        "{body}"
+    );
+
+    let token = symeraseme_core::identity::ConsentStore::new(&sandbox.data)
+        .issue_token("execute", 600)
+        .expect("consent token");
+    let (port, server) = smtp_server();
+    let sent = ok(&run(
+        &sandbox,
+        &[
+            "--output",
+            "json",
+            "plan",
+            "execute",
+            "--campaign",
+            "letters",
+            "--consent",
+            &token,
+        ],
+        Some(port),
+    ));
+    let sent: Value = serde_json::from_str(&sent).expect("execute JSON");
+    let result = &sent["results"][0];
+    assert_eq!(result["success"], true, "{sent}");
+    let message_id = result["result"]["message_id"]
+        .as_str()
+        .expect("message id")
+        .to_owned();
+
+    let transcript = server.join().expect("SMTP server");
+    assert!(transcript.contains(&"RCPT TO:<privacy@broker.test>\r\n".to_owned()));
+    assert!(transcript.contains(&format!("Message-ID: {message_id}\r\n")));
+    assert!(
+        transcript.iter().any(|line| line.starts_with("Subject: ")),
+        "{transcript:?}"
+    );
+    assert!(
+        transcript
+            .iter()
+            .any(|line| line.contains("hiermit beantrage ich, Erika Example,")),
+        "{transcript:?}"
+    );
+
+    let store = Store::open(sandbox.data.join("symeraseme.db")).expect("store");
+    let events = Repository::new(&store)
+        .get_events(request, 0)
+        .expect("events");
+    let sent_event = events
+        .iter()
+        .rfind(|event| event.event_type == EventType::Sent)
+        .expect("SENT");
+    assert_eq!(sent_event.payload["message_id"], message_id);
+    assert_eq!(sent_event.payload["to"], BROKER_ADDRESS);
 }
