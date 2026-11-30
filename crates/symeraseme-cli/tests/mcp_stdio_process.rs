@@ -4,6 +4,8 @@
 mod go_source_pin;
 #[path = "support/post_cutover_1295.rs"]
 mod post_cutover_1295;
+#[path = "support/post_cutover_1374.rs"]
+mod post_cutover_1374;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -632,25 +634,44 @@ fn scheduler_tools_match_source_bound_go_with_private_crontab() {
         .unwrap()
         .replace(canonical_root.to_string_lossy().as_ref(), "<SCHEDULE_ROOT>")
         .replace(root.to_string_lossy().as_ref(), "<SCHEDULE_ROOT>");
+    // Post-cutover contract change #1374: only the daily tick, with its
+    // wrappers under `<data_dir>/schedules`.
     let expected = cases
         .iter()
-        .map(|case| case["response"].as_str().unwrap())
+        .map(|case| {
+            let response = case["response"].as_str().unwrap();
+            if case["request"]
+                .as_str()
+                .unwrap()
+                .contains("\"name\":\"schedule_install\"")
+            {
+                post_cutover_1374::mcp_install_response(
+                    response,
+                    "<SCHEDULE_ROOT>",
+                    "<SCHEDULE_ROOT>/data/schedules",
+                )
+            } else {
+                response.to_owned()
+            }
+        })
         .collect::<Vec<_>>()
         .concat();
     assert_eq!(actual, expected);
     assert_eq!(fixture["side_effects"]["crontab_after_install"], true);
 
-    let mut actual_files: Vec<_> = fs::read_dir(root.join("schedules"))
+    let mut actual_files: Vec<_> = fs::read_dir(data.join("schedules"))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     actual_files.sort();
-    let expected_files: Vec<_> = fixture["side_effects"]["files_after_install"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|name| name.as_str().unwrap().to_owned())
-        .collect();
+    let expected_files = post_cutover_1374::cron_install_file_names(
+        &fixture["side_effects"]["files_after_install"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|name| name.as_str().unwrap().to_owned())
+            .collect::<Vec<_>>(),
+    );
     assert_eq!(actual_files, expected_files);
     assert_eq!(
         fs::read_to_string(state).unwrap(),
@@ -872,12 +893,23 @@ fn run_native_scheduler_case(case: &serde_json::Value) {
         .unwrap()
         .replace(canonical_root.to_string_lossy().as_ref(), "<SCHEDULE_ROOT>")
         .replace(root.to_string_lossy().as_ref(), "<SCHEDULE_ROOT>");
-    assert_eq!(
-        actual,
-        case["response"].as_str().unwrap(),
-        "{}",
-        case["name"]
-    );
+    // Post-cutover contract change #1374: only the daily tick, with its
+    // files under `<data_dir>/schedules`.
+    let recorded = case["response"].as_str().unwrap();
+    let expected = if case["request"]
+        .as_str()
+        .unwrap()
+        .contains("\"name\":\"schedule_install\"")
+    {
+        post_cutover_1374::mcp_install_response(
+            recorded,
+            "<SCHEDULE_ROOT>",
+            "<SCHEDULE_ROOT>/data/schedules",
+        )
+    } else {
+        recorded.to_owned()
+    };
+    assert_eq!(actual, expected, "{}", case["name"]);
 
     let native_units = match platform {
         "launchd" => home.join("Library/LaunchAgents"),

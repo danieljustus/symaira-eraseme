@@ -24,6 +24,67 @@ fn digest(bytes: &[u8]) -> String {
         .collect()
 }
 
+/// The recorded Go wrappers of the two units `schedule install` no longer
+/// installs.
+const RETIRED_WRAPPERS: [&str; 2] = ["symeraseme-poll.sh", "symeraseme-rescan.sh"];
+
+/// The unit files of the two retired units per scheduler (cron keeps only
+/// the wrappers).
+fn retired_unit_files() -> Vec<String> {
+    let mut names = RETIRED_WRAPPERS.map(String::from).to_vec();
+    for unit in ["poll", "rescan"] {
+        names.push(format!("com.symeraseme.{unit}.plist"));
+        names.push(format!("symeraseme-{unit}.service"));
+        names.push(format!("symeraseme-{unit}.timer"));
+    }
+    names
+}
+
+/// The MCP `schedule_install` response: Go reported `./schedules` and every
+/// unit's files under the working directory `root`; the tool now writes only
+/// the tick's files under `schedules` (`<data_dir>/schedules`). Exactly those
+/// values are rewritten in the raw JSON-RPC line, which embeds the result as
+/// escaped JSON.
+pub fn mcp_install_response(recorded: &str, root: &str, schedules: &str) -> String {
+    let output_dir = "\\\"OutputDir\\\":\\\"./schedules\\\"";
+    assert_eq!(
+        recorded.matches(output_dir).count(),
+        1,
+        "recorded OutputDir"
+    );
+    let mut updated = recorded.replacen(
+        output_dir,
+        &format!("\\\"OutputDir\\\":\\\"{schedules}\\\""),
+        1,
+    );
+    for wrapper in RETIRED_WRAPPERS {
+        assert!(
+            updated.contains(&format!("{root}/schedules/{wrapper}")),
+            "recorded {wrapper}"
+        );
+    }
+    for name in retired_unit_files() {
+        updated = updated.replacen(&format!("\\\"{root}/schedules/{name}\\\","), "", 1);
+    }
+    updated.replace(&format!("{root}/schedules/"), &format!("{schedules}/"))
+}
+
+/// The recorded Go file listing of a cron install without the retired
+/// wrappers.
+pub fn cron_install_file_names(recorded: &[String]) -> Vec<String> {
+    for wrapper in RETIRED_WRAPPERS {
+        assert!(
+            recorded.iter().any(|name| name == wrapper),
+            "recorded {wrapper}"
+        );
+    }
+    recorded
+        .iter()
+        .filter(|name| !RETIRED_WRAPPERS.contains(&name.as_str()))
+        .cloned()
+        .collect()
+}
+
 /// Derives the expected file digests of a launchd install from the recorded Go
 /// digests. `folded` returns the folded bytes the CLI wrote at a relative path.
 pub fn launchd_install_files(
@@ -116,4 +177,18 @@ fn launchd_install_transform_is_narrow() {
         })
     });
     assert!(changed.is_err());
+}
+
+#[test]
+fn mcp_install_transform_is_narrow() {
+    let recorded = r#"{"result":{"content":[{"text":"{\"OutputDir\":\"./schedules\",\"Files\":[\"<R>/schedules/crontab.txt\",\"<R>/schedules/symeraseme-poll.sh\",\"<R>/schedules/symeraseme-rescan.sh\",\"<R>/schedules/symeraseme-tick.sh\"]}"}]}}"#;
+    assert_eq!(
+        mcp_install_response(recorded, "<R>", "<R>/data/schedules"),
+        r#"{"result":{"content":[{"text":"{\"OutputDir\":\"<R>/data/schedules\",\"Files\":[\"<R>/data/schedules/crontab.txt\",\"<R>/data/schedules/symeraseme-tick.sh\"]}"}]}}"#
+    );
+    let names = ["a", "symeraseme-poll.sh", "symeraseme-rescan.sh", "b"].map(String::from);
+    assert_eq!(
+        cron_install_file_names(&names),
+        ["a", "b"].map(String::from)
+    );
 }
