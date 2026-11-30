@@ -65,6 +65,20 @@ class CaptureSnapshotDerivation(unittest.TestCase):
                     finally:
                         git('worktree', 'remove', '--force', str(scratch))
 
+    def test_ported_predecessor_is_accepted(self):
+        # refresh-8dc0b7bb is the first #1335 snapshot: its producers carry the
+        # ported comparator bytes, so it must be accepted as a predecessor.
+        tag = 'frozen-go-captures/dependency-refresh-8dc0b7bb'
+        old_candidate = DERIVE.predecessor_candidate(ROOT, tag)
+        self.assertEqual(old_candidate, '8dc0b7bb91a60cab2409fa7c998875b6dcfbeef1')
+        producers = DERIVE.retired_paths(ROOT, tag, old_candidate)
+        ported = DERIVE.comparator_overrides(ROOT, old_candidate)
+        self.assertEqual(len(ported), 3)
+        self.assertLessEqual(set(ported), producers)
+        # Same producer set as the earlier, unported generation.
+        self.assertEqual(producers, DERIVE.retired_paths(
+            ROOT, TAG, DERIVE.predecessor_candidate(ROOT, TAG)))
+
     def test_comparator_override_table_ports_only_chrono_calls(self):
         # #1335: the edits apply exactly `count` times to the 22615ae bytes and
         # leave no chrono reference; the replay candidate above still locks

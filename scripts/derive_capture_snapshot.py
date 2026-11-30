@@ -210,11 +210,20 @@ def retired_paths(repo, predecessor, old_candidate, env=None):
     predecessor_tree = tree_entries(repo, predecessor, env=env)
     old_tree = tree_entries(repo, old_candidate, env=env)
     retirement_tree = tree_entries(repo, RETIREMENT, env=env)
+    # A #1335-generation predecessor holds the ported comparator bytes of its
+    # own candidate's table, not the raw retirement bytes.
+    ported = comparator_overrides(repo, old_candidate, env=env)
     paths = set()
     for path, (_, oid) in predecessor_tree.items():
         if path in EXCEPTIONS:
             continue
         if old_tree.get(path, (None, None))[1] == oid:
+            continue
+        if path in ported and oid == hash_blob(
+                repo, comparator_blob(repo, path, ported[path], env=env), env=env):
+            if not is_retired_producer(path):
+                raise DerivationError('unexpected retired producer path: ' + path)
+            paths.add(path)
             continue
         if retirement_tree.get(path, (None, None))[1] != oid:
             raise DerivationError('predecessor producer path is not byte-identical to '
