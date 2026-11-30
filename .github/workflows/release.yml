@@ -18,6 +18,8 @@ jobs:
     name: Release / Rust CLI archives and native stores
     # Publish only the same-run archives that passed native copied-store tests.
     uses: ./.github/workflows/plain-store-switchback.yml
+    # The macOS CLI is signed with the Developer ID certificate (#1381).
+    secrets: inherit
 
   release-cli:
     if: github.event_name == 'push'

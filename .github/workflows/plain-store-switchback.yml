@@ -93,6 +93,8 @@ jobs:
   release-candidate:
     name: Release candidate
     uses: ./.github/workflows/rust-prerelease.yml
+    # Signing runs on tag releases only (#1381).
+    secrets: inherit
     with:
       store_gate: true
 

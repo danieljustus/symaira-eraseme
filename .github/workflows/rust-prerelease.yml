@@ -172,6 +172,53 @@ jobs:
 
           cp "$binary" "$RUNNER_TEMP/rust-binary-$ARCHIVE_OS-$ARCHIVE_ARCH"
 
+      - name: Sign the macOS release binary with Developer ID
+        # Tag releases only (#1381). An ad-hoc binary is a new application to
+        # the keychain after every upgrade; with the app backend's identifier
+        # and team, one "Always Allow" covers both and survives upgrades.
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          CERTIFICATE_P12: ${{ secrets.CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          BINARY: ${{ runner.temp }}/rust-binary-${{ matrix.os }}-${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for name in CERTIFICATE_P12 CERTIFICATE_PASSWORD KEYCHAIN_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::$name secret is required to sign the macOS CLI."
+              exit 1
+            fi
+          done
+          KEYCHAIN_PATH="$RUNNER_TEMP/symaira-cli.keychain-db"
+          CERTIFICATE_PATH="$RUNNER_TEMP/symaira-cli.p12"
+          cleanup() {
+            rm -f "$CERTIFICATE_PATH"
+            security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          printf '%s' "$CERTIFICATE_P12" | base64 --decode > "$CERTIFICATE_PATH"
+          security import "$CERTIFICATE_PATH" -P "$CERTIFICATE_PASSWORD" -A -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F '"' '/Developer ID Application/ { print $2; exit }')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No Developer ID Application identity was found in the imported certificate."
+            exit 1
+          fi
+          codesign --force --timestamp --options runtime --identifier symeraseme \
+            --keychain "$KEYCHAIN_PATH" --sign "$IDENTITY" "$BINARY"
+          codesign --verify --strict --verbose=2 "$BINARY"
+          details="$(codesign -dv "$BINARY" 2>&1)"
+          printf '%s\n' "$details"
+          grep -Fx 'Identifier=symeraseme' <<<"$details"
+          grep -Eq '^TeamIdentifier=[A-Z0-9]{10}$' <<<"$details"
+          test "$("$BINARY" --version)" = "symeraseme version $RELEASE_VERSION"
+
       - name: Prove the retired selector cannot dispatch a legacy sibling
         shell: bash
         run: |

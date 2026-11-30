@@ -58,6 +58,18 @@ under service `symeraseme` and account `identity-master-key`. Items written by
 older Go-era installations at the same coordinates are decoded automatically;
 macOS may ask once to allow the CLI to access that existing item.
 
+Release builds of the macOS CLI are signed with the Developer ID and the
+identifier `symeraseme`, the same identity as the backend inside the app.
+Choose **Always Allow** once when macOS asks after the first signed release;
+later upgrades keep that permission. Releases up to 0.20.0 were ad-hoc signed,
+so each upgrade asked again (#1381).
+
+A run that cannot answer the prompt sets `SYMERASEME_HEADLESS=1` (the scheduler
+wrappers do). It then waits at most 10 seconds for the Keychain and fails with
+`identity: keychain access was not granted` instead of hanging. Run any command
+that reads the profile once interactively, or set
+`SYMERASEME_IDENTITY_MASTER_KEY` for that run.
+
 On Linux, the keyring uses the Secret Service. Without a running Secret Service,
 set `SYMERASEME_IDENTITY_MASTER_KEY` (a hex master key) or
 `SYMVAULT_PASSPHRASE` before initializing a profile. Explicit initialization
@@ -125,8 +137,13 @@ Generate files first, inspect them, then install only after review:
 
 ```bash
 symeraseme generate-scheduler --platform launchd --output ./schedules
+symeraseme schedule install --platform launchd
 symeraseme schedule status --platform launchd
 ```
+
+`schedule install` installs only the daily `tick`, with its wrapper under
+`<data_dir>/schedules`, and removes `poll`/`rescan` units of earlier releases
+(#1374). See `skills/daily-tick.md` for adding a polling job.
 
 The scheduler supports cron, launchd, and systemd. Activation can affect future
 outbound actions; use `--dry-run` wherever available and preserve generated

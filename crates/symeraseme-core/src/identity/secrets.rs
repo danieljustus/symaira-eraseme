@@ -69,6 +69,9 @@ pub enum MasterKeyError {
     DerivationFailed,
     /// A freshly minted key could not be persisted durably.
     PersistenceFailed,
+    /// The keychain did not answer, for example on an access prompt in a
+    /// headless run (#1381). Never treated as a missing key.
+    KeychainUnavailable,
 }
 
 impl fmt::Display for MasterKeyError {
@@ -86,6 +89,9 @@ impl fmt::Display for MasterKeyError {
             Self::PersistenceFailed => {
                 formatter.write_str("identity: durable keychain persistence failed")
             }
+            Self::KeychainUnavailable => formatter.write_str(
+                "identity: keychain access was not granted (allow symeraseme in the keychain prompt or set SYMERASEME_IDENTITY_MASTER_KEY)",
+            ),
         }
     }
 }
@@ -172,12 +178,14 @@ impl<K: KeyringBackend> MasterKeyResolver<K> {
             return Ok(key);
         }
 
-        if let Ok(Some(value)) = self.keyring.get(SERVICE_NAME, USERNAME)
-            && !value.is_empty()
-        {
-            let key = decode_key("stored keychain master key", &value)?;
-            self.cached = Some(key.clone());
-            return Ok(key);
+        match self.keyring.get(SERVICE_NAME, USERNAME) {
+            Ok(Some(value)) if !value.is_empty() => {
+                let key = decode_key("stored keychain master key", &value)?;
+                self.cached = Some(key.clone());
+                return Ok(key);
+            }
+            Ok(_) => {}
+            Err(KeyringError) => return Err(MasterKeyError::KeychainUnavailable),
         }
 
         Err(MasterKeyError::Missing)
@@ -245,6 +253,44 @@ mod tests {
             .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
             .collect::<BTreeMap<_, _>>();
         MasterKeyResolver::with_environment(keyring, environment)
+    }
+
+    /// A keychain that never answers, like an unanswered access prompt.
+    struct UnavailableKeyring(std::sync::Arc<std::sync::Mutex<u32>>);
+
+    impl KeyringBackend for UnavailableKeyring {
+        fn get(&self, _: &str, _: &str) -> Result<Option<String>, KeyringError> {
+            Err(KeyringError)
+        }
+        fn set(&self, _: &str, _: &str, _: &str) -> Result<(), KeyringError> {
+            *self.0.lock().unwrap() += 1;
+            Ok(())
+        }
+        fn delete(&self, _: &str, _: &str) -> Result<(), KeyringError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn an_unavailable_keychain_is_an_error_and_never_replaced() {
+        // #1381: a locked keychain must not look like a missing key, or
+        // `init` would mint and store a replacement for the real one.
+        let writes = std::sync::Arc::new(std::sync::Mutex::new(0));
+        let mut resolver = MasterKeyResolver::new(UnavailableKeyring(writes.clone()));
+        assert_eq!(
+            resolver.resolve_existing(),
+            Err(MasterKeyError::KeychainUnavailable)
+        );
+        assert_eq!(
+            resolver.init().err(),
+            Some(MasterKeyError::KeychainUnavailable)
+        );
+        assert_eq!(*writes.lock().unwrap(), 0);
+        assert!(
+            MasterKeyError::KeychainUnavailable
+                .to_string()
+                .starts_with("identity: keychain access was not granted")
+        );
     }
 
     #[test]

@@ -67,16 +67,48 @@ fn decode_go_keyring_value(value: &str) -> Result<String, KeyringError> {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct OsKeyring;
 
+/// How long a headless run (`SYMERASEME_HEADLESS=1`, set by the scheduler
+/// wrappers) waits for a keychain read before failing (#1381). macOS blocks
+/// such a read on an access prompt that nobody can answer.
+pub const HEADLESS_KEYCHAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Run a blocking keyring read on a helper thread and give up after `limit`.
+/// The abandoned thread stays parked on the prompt until the process exits.
+// ponytail: a timeout instead of kSecUseAuthenticationUI, which needs a direct
+// security-framework dependency; switch once the lockfile can change.
+fn read_with_timeout<F>(limit: std::time::Duration, read: F) -> Result<Option<String>, KeyringError>
+where
+    F: FnOnce() -> Result<Option<String>, KeyringError> + Send + 'static,
+{
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(read());
+    });
+    receiver.recv_timeout(limit).unwrap_or(Err(KeyringError))
+}
+
+fn read_os_keyring(service: &str, username: &str) -> Result<Option<String>, KeyringError> {
+    let entry = keyring::Entry::new(service, username).map_err(|_| KeyringError)?;
+    let value = match entry.get_password() {
+        Ok(value) if !value.is_empty() => value,
+        // Absent entries and backend failures are indistinguishable to
+        // read-only callers by design.
+        Ok(_) | Err(_) => return Ok(None),
+    };
+    decode_go_keyring_value(&value).map(Some)
+}
+
 impl KeyringBackend for OsKeyring {
+    /// A read that times out in a headless run is an error, never an absent
+    /// value, so nothing mints a replacement key for a locked keychain.
     fn get(&self, service: &str, username: &str) -> Result<Option<String>, KeyringError> {
-        let entry = keyring::Entry::new(service, username).map_err(|_| KeyringError)?;
-        let value = match entry.get_password() {
-            Ok(value) if !value.is_empty() => value,
-            // Absent entries and backend failures are indistinguishable to
-            // read-only callers by design.
-            Ok(_) | Err(_) => return Ok(None),
-        };
-        decode_go_keyring_value(&value).map(Some)
+        if std::env::var("SYMERASEME_HEADLESS").is_ok_and(|value| value == "1") {
+            let (service, username) = (service.to_owned(), username.to_owned());
+            return read_with_timeout(HEADLESS_KEYCHAIN_TIMEOUT, move || {
+                read_os_keyring(&service, &username)
+            });
+        }
+        read_os_keyring(service, username)
     }
 
     fn set(&self, service: &str, username: &str, value: &str) -> Result<(), KeyringError> {
@@ -152,6 +184,21 @@ impl KeyringBackend for FakeKeyring {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_blocked_keyring_read_times_out_as_an_error() {
+        let started = std::time::Instant::now();
+        let result = super::read_with_timeout(std::time::Duration::from_millis(50), || {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            Ok(Some("late".to_owned()))
+        });
+        assert_eq!(result, Err(super::KeyringError));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        let quick = super::read_with_timeout(std::time::Duration::from_secs(5), || {
+            Ok(Some("value".to_owned()))
+        });
+        assert_eq!(quick, Ok(Some("value".to_owned())));
+    }
+
     use super::*;
 
     // Dummy value only: never use a real master key in tests.
