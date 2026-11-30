@@ -226,6 +226,27 @@ for Windows after #1281.
   three ported comparators, each moved from its `22615ae` entry to the entry
   of the reviewed edits.
 
+- `refresh-9bc878c3` captures candidate `9bc878c3a90cbd684c93288258be833418bd4b55`
+  (CoreKit crates v0.28.2 from Dependabot #1379) at snapshot
+  `f5d1c740e71727e855fd34aee645d673c96a07ab` (tag
+  `frozen-go-captures/dependency-refresh-9bc878c3`), run `46495888397`;
+  artifacts `15417213145` (macOS arm64,
+  `sha256:90991864ace4e276843e593e63d353b62c689747ba63dfc67825821cc44964bc`),
+  `15414852499` (Linux amd64,
+  `sha256:42fc67bfeed8ca059e60eb8b96e3ffe3dffd00e5142b49005e26b2526a25c955`)
+  and `15413832912` (Linux arm64,
+  `sha256:383cb2f873d8ad0605553a27a7a8f733b6c10730b2422c99db4e4a45fbb67455`)
+  match their GitHub API digests. It is the first refresh whose predecessor
+  (`refresh-8dc0b7bb`) already carries the #1335 comparator override;
+  `derive_capture_snapshot.retired_paths` now accepts those ported producer
+  bytes. The import report accepted only the documented volatile categories
+  for all 48 records. The first snapshot for candidate `facfce74`
+  (`9fbbff41`, run `46491151425`, tag
+  `frozen-go-captures/dependency-refresh-facfce74`) failed with E0063: #1375
+  had added a field to `EmailMessage`, which the retired comparator
+  `campaign_smtp.rs` builds with its Go-era fields; the reply header now
+  travels beside the struct.
+
 ## Automated refresh preparation (#1345)
 
 The mechanical preparation is scripted; no binding is relaxed. Both scripts
