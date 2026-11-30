@@ -24,7 +24,7 @@ mod html_exports;
 #[path = "../../../../rust-tests/manual_tasks_send.rs"]
 pub(crate) mod manual_tasks_send;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -41,8 +41,8 @@ use symeraseme_core::email::smtp::NetSmtpTransport;
 use symeraseme_core::email::types::{MatchedMessage, RemovalRequest};
 use symeraseme_core::identity::{
     ConsentError, ConsentOptions, ConsentStore, DEFAULT_TOKEN_TTL, GrantOptions, GrantOutcome,
-    MasterKeyResolver, OsSecretBackend, ProfileError, ProfilePaths, SecretResolver,
-    default_consent_directory, load_profile,
+    MASTER_KEY_ENV, MasterKeyResolver, OsKeyring, OsSecretBackend, ProfileError, ProfilePaths,
+    SYMVAULT_PASSPHRASE_ENV, SecretResolver, default_consent_directory, load_profile,
 };
 use symeraseme_core::jsonorder::go_map_order;
 use symeraseme_core::llm::{self, AgentClient, CreateOptions};
@@ -143,15 +143,16 @@ fn go_struct_text(value: &impl serde::Serialize) -> Result<Value, ToolError> {
 /// The identity profile (when one exists) and the registry for reply triage.
 /// A profile that exists but cannot be read is an error, so a prompt is never
 /// sent unredacted by accident.
-fn triage_context() -> Result<
+fn triage_context(
+    handler: &ContractHandler,
+) -> Result<
     (
         Option<symeraseme_core::identity::Profile>,
         Vec<registry::Broker>,
     ),
     ToolError,
 > {
-    let paths = ProfilePaths::from_process();
-    let mut keys = MasterKeyResolver::from_process();
+    let (paths, mut keys) = handler.identity_resolvers();
     let profile = match load_profile(Path::new(""), &paths, &mut keys) {
         Ok(profile) => Some(profile),
         Err(ProfileError::NotFound) => None,
@@ -325,6 +326,42 @@ impl ContractHandler {
         self
     }
 
+    /// The identity profile paths and master-key resolver. They come from the
+    /// handler's configuration, which the servers build from the process
+    /// environment, so a test handler never reaches the developer's real
+    /// profile or keychain (#1380).
+    fn identity_resolvers(&self) -> (ProfilePaths, MasterKeyResolver<OsKeyring>) {
+        let Some(config) = &self.config else {
+            return (
+                ProfilePaths::from_process(),
+                MasterKeyResolver::from_process(),
+            );
+        };
+        let pick = |names: &[&str]| -> BTreeMap<String, String> {
+            names
+                .iter()
+                .filter_map(|name| {
+                    let value = config.environment.get(*name)?;
+                    Some(((*name).to_owned(), value.clone()))
+                })
+                .collect()
+        };
+        let home = Some(config.home_dir.clone()).filter(|home| !home.as_os_str().is_empty());
+        let paths = ProfilePaths::new(
+            home,
+            pick(&[
+                "SYMERASEME_IDENTITY_PATH",
+                "SYMERASEME_DATA_DIR",
+                "SYMERASEME_CONFIG_DIR",
+            ]),
+        );
+        let keys = MasterKeyResolver::with_environment(
+            OsKeyring,
+            pick(&[MASTER_KEY_ENV, SYMVAULT_PASSPHRASE_ENV]),
+        );
+        (paths, keys)
+    }
+
     /// Opens the store the way Go's `dataStore()` does.
     fn open_store(&self) -> Result<Store, ToolError> {
         let config = self
@@ -431,8 +468,7 @@ impl ContractHandler {
                 )
             })?)
         };
-        let paths = ProfilePaths::from_process();
-        let mut keys = MasterKeyResolver::from_process();
+        let (paths, mut keys) = self.identity_resolvers();
         let profile = match load_profile(Path::new(""), &paths, &mut keys) {
             Ok(profile) => profile,
             Err(ProfileError::NotFound) => {
@@ -633,8 +669,7 @@ impl ContractHandler {
         self.with_open_store(|store| {
             let now = self.recorded_instant()?;
             let profile_path = get_str(arguments, "profile_path", "");
-            let paths = ProfilePaths::from_process();
-            let mut keys = MasterKeyResolver::from_process();
+            let (paths, mut keys) = self.identity_resolvers();
             let profile = match load_profile(Path::new(&profile_path), &paths, &mut keys) {
                 Ok(profile) => Some(profile),
                 Err(ProfileError::NotFound) => None,
@@ -686,8 +721,7 @@ impl ContractHandler {
                 authorize_execute(arguments)?;
             }
             let brokers = load_embedded().map_err(|error| ToolError(error.to_string()))?;
-            let paths = ProfilePaths::from_process();
-            let mut keys = MasterKeyResolver::from_process();
+            let (paths, mut keys) = self.identity_resolvers();
             let profile_result = match load_profile(Path::new(""), &paths, &mut keys) {
                 Ok(profile) => Ok(Some(profile)),
                 Err(ProfileError::NotFound) => Ok(None),
@@ -741,7 +775,7 @@ impl ContractHandler {
         self.with_open_store(|store| {
             let agent = self.triage_agent(arguments)?;
             let request_id = get_int(arguments, "request_id", 0);
-            let (profile, brokers) = triage_context()?;
+            let (profile, brokers) = triage_context(self)?;
             let request =
                 ClassifyRequest::for_request(store, &brokers, request_id).map_err(ToolError)?;
             let redaction = profile.as_ref().map(triage_service::redaction_profile);
@@ -774,7 +808,7 @@ impl ContractHandler {
         self.with_open_store(|store| {
         let agent = self.triage_agent(arguments)?;
         let request_id = get_int(arguments, "request_id", 0);
-        let (profile, brokers) = triage_context()?;
+        let (profile, brokers) = triage_context(self)?;
         let request =
             RebuttalRequest::for_request(store, &brokers, request_id).map_err(ToolError)?;
         let raw_error = std::sync::Mutex::new(None);
@@ -1148,8 +1182,7 @@ impl ContractHandler {
             };
             // Go's `WebFormAdapter.profile`: an absent profile is fine, a broken
             // one fails the run with an `interaction_failed` payload.
-            let paths = ProfilePaths::from_process();
-            let mut keys = MasterKeyResolver::from_process();
+            let (paths, mut keys) = self.identity_resolvers();
             let profile = match load_profile(Path::new(""), &paths, &mut keys) {
                 Ok(profile) => Some(profile),
                 Err(ProfileError::NotFound) => None,
@@ -3774,7 +3807,8 @@ mod tests {
         let server = thread::spawn(move || {
             let mut requests = Vec::new();
             for content in contents {
-                let deadline = Instant::now() + Duration::from_secs(10);
+                // A hang guard, not a performance assertion (#1380).
+                let deadline = Instant::now() + Duration::from_secs(120);
                 let (mut stream, _) = loop {
                     match listener.accept() {
                         Ok(connection) => break connection,
@@ -4133,6 +4167,21 @@ mod tests {
             error.message
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn identity_resolution_stays_inside_the_handler_configuration() {
+        // #1380: a test handler must never resolve the developer's real
+        // profile (and with it the real keychain) through the process HOME.
+        let (root, handler) = seeded_handler("identity-resolution-scope");
+        let (paths, _) = handler.identity_resolvers();
+        let resolved = paths.resolve(Path::new(""));
+        assert!(
+            resolved.starts_with(&root),
+            "profile path {resolved:?} escaped the handler root {root:?}"
+        );
+        let (profile, _) = triage_context(&handler).expect("triage context");
+        assert!(profile.is_none(), "seeded handler has no identity profile");
     }
 
     #[test]
