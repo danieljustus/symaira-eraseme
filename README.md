@@ -50,7 +50,9 @@ Some broker-specific web flows still require manual review.
 - Explicit web-form previews and durable manual fallback tasks; browser execution
   is an injected boundary and is not a compile-time dependency.
 - Shared Rust LLM provider layer for reply classification and rebuttal generation.
-- Local MCP HTTP JSON-RPC server with 26 catalogued tools and Bearer-token auth.
+- Local MCP HTTP JSON-RPC server with 27 catalogued tools and Bearer-token auth.
+- Due reminders sent by email over SMTP (`manual-tasks send`), threaded to the
+  original request and gated by a consent token.
 - AES-256-GCM encrypted identity profile, standard Fernet encrypted database at rest, and explicit destructive-operation consent.
 - Native SwiftUI dashboard for macOS. Rust-only release DMGs bundle the Rust CLI/MCP server.
 

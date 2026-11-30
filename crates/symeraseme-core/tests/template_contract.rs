@@ -7,7 +7,8 @@ mod html_exports;
 
 use serde_json::{Value, json};
 use symeraseme_core::templating::{
-    Address, FrozenDateTime, RenderContext, embedded_template_sources, list_template_names, render,
+    Address, FrozenDateTime, RenderContext, embedded_reminder_sources, embedded_template_sources,
+    list_template_names, render, render_reminder,
 };
 
 fn repo_root() -> PathBuf {
@@ -213,6 +214,46 @@ fn canonical_sources_are_embedded_without_drift() {
             fs::read_to_string(repo_root().join("registry").join(relative).join(name)).unwrap();
         assert_eq!(embedded.as_bytes(), source.as_bytes(), "{name}");
     }
+}
+
+/// #1375: the reminder letters are embedded from the registry without drift
+/// and stay outside the eleven public `render-template` names.
+#[test]
+fn reminder_sources_are_embedded_without_drift_and_not_public() {
+    let names: Vec<_> = embedded_reminder_sources().collect();
+    assert_eq!(names.len(), 2);
+    for (name, embedded) in names {
+        let source = fs::read_to_string(repo_root().join("registry/laws").join(name)).unwrap();
+        assert_eq!(embedded.as_bytes(), source.as_bytes(), "{name}");
+        assert!(!list_template_names().contains(&name), "{name}");
+        assert!(render(name, &fixture_context()).is_err(), "{name}");
+    }
+}
+
+#[test]
+fn reminder_renders_by_locale_and_numbers_later_reminders() {
+    let mut context = RenderContext {
+        full_name: "Erika Example".to_owned(),
+        email_addresses: vec!["erika@example.test".to_owned()],
+        ..RenderContext::default()
+    };
+    context
+        .extra
+        .insert("original_sent_date".to_owned(), "16.07.2026".into());
+    context
+        .extra
+        .insert("original_to".to_owned(), "privacy@broker.test".into());
+    context.extra.insert("reminder_number".to_owned(), 2.into());
+    let german = render_reminder("de", &context).unwrap();
+    assert!(german.starts_with("Betreff: Erinnerung: "), "{german}");
+    assert!(german.contains("Dies ist meine 2. Erinnerung."), "{german}");
+    assert!(
+        !german.contains('\u{2014}') && !german.contains('\u{2013}'),
+        "{german}"
+    );
+    let fallback = render_reminder("fr", &context).unwrap();
+    assert!(fallback.starts_with("Subject: Reminder: "), "{fallback}");
+    assert!(fallback.contains("reminder number 2"), "{fallback}");
 }
 
 #[test]

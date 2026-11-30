@@ -1,0 +1,27 @@
+Betreff: Erinnerung: Löschungsantrag gemäß Art. 17 DSGVO vom {{ original_sent_date }}
+
+Sehr geehrte Damen und Herren,
+
+am {{ original_sent_date }} habe ich Sie gebeten, alle mich betreffenden
+personenbezogenen Daten gemäß Art. 17 DSGVO zu löschen. Bis heute habe ich
+weder eine Eingangsbestätigung noch eine Antwort von Ihnen erhalten.
+{% if reminder_number > 1 %}
+Dies ist meine {{ reminder_number }}. Erinnerung.
+{% endif %}
+
+Nach Art. 12 Abs. 3 DSGVO müssen Sie mich innerhalb eines Monats nach Eingang
+des Antrags über die ergriffenen Maßnahmen informieren. Diese Frist ist
+abgelaufen.
+
+Bitte löschen Sie meine Daten umgehend und bestätigen Sie mir die Löschung
+innerhalb von 14 Tagen. Andernfalls behalte ich mir vor, mich an die zuständige
+Datenschutzaufsichtsbehörde zu wenden (Art. 77 DSGVO).
+
+Zur Zuordnung: Der Antrag ging am {{ original_sent_date }} an {{ original_to }}
+und betrifft {{ full_name }}{% if email_addresses %} ({{ email_addresses | first }}){% endif %}.
+
+Mit freundlichen Grüßen
+{{ full_name }}
+{% if email_addresses %}
+{{ email_addresses | first }}
+{% endif %}

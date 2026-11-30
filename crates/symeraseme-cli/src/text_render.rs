@@ -15,6 +15,32 @@ pub fn message(result: &Value) -> String {
         .map_or_else(|| "success".to_owned(), str::to_owned)
 }
 
+/// `manual-tasks send` (#1375): what was sent, or the full reminder of a dry
+/// run so it can be reviewed before sending.
+pub fn reminder(result: &Value) -> String {
+    let heading = format!(
+        "Reminder #{} for request #{} ({})",
+        number(result, "reminder_number"),
+        number(result, "request_id"),
+        text(result, "broker_id")
+    );
+    if result.get("sent").and_then(Value::as_bool) == Some(true) {
+        return format!(
+            "{heading} sent to {} as {}; task #{} completed",
+            text(result, "to"),
+            text(result, "message_id"),
+            number(result, "task_id")
+        );
+    }
+    format!(
+        "{heading}, not sent (dry run)\nTo: {}\nIn-Reply-To: {}\nSubject: {}\n\n{}",
+        text(result, "to"),
+        or_dash(text(result, "in_reply_to")),
+        text(result, "subject"),
+        text(result, "body").trim_end()
+    )
+}
+
 /// The `error` of a tool result that reports `success: false`.
 ///
 /// Tools such as `manual_tasks_show` answer a missing task with a payload, not

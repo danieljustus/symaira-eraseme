@@ -6,9 +6,11 @@
 //! measure the same code, and [`load_imap_config`] is the process-environment
 //! wrapper production uses.
 
+use crate::email::smtp::SmtpConfig;
 use crate::email::types::{ImapConfig, OAuth2Token};
 use crate::identity::{OsSecretBackend, SecretResolver};
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 /// Explicit transport overrides. An OAuth2 override is resolved before any
 /// password and never falls back to its environment token.
@@ -95,6 +97,65 @@ pub fn load_imap_config_with(
     })
 }
 
+/// Outbound SMTP settings, named as in `.env.example`.
+pub const SMTP_HOST_ENV: &str = "SYMERASEME_SMTP_HOST";
+pub const SMTP_PORT_ENV: &str = "SYMERASEME_SMTP_PORT";
+pub const SMTP_USER_ENV: &str = "SYMERASEME_SMTP_USER";
+pub const SMTP_PASSWORD_ENV: &str = "SYMERASEME_SMTP_PASSWORD";
+pub const SMTP_FROM_ENV: &str = "SYMERASEME_SMTP_FROM";
+pub const SMTP_TLS_ENV: &str = "SYMERASEME_SMTP_TLS";
+
+/// The process-environment wrapper of [`load_smtp_config_with`].
+pub fn load_smtp_config() -> Result<Option<SmtpConfig>, String> {
+    load_smtp_config_with(&process_environment())
+}
+
+/// Reads the SMTP sender from `SYMERASEME_SMTP_*`. Sending is opt-in: without
+/// a host the result is `Ok(None)` and nothing can be sent. The password may be
+/// a secret reference (`symvault://`, `keychain://`, `env://`); it is resolved
+/// here and never logged. STARTTLS is on unless `SYMERASEME_SMTP_TLS` turns it
+/// off, and the transport refuses to authenticate in clear text to a remote
+/// host either way.
+pub fn load_smtp_config_with(
+    environment: &BTreeMap<String, String>,
+) -> Result<Option<SmtpConfig>, String> {
+    let host = env_default(SMTP_HOST_ENV, "", environment);
+    if host.is_empty() {
+        return Ok(None);
+    }
+    let port = env_port(SMTP_PORT_ENV, 587, environment)?;
+    let username = env_value(SMTP_USER_ENV, environment).unwrap_or_default();
+    let from = env_default(SMTP_FROM_ENV, &username, environment);
+    if from.is_empty() {
+        return Err(format!(
+            "email: {SMTP_FROM_ENV} or {SMTP_USER_ENV} must name the sender address"
+        ));
+    }
+    let reference = env_value(SMTP_PASSWORD_ENV, environment).unwrap_or_default();
+    let password = if reference.is_empty() {
+        String::new()
+    } else {
+        let mut resolver = SecretResolver::with_environment(OsSecretBackend, environment.clone());
+        resolver.set_keyring_service("symeraseme-smtp");
+        if !username.is_empty() {
+            resolver.set_keyring_username(username.clone());
+        }
+        resolver
+            .resolve(&reference)
+            .map_err(|error| format!("email: cannot resolve SMTP password: {error}"))?
+    };
+    Ok(Some(SmtpConfig {
+        host,
+        port,
+        username,
+        password,
+        use_tls: env_bool(SMTP_TLS_ENV, true, environment),
+        from,
+        timeout: Duration::ZERO,
+        oauth2: None,
+    }))
+}
+
 pub fn resolve_imap_oauth2(
     access_token: &str,
     username: &str,
@@ -178,5 +239,84 @@ fn env_port(
     match value.parse::<i64>() {
         Ok(port) if (1..=65535).contains(&port) => Ok(port),
         _ => Err(format!("email: {name} must be a valid TCP port")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn environment(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn smtp_is_unconfigured_without_a_host() {
+        let config = load_smtp_config_with(&environment(&[(SMTP_USER_ENV, "me@example.test")]));
+        assert!(config.unwrap().is_none());
+    }
+
+    #[test]
+    fn smtp_defaults_to_starttls_on_587_and_the_user_as_sender() {
+        let config = load_smtp_config_with(&environment(&[
+            (SMTP_HOST_ENV, "smtp.example.test"),
+            (SMTP_USER_ENV, "me@example.test"),
+            (SMTP_PASSWORD_ENV, "literal-secret"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(config.host, "smtp.example.test");
+        assert_eq!(config.port, 587);
+        assert!(config.use_tls);
+        assert_eq!(config.username, "me@example.test");
+        assert_eq!(config.from, "me@example.test");
+        assert_eq!(config.password, "literal-secret");
+    }
+
+    #[test]
+    fn smtp_password_reference_is_resolved_and_overrides_apply() {
+        let config = load_smtp_config_with(&environment(&[
+            (SMTP_HOST_ENV, "127.0.0.1"),
+            (SMTP_PORT_ENV, "2525"),
+            (SMTP_USER_ENV, "login"),
+            (SMTP_FROM_ENV, "sender@example.test"),
+            (SMTP_PASSWORD_ENV, "env://OTHER_SECRET"),
+            ("OTHER_SECRET", "resolved-secret"),
+            (SMTP_TLS_ENV, "0"),
+        ]))
+        .unwrap()
+        .unwrap();
+        assert_eq!(config.port, 2525);
+        assert!(!config.use_tls);
+        assert_eq!(config.from, "sender@example.test");
+        assert_eq!(config.password, "resolved-secret");
+    }
+
+    #[test]
+    fn smtp_errors_name_the_setting_and_never_the_secret() {
+        let missing_sender =
+            load_smtp_config_with(&environment(&[(SMTP_HOST_ENV, "smtp.example.test")]))
+                .unwrap_err();
+        assert!(missing_sender.contains(SMTP_FROM_ENV), "{missing_sender}");
+
+        let bad_port = load_smtp_config_with(&environment(&[
+            (SMTP_HOST_ENV, "smtp.example.test"),
+            (SMTP_USER_ENV, "me@example.test"),
+            (SMTP_PORT_ENV, "70000"),
+        ]))
+        .unwrap_err();
+        assert!(bad_port.contains(SMTP_PORT_ENV), "{bad_port}");
+
+        let unresolved = load_smtp_config_with(&environment(&[
+            (SMTP_HOST_ENV, "smtp.example.test"),
+            (SMTP_USER_ENV, "me@example.test"),
+            (SMTP_PASSWORD_ENV, "env://UNSET_SMTP_SECRET"),
+        ]))
+        .unwrap_err();
+        assert!(unresolved.starts_with("email: cannot resolve SMTP password"));
+        assert!(unresolved.contains("UNSET_SMTP_SECRET"));
     }
 }

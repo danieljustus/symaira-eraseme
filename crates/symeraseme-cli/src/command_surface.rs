@@ -622,6 +622,42 @@ pub fn all() -> Vec<CommandSpec> {
                 },
             ],
         },
+        // Post-cutover addition (#1375): not part of the frozen Go surface.
+        CommandSpec {
+            path: "manual-tasks send",
+            use_line: "send TASK_ID",
+            short: "Send the reminder of a reminder_due task",
+            long: "Send the reminder email of a pending reminder_due task as a reply to the original request, then mark the task completed, which records REMINDER_SENT. Needs SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works) and a consent token from `symeraseme grant execute`. Use --dry-run to print the reminder without sending.",
+            hidden: false,
+            args_required: false,
+            positionals: &["TASK_ID"],
+            flags: &[
+                FlagSpec {
+                    name: "consent",
+                    kind: "string",
+                    default: "",
+                    usage: "consent token for sending",
+                },
+                FlagSpec {
+                    name: "consent-file",
+                    kind: "string",
+                    default: "",
+                    usage: "path to consent token file",
+                },
+                FlagSpec {
+                    name: "dry-run",
+                    kind: "bool",
+                    default: "false",
+                    usage: "print the reminder without sending",
+                },
+                FlagSpec {
+                    name: "task-id",
+                    kind: "int",
+                    default: "0",
+                    usage: "Manual task ID",
+                },
+            ],
+        },
         CommandSpec {
             path: "manual-tasks show",
             use_line: "show TASK_ID",

@@ -17,7 +17,7 @@ requests whose next action is due:
 |--------|---------|----------------------------|
 | `mark_overdue` | `AWAITING_RESPONSE` and the response deadline has passed | Records `DEADLINE_REACHED`; the request becomes `OVERDUE` |
 | `trigger_rescan` | `CONFIRMED` 90 or more days ago | Records `RE_SCAN_TRIGGERED`; the request becomes `RE_SCAN_DUE` |
-| `send_reminder` | `AWAITING_ACK` 7, 14, 28, ... days after sending | Queues a `reminder_due` manual task |
+| `send_reminder` | `AWAITING_ACK` 7, 14, 28, ... days after sending, and from the second reminder on at least 7, 14, ... days after the previous one | Queues a `reminder_due` manual task |
 | `draft_dpa_complaint` | `OVERDUE` for 14 or more days after the deadline | Queues a `dpa_escalation_due` manual task |
 
 `tick` never sends a reminder or drafts a complaint itself, and it never records
@@ -70,15 +70,30 @@ symeraseme manual-tasks list --status pending
 symeraseme manual-tasks show 3
 ```
 
-- `reminder_due`: send the reminder to the broker through the channel the
-  request used.
-- `dpa_escalation_due`: prepare the complaint to the data protection authority.
+- `reminder_due` for an email request: let EraseMe send it. Review the
+  reminder first, then send it with a fresh consent token (tokens are
+  single-use). The reminder answers the original request mail
+  (`In-Reply-To`), and sending completes the task and records
+  `REMINDER_SENT` with the new Message-ID:
 
-Then mark the task done; this records the event:
+  ```bash
+  symeraseme manual-tasks send 3 --dry-run
+  symeraseme grant execute --output json        # returns a consent token
+  symeraseme manual-tasks send 3 --consent <token>
+  ```
 
-```bash
-symeraseme manual-tasks complete 3 --notes "reminder sent by email"
-```
+  Sending needs `SYMERASEME_SMTP_HOST`, `SYMERASEME_SMTP_USER` and
+  `SYMERASEME_SMTP_PASSWORD` (a `symvault://` reference works; see
+  `.env.example`). It is refused when the broker replied in the meantime.
+- `reminder_due` for another channel, or a reminder you sent yourself: send
+  it by hand, then mark the task done; this records the event:
+
+  ```bash
+  symeraseme manual-tasks complete 3 --notes "reminder sent by email"
+  ```
+
+- `dpa_escalation_due`: prepare the complaint to the data protection authority
+  and complete the task the same way.
 
 If the broker replied while the task was pending, completing it only adds a
 note, so the newer status stays.

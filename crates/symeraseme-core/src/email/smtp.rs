@@ -19,6 +19,10 @@ pub struct EmailMessage {
     pub body: String,
     pub cc: String,
     pub bcc: String,
+    /// Message-ID this message answers. When set, `In-Reply-To` and
+    /// `References` carry it so the recipient's mail client threads the reply
+    /// with the original; empty leaves the MIME bytes unchanged.
+    pub in_reply_to: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,6 +96,10 @@ pub fn build_mime_at(
             .expect("timestamp fields are in range"),
     );
     write_header(&mut mime, "Message-ID", &message_id);
+    if !message.in_reply_to.is_empty() {
+        write_header(&mut mime, "In-Reply-To", &message.in_reply_to);
+        write_header(&mut mime, "References", &message.in_reply_to);
+    }
     write_header(&mut mime, "MIME-Version", "1.0");
     write_header(
         &mut mime,

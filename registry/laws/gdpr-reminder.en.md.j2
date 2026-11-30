@@ -1,0 +1,26 @@
+Subject: Reminder: erasure request under Art. 17 GDPR of {{ original_sent_date }}
+
+Dear Sir or Madam,
+
+On {{ original_sent_date }} I asked you to erase all personal data concerning
+me under Article 17 GDPR. I have not received an acknowledgement or a reply
+so far.
+{% if reminder_number > 1 %}
+This is my reminder number {{ reminder_number }}.
+{% endif %}
+
+Under Article 12(3) GDPR you must inform me of the action taken within one
+month of receiving the request. That deadline has passed.
+
+Please erase my data without further delay and confirm the erasure within
+14 days. Otherwise I reserve the right to lodge a complaint with the competent
+data protection supervisory authority (Article 77 GDPR).
+
+For reference: the request was sent on {{ original_sent_date }} to
+{{ original_to }} and concerns {{ full_name }}{% if email_addresses %} ({{ email_addresses | first }}){% endif %}.
+
+Kind regards,
+{{ full_name }}
+{% if email_addresses %}
+{{ email_addresses | first }}
+{% endif %}

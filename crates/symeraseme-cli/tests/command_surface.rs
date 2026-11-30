@@ -14,6 +14,9 @@ mod dashboard_compact;
 
 #[path = "support/post_cutover_1295.rs"]
 mod post_cutover_1295;
+// #1375: the added `manual-tasks send` row.
+#[path = "../../../rust-tests/manual_tasks_send.rs"]
+mod manual_tasks_send;
 #[path = "support/post_cutover_1302.rs"]
 mod post_cutover_1302;
 #[path = "support/post_cutover_1366.rs"]
@@ -950,6 +953,10 @@ fn frozen_command_surface_matches_phase_two_contract() {
             "help-plan" => post_cutover_1295::plan_help_with_delete(&decode_base64(
                 case["stdout_base64"].as_str().unwrap(),
             )),
+            // Post-cutover addition #1375: the `manual-tasks send` row.
+            "help-manual-tasks" => manual_tasks_send::manual_tasks_help_with_send(
+                &decode_base64(case["stdout_base64"].as_str().unwrap()),
+            ),
             // Post-cutover contract change #1366: text-mode `generate-report`
             // without a file prints the (empty-store) report.
             "operate-generate-report" => post_cutover_1366::report_text(&decode_base64(

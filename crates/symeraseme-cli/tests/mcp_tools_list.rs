@@ -17,6 +17,9 @@ mod tools_list;
 mod brokers_paging;
 #[path = "../../../rust-tests/dashboard_compact.rs"]
 mod dashboard_compact;
+// #1375: the added `manual_tasks_send` entry.
+#[path = "../../../rust-tests/manual_tasks_send.rs"]
+mod manual_tasks_send;
 
 use tools_list::{ToolsListOutcome, tools_list};
 
@@ -40,11 +43,12 @@ fn tools_list_matches_source_bound_response_shape() {
         panic!("tools/list request did not return a response");
     };
     // Recorded bytes, except the compact `get_dashboard_data` and paged
-    // `list_brokers` entries (#1296, #1342).
+    // `list_brokers` entries (#1296, #1342) and the added
+    // `manual_tasks_send` (#1375).
     assert_eq!(
         response,
-        brokers_paging::with_paged_brokers_tool(&dashboard_compact::with_compact_dashboard_tool(
-            LIST_RESPONSE
+        manual_tasks_send::with_manual_tasks_send_tool(&brokers_paging::with_paged_brokers_tool(
+            &dashboard_compact::with_compact_dashboard_tool(LIST_RESPONSE)
         ))
     );
     let document = serde_json::from_slice::<serde_json::Value>(&response).expect("response JSON");
@@ -53,9 +57,10 @@ fn tools_list_matches_source_bound_response_shape() {
         .and_then(|result| result.get("tools"))
         .and_then(serde_json::Value::as_array)
         .expect("result.tools");
-    assert_eq!(names.len(), 26);
+    assert_eq!(names.len(), 27);
     assert_eq!(names[0]["name"], "redact_file");
-    assert_eq!(names[25]["name"], "grant");
+    assert_eq!(names[12]["name"], "manual_tasks_send");
+    assert_eq!(names[26]["name"], "grant");
 }
 
 #[test]

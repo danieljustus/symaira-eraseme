@@ -131,6 +131,34 @@ const TEMPLATES: &[TemplateSpec] = &[
     },
 ];
 
+/// Reminder letters for an unanswered request (#1375), by locale. They are
+/// rendered with the same engine and limits as the canonical templates but
+/// are not part of the eleven public names that `render-template` accepts.
+const REMINDER_TEMPLATES: &[(&str, TemplateSpec)] = &[
+    (
+        "de",
+        TemplateSpec {
+            name: "gdpr-reminder.de.md.j2",
+            source: include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../registry/laws/gdpr-reminder.de.md.j2"
+            )),
+            html: false,
+        },
+    ),
+    (
+        "en",
+        TemplateSpec {
+            name: "gdpr-reminder.en.md.j2",
+            source: include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../registry/laws/gdpr-reminder.en.md.j2"
+            )),
+            html: false,
+        },
+    ),
+];
+
 /// A bounded, intentionally opaque rendering error.
 ///
 /// The underlying template-engine error is never exposed because it can
@@ -354,6 +382,28 @@ pub fn render(template_name: &str, context: &RenderContext) -> Result<String, Te
         .iter()
         .find(|template| template.name == name)
         .ok_or_else(|| TemplateError::new("unknown template"))?;
+    render_spec(template, context)
+}
+
+/// Renders the reminder letter for `locale` (`de`, otherwise English). The
+/// letter-specific values (`original_sent_date`, `original_to`,
+/// `reminder_number`) travel in `context.extra`.
+pub fn render_reminder(locale: &str, context: &RenderContext) -> Result<String, TemplateError> {
+    let template = REMINDER_TEMPLATES
+        .iter()
+        .find(|(candidate, _)| *candidate == locale)
+        .or_else(|| {
+            REMINDER_TEMPLATES
+                .iter()
+                .find(|(candidate, _)| *candidate == "en")
+        })
+        .map(|(_, template)| template)
+        .expect("the English reminder is always embedded");
+    render_spec(template, context)
+}
+
+fn render_spec(template: &TemplateSpec, context: &RenderContext) -> Result<String, TemplateError> {
+    let name = template.name;
     let is_html = template.html;
     validate_context(context)?;
 
@@ -738,6 +788,14 @@ pub fn embedded_template_sources() -> impl Iterator<Item = (&'static str, &'stat
     TEMPLATES
         .iter()
         .map(|template| (template.name, template.source))
+}
+
+/// The embedded reminder sources, for the same drift check.
+#[doc(hidden)]
+pub fn embedded_reminder_sources() -> impl Iterator<Item = (&'static str, &'static str)> {
+    REMINDER_TEMPLATES
+        .iter()
+        .map(|(_, template)| (template.name, template.source))
 }
 
 #[cfg(test)]

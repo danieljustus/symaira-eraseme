@@ -189,6 +189,7 @@ fn real_smtp_campaign_bytes_events_and_projections_match_go() {
             body: body.into(),
             cc: String::new(),
             bcc: String::new(),
+            in_reply_to: String::new(),
         };
         send_message_at(
             &message,

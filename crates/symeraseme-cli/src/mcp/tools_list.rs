@@ -87,16 +87,54 @@ pub(crate) fn tools_list(raw: &[u8]) -> ToolsListOutcome {
 /// explicit, narrow override here (#1296: the compact `get_dashboard_data`;
 /// #1342: the paged `list_brokers`).
 pub(crate) fn catalogue_tools() -> Vec<Value> {
-    let mut catalogue = serde_json::from_slice::<Catalogue>(TOOL_CATALOGUE)
+    let catalogue = serde_json::from_slice::<Catalogue>(TOOL_CATALOGUE)
         .expect("Go MCP catalogue is valid JSON");
-    for tool in &mut catalogue.tools {
-        match tool.get("name").and_then(Value::as_str) {
-            Some("get_dashboard_data") => *tool = compact_dashboard_tool(),
-            Some("list_brokers") => *tool = paged_brokers_tool(),
+    let mut tools = Vec::with_capacity(catalogue.tools.len() + 1);
+    for mut tool in catalogue.tools {
+        let name = tool.get("name").and_then(Value::as_str).map(str::to_owned);
+        match name.as_deref() {
+            Some("get_dashboard_data") => tool = compact_dashboard_tool(),
+            Some("list_brokers") => tool = paged_brokers_tool(),
             _ => {}
         }
+        tools.push(tool);
+        // #1375: the one tool added after the Go catalogue was frozen.
+        if name.as_deref() == Some("manual_tasks_complete") {
+            tools.push(manual_tasks_send_tool());
+        }
     }
-    catalogue.tools
+    tools
+}
+
+/// `manual_tasks_send` since #1375: send a due reminder by email.
+fn manual_tasks_send_tool() -> Value {
+    serde_json::json!({
+        "name": "manual_tasks_send",
+        "description": "Send the reminder of a pending reminder_due task by email as a reply to the original request, then complete the task. Needs SYMERASEME_SMTP_* and, unless dry_run, a consent token from grant execute.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_id": {
+                    "type": "integer",
+                    "description": "Manual task ID"
+                },
+                "dry_run": {
+                    "type": "boolean",
+                    "description": "Return the reminder without sending",
+                    "default": false
+                },
+                "consent_token": {
+                    "type": "string",
+                    "description": "Consent token value for destructive operations"
+                },
+                "consent_file": {
+                    "type": "string",
+                    "description": "Path to consent token file"
+                }
+            },
+            "required": ["task_id"]
+        }
+    })
 }
 
 /// `list_brokers` since #1342: bounded summary pages with an opaque cursor.
@@ -304,7 +342,7 @@ mod tests {
         assert_eq!(alias["id"], 7);
         assert_eq!(
             alias["result"]["tools"].as_array().expect("tools").len(),
-            26
+            27
         );
     }
 

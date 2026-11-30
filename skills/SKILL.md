@@ -123,6 +123,7 @@ initialize the configured store.
 | `symeraseme manual-tasks list` | List manual fallback tasks |
 | `symeraseme manual-tasks show <id>` | Show manual task details |
 | `symeraseme manual-tasks complete <id>` | Mark manual task as done |
+| `symeraseme manual-tasks send <id> [--dry-run] --consent <token>` | Send the reminder of a `reminder_due` task by email (needs `SYMERASEME_SMTP_*`) |
 
 Browser execution and CAPTCHA solving are not implemented by these CLI
 commands. Complete the broker form manually and record the result through the
@@ -157,7 +158,7 @@ symeraseme requests list --status PENDING --output json
 
 ## Error handling
 
-- **Consent required**: `plan execute` requires an explicit `execute` consent token unless `--dry-run` is set. Issue one with `grant execute`, then supply `--consent` or `--consent-file`; there is no `--yes` bypass or implicit prompt. The default Rust CLI still has no outbound email/browser adapters.
+- **Consent required**: `plan execute` requires an explicit `execute` consent token unless `--dry-run` is set. Issue one with `grant execute`, then supply `--consent` or `--consent-file`; there is no `--yes` bypass or implicit prompt. `plan execute` still has no outbound email or browser adapter; due reminders are sent over SMTP with `manual-tasks send`, which needs its own `execute` token per send.
 - **No profile**: Run `init-profile` first if commands fail with "No identity profile found."
 - **No database**: Store-backed commands initialize the database on first use.
   The Rust CLI defaults to `~/.local/share/symeraseme`; `SYMERASEME_DATA_DIR`

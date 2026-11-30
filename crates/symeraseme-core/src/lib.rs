@@ -17,6 +17,7 @@ pub mod llm;
 pub mod manualtasks;
 pub mod redaction;
 pub mod registry;
+pub mod reminders;
 pub mod reporting;
 pub mod storage;
 pub mod templating;

@@ -4,7 +4,7 @@
 //! tools; a handler maps a *validated* `tools/call` to a result, and a handler
 //! failure becomes a sanitized `-32603` response.
 //!
-//! All 26 catalogue tools dispatch to Rust handlers. Some adapter paths remain
+//! All 27 catalogue tools dispatch to Rust handlers. Some adapter paths remain
 //! partial; an unknown name (including the legacy `status` alias) reproduces
 //! Go's switch default.
 
@@ -20,6 +20,9 @@ mod frozen_mcp_runtime;
 #[cfg(test)]
 #[path = "../../../../rust-tests/html_exports.rs"]
 mod html_exports;
+#[cfg(test)]
+#[path = "../../../../rust-tests/manual_tasks_send.rs"]
+pub(crate) mod manual_tasks_send;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -28,10 +31,13 @@ use serde_json::{Map, Value, json};
 use symeraseme_core::campaign;
 use symeraseme_core::config::ConfigContext;
 use symeraseme_core::confirmation;
-use symeraseme_core::email::config::{ImapConfigOptions, load_imap_config_with_options};
+use symeraseme_core::email::config::{
+    ImapConfigOptions, load_imap_config_with_options, load_smtp_config,
+};
 use symeraseme_core::email::hwm::HwmStore;
 use symeraseme_core::email::service::InboxService;
 use symeraseme_core::email::session::ImapDialer;
+use symeraseme_core::email::smtp::NetSmtpTransport;
 use symeraseme_core::email::types::{MatchedMessage, RemovalRequest};
 use symeraseme_core::identity::{
     ConsentError, ConsentOptions, ConsentStore, DEFAULT_TOKEN_TTL, GrantOptions, GrantOutcome,
@@ -43,6 +49,7 @@ use symeraseme_core::llm::{self, AgentClient, CreateOptions};
 use symeraseme_core::manualtasks::{self, ListOpts};
 use symeraseme_core::redaction::{read_workspace_file, redact_bytes};
 use symeraseme_core::registry::{self, load_embedded, load_from_dir};
+use symeraseme_core::reminders;
 use symeraseme_core::reporting;
 use symeraseme_core::storage::repository::{ListRemovalRequestsOptions, Repository};
 use symeraseme_core::storage::types::{EventType, Source};
@@ -50,7 +57,7 @@ use symeraseme_core::storage::{EventRecord, RemovalRequestRow, Store};
 use symeraseme_core::timeutil;
 use symeraseme_core::triage_service::{self, ClassifyRequest, LlmResponse, RebuttalRequest};
 use symeraseme_engine::scheduler;
-use time::OffsetDateTime;
+use time::{OffsetDateTime, UtcOffset};
 
 use super::tools_call::catalogue_has_tool;
 
@@ -406,6 +413,73 @@ impl ContractHandler {
         })
     }
 
+    /// #1375: send the reminder of a pending `reminder_due` task. A dry run
+    /// returns the reminder; a live run needs an SMTP sender from
+    /// `SYMERASEME_SMTP_*` and the same consent as `execute`. Consent tokens
+    /// are single-use, so the token is checked last, after the sender, the
+    /// profile and the task proved usable.
+    fn manual_tasks_send(&self, arguments: &Map<String, Value>) -> Result<Value, ToolError> {
+        let dry_run = get_bool(arguments, "dry_run", false);
+        let task_id = get_int(arguments, "task_id", 0);
+        let smtp = if dry_run {
+            None
+        } else {
+            Some(load_smtp_config().map_err(ToolError)?.ok_or_else(|| {
+                ToolError(
+                    "SMTP is not configured: set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)"
+                        .to_owned(),
+                )
+            })?)
+        };
+        let paths = ProfilePaths::from_process();
+        let mut keys = MasterKeyResolver::from_process();
+        let profile = match load_profile(Path::new(""), &paths, &mut keys) {
+            Ok(profile) => profile,
+            Err(ProfileError::NotFound) => {
+                return Err(ToolError(
+                    "identity profile not found: run 'symeraseme init-profile' first".to_owned(),
+                ));
+            }
+            Err(error) => return Err(ToolError(error.to_string())),
+        };
+        self.with_open_store(|store| {
+            let (draft, message_id) = match smtp {
+                Some(config) => {
+                    reminders::prepare(store, task_id, &profile)
+                        .map_err(|error| ToolError(error.to_string()))?;
+                    authorize_execute(arguments)?;
+                    let from = config.from.clone();
+                    let transport = NetSmtpTransport::new(config);
+                    let sent = reminders::send(
+                        store,
+                        task_id,
+                        &profile,
+                        &from,
+                        &transport,
+                        self.recorded_instant()?,
+                        UtcOffset::UTC,
+                    )
+                    .map_err(|error| ToolError(error.to_string()))?;
+                    (sent.draft, Some(sent.message_id))
+                }
+                None => (
+                    reminders::prepare(store, task_id, &profile)
+                        .map_err(|error| ToolError(error.to_string()))?,
+                    None,
+                ),
+            };
+            let mut out = Map::new();
+            out.insert("success".to_owned(), json!(true));
+            out.insert("dry_run".to_owned(), json!(dry_run));
+            out.insert("sent".to_owned(), json!(message_id.is_some()));
+            if let Some(message_id) = message_id {
+                out.insert("message_id".to_owned(), json!(message_id));
+            }
+            out.extend(draft.to_value());
+            Ok(Value::Object(out))
+        })
+    }
+
     /// Go's `HandleCleanup`.
     fn manual_tasks_cleanup(&self, arguments: &Map<String, Value>) -> Result<Value, ToolError> {
         let dry_run = get_bool(arguments, "dry_run", false);
@@ -609,22 +683,7 @@ impl ContractHandler {
         self.with_open_store(|store| {
             let dry_run = get_bool(arguments, "dry_run", false);
             if !dry_run {
-                let consent_directory =
-                    default_consent_directory().map_err(|error| ToolError(error.to_string()))?;
-                let consent = ConsentStore::new(consent_directory);
-                consent
-                    .authorize(
-                        "execute",
-                        &ConsentOptions {
-                            consent_token: Some(get_str(arguments, "consent_token", "")),
-                            consent_file: Some(get_str(arguments, "consent_file", "")),
-                            consent_env_var: Some("SYMERASEME_CONSENT".to_owned()),
-                            consent_file_env_var: Some("SYMERASEME_CONSENT_FILE".to_owned()),
-                            interactive: false,
-                            ..ConsentOptions::default()
-                        },
-                    )
-                    .map_err(|error| ToolError(error.to_string()))?;
+                authorize_execute(arguments)?;
             }
             let brokers = load_embedded().map_err(|error| ToolError(error.to_string()))?;
             let paths = ProfilePaths::from_process();
@@ -1703,6 +1762,7 @@ impl ContractHandler {
             "validate" => validate(&self.workspace_root, arguments),
             "manual_tasks_show" => self.manual_tasks_show(arguments),
             "manual_tasks_complete" => self.manual_tasks_complete(arguments),
+            "manual_tasks_send" => self.manual_tasks_send(arguments),
             "manual_tasks_cleanup" => self.manual_tasks_cleanup(arguments),
             "grant" => self.grant(arguments),
             "generate_scheduler" => self.generate_scheduler(arguments),
@@ -1837,6 +1897,26 @@ fn get_bool(arguments: &Map<String, Value>, key: &str, default: bool) -> bool {
         .get(key)
         .and_then(Value::as_bool)
         .unwrap_or(default)
+}
+
+/// Go's non-interactive `execute` consent check, shared by every tool that
+/// sends to a broker (`execute`, `manual_tasks_send`).
+fn authorize_execute(arguments: &Map<String, Value>) -> Result<(), ToolError> {
+    let consent_directory =
+        default_consent_directory().map_err(|error| ToolError(error.to_string()))?;
+    ConsentStore::new(consent_directory)
+        .authorize(
+            "execute",
+            &ConsentOptions {
+                consent_token: Some(get_str(arguments, "consent_token", "")),
+                consent_file: Some(get_str(arguments, "consent_file", "")),
+                consent_env_var: Some("SYMERASEME_CONSENT".to_owned()),
+                consent_file_env_var: Some("SYMERASEME_CONSENT_FILE".to_owned()),
+                interactive: false,
+                ..ConsentOptions::default()
+            },
+        )
+        .map_err(|error| ToolError(error.to_string()))
 }
 
 /// Go's `validate`: load (and thereby validate) a registry directory, or the

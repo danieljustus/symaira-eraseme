@@ -2,6 +2,30 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `symeraseme manual-tasks send <id>` and the MCP tool `manual_tasks_send`
+  email the reminder of a pending `reminder_due` task. The reminder answers
+  the original request mail (`In-Reply-To` and `References` carry its
+  Message-ID), is rendered in the request's language from
+  `registry/laws/gdpr-reminder.{de,en}.md.j2` and goes through the SMTP
+  sender configured with `SYMERASEME_SMTP_HOST`, `_PORT`, `_USER`,
+  `_PASSWORD` (a `symvault://` reference works), `_FROM` and `_TLS`. A live
+  send needs a consent token from `grant execute`, checked after the sender,
+  profile and task proved usable; sending completes the task and records
+  `REMINDER_SENT` with the new Message-ID. `--dry-run` prints the reminder.
+  A broker reply that arrived after `tick` stops the reminder, and a failed
+  send records nothing (#1375). `plan execute` still has no sender (#1376).
+
+### Fixed
+
+- `tick` no longer queues one reminder per daily run for a request found
+  late. From the second reminder on, the previous interval (7, 14, 28, ...
+  days) must also have passed since the request's last event. A punctual
+  schedule is unchanged (#1375).
+
 ## [v0.19.1] - 2026-11-28
 
 ### Fixed

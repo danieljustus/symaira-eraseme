@@ -38,6 +38,7 @@ fn candidate(
         resolved_at: resolved_at.into(),
         reminders_sent,
         escalation_level,
+        last_event_at: String::new(),
     }
 }
 
@@ -383,4 +384,40 @@ fn malformed_or_non_due_inputs_produce_no_action() {
     request.current_status = "CONFIRMED".into();
     request.resolved_at = "2026-08-01T10:00:00+00:00".into();
     assert!(actions_for_candidate(&request, now, false).is_empty());
+}
+
+/// #1375: from the second reminder on, the previous interval must also have
+/// passed since the last event. A request whose age already exceeds several
+/// doubled thresholds gets its next reminder 7 days after the previous one,
+/// not on the next daily tick; without a recorded last event (the Go fixture
+/// shape) the rule does not apply.
+#[test]
+fn later_reminders_wait_for_the_previous_interval_since_the_last_event() {
+    let now = at("2026-08-27T10:00:00+00:00");
+    let mut late = candidate(
+        1,
+        "broker-a",
+        "AWAITING_ACK",
+        "GDPR",
+        "2026-03-27T10:00:00+00:00",
+        "",
+        "",
+        1,
+        0,
+    );
+    late.last_event_at = "2026-08-24T10:00:00+00:00".into();
+    assert!(actions_for_candidate(&late, now, false).is_empty());
+
+    late.last_event_at = "2026-08-20T10:00:00+00:00".into();
+    let due = actions_for_candidate(&late, now, false);
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].description, "Send reminder #2 (153d since sent)");
+
+    late.reminders_sent = 2;
+    assert!(
+        actions_for_candidate(&late, now, false).is_empty(),
+        "third reminder waits 14 days after the second"
+    );
+    late.last_event_at = String::new();
+    assert_eq!(actions_for_candidate(&late, now, false).len(), 1);
 }

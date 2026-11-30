@@ -302,7 +302,7 @@ impl<'store> Repository<'store> {
             "SELECT r.id, r.broker_id, r.campaign_id, r.jurisdiction,
                     s.current_status, s.sent_at, s.deadline_at, s.next_action_at,
                     s.acknowledged_at, s.resolved_at, s.reminders_sent,
-                    s.escalation_level
+                    s.escalation_level, s.last_event_at
              FROM removal_requests r
              JOIN request_state s ON s.request_id = r.id
              WHERE s.next_action_at IS NULL OR s.next_action_at <= ?1
@@ -386,5 +386,6 @@ fn tick_candidate(row: &Row<'_>) -> rusqlite::Result<types::TickCandidate> {
         resolved_at: row.get::<_, Option<String>>(9)?.unwrap_or_default(),
         reminders_sent: row.get(10)?,
         escalation_level: row.get(11)?,
+        last_event_at: row.get::<_, Option<String>>(12)?.unwrap_or_default(),
     })
 }

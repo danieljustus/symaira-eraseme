@@ -10,8 +10,6 @@ use serde_json::Value;
 
 use super::handler::ToolHandler;
 
-const TOOL_CATALOGUE: &[u8] = include_bytes!("../../../../internal/mcp/tools.json");
-
 /// The legacy name Go accepts in `tools/call` without a catalogue entry.
 const LEGACY_STATUS_ALIAS: &str = "status";
 
@@ -134,18 +132,12 @@ fn dispatch(
     }
 }
 
-/// Whether the embedded catalogue contains a tool with this name.
+/// Whether the served catalogue (the Go catalogue plus its post-cutover
+/// changes) contains a tool with this name.
 pub(crate) fn catalogue_has_tool(name: &str) -> bool {
-    let catalogue: Value =
-        serde_json::from_slice(TOOL_CATALOGUE).expect("Go MCP catalogue is valid JSON");
-    catalogue
-        .get("tools")
-        .and_then(Value::as_array)
-        .is_some_and(|tools| {
-            tools
-                .iter()
-                .any(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
-        })
+    super::tools_list::catalogue_tools()
+        .iter()
+        .any(|tool| tool.get("name").and_then(Value::as_str) == Some(name))
 }
 
 /// Mirrors Go's `validateToolArguments`: required keys first, then the type of

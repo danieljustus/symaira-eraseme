@@ -758,6 +758,30 @@ pub fn complete(
     completed: bool,
     now: OffsetDateTime,
 ) -> rusqlite::Result<Option<ManualTask>> {
+    complete_recording(store, task_id, notes, completed, &Map::new(), now)
+}
+
+/// [`complete`] for a tick task whose action EraseMe performed itself (#1375):
+/// `details` (for a sent reminder its `message_id` and `to`) are added to the
+/// `REMINDER_SENT` / `DPA_COMPLAINT_DRAFTED` payload.
+pub fn complete_with_details(
+    store: &Store,
+    task_id: i64,
+    notes: &str,
+    details: &Map<String, serde_json::Value>,
+    now: OffsetDateTime,
+) -> rusqlite::Result<Option<ManualTask>> {
+    complete_recording(store, task_id, notes, true, details, now)
+}
+
+fn complete_recording(
+    store: &Store,
+    task_id: i64,
+    notes: &str,
+    completed: bool,
+    details: &Map<String, serde_json::Value>,
+    now: OffsetDateTime,
+) -> rusqlite::Result<Option<ManualTask>> {
     let transaction = store.connection().unchecked_transaction()?;
     let query = format!("SELECT {TASK_COLUMNS} FROM manual_tasks WHERE id = ?");
     let existing = transaction
@@ -796,7 +820,8 @@ pub fn complete(
             now,
         )
         .map_err(to_sql_error)?;
-        if let Some((event_type, payload)) = tick_event {
+        if let Some((event_type, mut payload)) = tick_event {
+            payload.extend(details.clone());
             append_and_project_tx(
                 &transaction,
                 request_id,

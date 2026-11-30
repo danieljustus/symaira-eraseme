@@ -74,6 +74,17 @@ fn reminder(request: &TickCandidate, now: OffsetDateTime, dry_run: bool) -> Opti
     if days < threshold {
         return None;
     }
+    // #1375: from the second reminder on, the previous interval must also have
+    // passed since the request's last event, normally the previous reminder.
+    // A punctual schedule is unchanged (day 7, 14, 28, ...), but a request
+    // found late no longer gets one reminder per daily tick until the doubled
+    // thresholds catch up with its age.
+    if request.reminders_sent >= 1
+        && let Some(last) = parsed(&request.last_event_at)
+        && days_between(now, last) < threshold / 2
+    {
+        return None;
+    }
     let count = request.reminders_sent.wrapping_add(1);
     Some(TickAction {
         action_type: "send_reminder".into(),

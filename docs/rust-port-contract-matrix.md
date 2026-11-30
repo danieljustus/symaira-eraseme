@@ -11,6 +11,36 @@ tracked separately in #1276. Historical rows below preserve what was measured
 and must not be edited to erase those observations. Remove a Windows-only
 fixture only after checking its replay and provenance consumers.
 
+## Post-cutover addition: sending due reminders (2026-11-30, #1375)
+
+Go's CLI and MCP never wired an email sender: `realPlanCommand` left
+`ExecuteOpts.Email` nil, so neither a request nor a reminder could leave the
+tool. `manual-tasks send <id>` and the MCP tool `manual_tasks_send`
+(`crates/symeraseme-core/src/reminders.rs`) now send the reminder of a pending
+`reminder_due` task through `NetSmtpTransport`, configured by
+`email::config::load_smtp_config` from `SYMERASEME_SMTP_*` (names as in
+`.env.example`). The MIME message gains `In-Reply-To`/`References` only when
+`EmailMessage.in_reply_to` is set, so the recorded Go SMTP bytes are unchanged.
+The reminder letters (`registry/laws/gdpr-reminder.{de,en}.md.j2`) are embedded
+outside the eleven public template names. The served catalogue inserts
+`manual_tasks_send` after `manual_tasks_complete` in code
+(`mcp/tools_list.rs`); the frozen Go `internal/mcp/tools.json` and the recorded
+`tools/list` bytes stay untouched and tests insert exactly that entry
+(`rust-tests/manual_tasks_send.rs`). Pinned by
+`crates/symeraseme-core/tests/reminder_send.rs`,
+`crates/symeraseme-cli/tests/manual_tasks_send_process.rs` (real CLI process
+and local SMTP server) and `reminder_sources_are_embedded_without_drift_and_not_public`.
+
+Contract change in the same issue: from the second reminder on, `tick` also
+requires the previous interval (`7 · 2^(n-1)` days) since the request's
+`last_event_at`, so a request found late is no longer reminded on every daily
+run. `TickCandidate` gains `last_event_at`; without it (the recorded Go
+fixture shape) the rule does not apply, so
+`golden_tick_policy_matches_the_go_fixture` is unchanged. Pinned by
+`later_reminders_wait_for_the_previous_interval_since_the_last_event`
+(`crates/symeraseme-core/tests/deadlines_contract.rs`) and
+`a_late_request_is_not_reminded_on_every_tick`.
+
 ## Post-cutover contract change: a non-dry `tick` applies its actions (2026-11-28, #1362)
 
 Go's `tick` without `--dry-run` reported the due actions and wrote nothing

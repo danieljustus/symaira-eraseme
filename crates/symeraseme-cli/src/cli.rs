@@ -629,6 +629,23 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
             }
             Err(outcome) => outcome,
         },
+        "manual-tasks send" => match int_argument(parsed, "task-id", "task ID") {
+            Ok(task_id) => {
+                let mut arguments = Map::new();
+                arguments.insert("task_id".to_owned(), json!(task_id));
+                arguments.insert("dry_run".to_owned(), json!(bool_flag(parsed, "dry-run")));
+                arguments.insert(
+                    "consent_token".to_owned(),
+                    json!(string_flag(parsed, "consent")),
+                );
+                arguments.insert(
+                    "consent_file".to_owned(),
+                    json!(string_flag(parsed, "consent-file")),
+                );
+                contract_command_text("manual_tasks_send", arguments, parsed, text_render::reminder)
+            }
+            Err(outcome) => outcome,
+        },
         "manual-tasks cleanup" => {
             let mut arguments = Map::new();
             arguments.insert(
@@ -2968,8 +2985,9 @@ mod tests {
     #[test]
     fn actual_clap_tree_matches_frozen_inventory() {
         let command = clap_surface();
-        // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297).
-        assert_eq!(count_commands(&command), 51 + 1);
+        // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297) and
+        // `manual-tasks send` (#1375).
+        assert_eq!(count_commands(&command), 51 + 2);
         assert_eq!(command.get_subcommands().count(), 31);
         let serve = command
             .get_subcommands()

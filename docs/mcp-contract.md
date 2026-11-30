@@ -232,6 +232,34 @@ Completing a task that `tick` queued (reason `reminder_due` or
 with source `user`, as long as the request is still `AWAITING_USER_ACTION`
 (#1362). Otherwise only the `NOTE_ADDED` event is written.
 
+### `manual_tasks_send`
+
+Send the reminder of a pending `reminder_due` task by email as a reply to the
+original request, then complete the task (#1375).
+
+Required: `['task_id']`
+
+Parameters:
+    - * `task_id` (integer): Manual task ID
+    -   `dry_run` (boolean): Return the reminder without sending
+    -   `consent_token` (string): Consent token value for destructive operations
+    -   `consent_file` (string): Path to consent token file
+
+The reminder goes to the recipient of the request's first `SENT` event, with
+`In-Reply-To` and `References` set to its Message-ID, rendered from
+`registry/laws/gdpr-reminder.{de,en}.md.j2` by the request's locale. A dry run
+returns `to`, `subject`, `body`, `in_reply_to` and `reminder_number` without
+writing. A live run needs an SMTP sender (`SYMERASEME_SMTP_HOST`, `_PORT`,
+`_USER`, `_PASSWORD` as literal or secret reference, `_FROM`, `_TLS`) and the
+same consent as `execute`; the single-use token is checked only after the
+sender, the identity profile and the task proved usable. On success the task is
+completed with `REMINDER_SENT` (`count`, `days_since_sent`, `message_id`,
+`to`, source `user`) and the result adds `sent: true` and `message_id`. The
+call fails without sending when the task is not a pending `reminder_due` task,
+the request left `AWAITING_USER_ACTION` (a broker reply arrived), the request
+is not an email request, or no `SENT` email is recorded. A failed send records
+nothing.
+
 ### `manual_tasks_cleanup`
 
 Remove old screenshot and HTML snapshot files from manual tasks.

@@ -209,6 +209,9 @@ pub struct TickCandidate {
     pub resolved_at: String,
     pub reminders_sent: i64,
     pub escalation_level: i64,
+    /// When the request last changed; after a reminder that is normally the
+    /// reminder itself (#1375).
+    pub last_event_at: String,
 }
 
 /// Compatibility aliases for callers that prefer the query-oriented names.
