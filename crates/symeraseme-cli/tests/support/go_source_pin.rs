@@ -8,9 +8,11 @@
 //! A recorded `.gitattributes` only matters for how it checks out the other
 //! recorded files, so it is compared through those attributes instead.
 
+use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::{Component, Path};
 use std::process::Command;
+use std::sync::{Mutex, OnceLock};
 
 const RECORDED_GO_TEST_PACKAGES: [&str; 2] =
     ["internal/campaign/", "rust-tests/parity/oracle/storage/"];
@@ -53,6 +55,15 @@ pub fn retired_go_source(root: &str, name: &str) -> Result<Vec<u8>, String> {
     {
         return Err(format!("not a retired Go source path: {name:?}"));
     }
+    // #1385: blobs of the immutable revision never change, so each test binary
+    // spawns one `git cat-file` per path instead of one per verification.
+    type Blobs = Mutex<HashMap<(String, String), Vec<u8>>>;
+    static BLOBS: OnceLock<Blobs> = OnceLock::new();
+    let key = (root.to_owned(), name.to_owned());
+    let blobs = BLOBS.get_or_init(Default::default);
+    if let Some(bytes) = blobs.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return Ok(bytes.clone());
+    }
     let output = Command::new("git")
         .current_dir(root)
         .args(["cat-file", "blob"])
@@ -65,6 +76,10 @@ pub fn retired_go_source(root: &str, name: &str) -> Result<Vec<u8>, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ));
     }
+    blobs
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, output.stdout.clone());
     Ok(output.stdout)
 }
 
