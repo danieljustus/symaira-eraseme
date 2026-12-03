@@ -87,14 +87,14 @@ jobs:
       (github.event_name != 'pull_request' ||
        needs.icon-inputs.result != 'success' ||
        needs.icon-inputs.outputs.run != 'false')
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Select Xcode 26
+      - name: Select newest stable Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
-          xcode-version: '26.4.1'
+          xcode-version: latest-stable
       - name: Verify Xcode toolchain
         run: |
           set -euo pipefail
@@ -102,8 +102,8 @@ jobs:
           echo "$XCODE_VERSION"
           XCODE_MAJOR="${XCODE_VERSION#Xcode }"
           XCODE_MAJOR="${XCODE_MAJOR%%.*}"
-          if ! [[ "$XCODE_MAJOR" =~ ^[0-9]+$ ]] || (( XCODE_MAJOR < 26 )); then
-            echo "::error::Expected Xcode 26 or newer, got: $XCODE_VERSION" >&2
+          if ! [[ "$XCODE_MAJOR" =~ ^[0-9]+$ ]] || (( XCODE_MAJOR < 27 )); then
+            echo "::error::Expected Xcode 27 or newer, got: $XCODE_VERSION" >&2
             exit 1
           fi
       - name: Compile and inspect native icon
