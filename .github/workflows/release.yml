@@ -117,7 +117,7 @@ jobs:
     name: Release / macOS GUI DMG
     needs: release-cli
     if: ${{ github.event_name == 'push' && needs.release-cli.result == 'success' }}
-    runs-on: macos-26
+    runs-on: xcode-27
     environment: release
     env:
       RELEASE_TAG: ${{ github.ref_name }}
@@ -143,10 +143,10 @@ jobs:
             '.tagName == $tag and .isDraft == true and .isPrerelease == true and (.assets | type == "array") and all(.assets[]; (.name | type == "string") and .name != $asset)' \
             "$RUNNER_TEMP/gui-release-preflight.json"
 
-      - name: Select Xcode 26
+      - name: Select newest stable Xcode
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
-          xcode-version: '26.4.1'
+          xcode-version: latest-stable
 
       - name: Verify Xcode toolchain
         run: |
@@ -155,8 +155,8 @@ jobs:
           echo "$XCODE_VERSION"
           XCODE_MAJOR="${XCODE_VERSION#Xcode }"
           XCODE_MAJOR="${XCODE_MAJOR%%.*}"
-          if ! [[ "$XCODE_MAJOR" =~ ^[0-9]+$ ]] || (( XCODE_MAJOR < 26 )); then
-            echo "::error::Expected Xcode 26 or newer, got: $XCODE_VERSION"
+          if ! [[ "$XCODE_MAJOR" =~ ^[0-9]+$ ]] || (( XCODE_MAJOR < 27 )); then
+            echo "::error::Expected Xcode 27 or newer, got: $XCODE_VERSION"
             exit 1
           fi
 
