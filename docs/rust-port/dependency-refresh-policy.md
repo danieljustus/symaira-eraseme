@@ -262,6 +262,17 @@ for Windows after #1281.
   documented volatile categories for all 48 records, with the same per-category
   counts as `refresh-9bc878c3`.
 
+- `refresh-84dc536c` captures candidate `84dc536cfb3df7a242ae13c719655b9ddb7172c7`
+  (CoreKit crates v0.29.0 from Dependabot #1395 with the completed lockfile and
+  `nix` 0.32.0, the version CoreKit's `symaira-core-fs` requires, so the
+  workspace keeps a single `nix`) at snapshot
+  `ca2932aca9dffaceda4aeaf2b70b60e82a92dc18` (tag
+  `frozen-go-captures/dependency-refresh-84dc536c`), run `47131420424`;
+  artifacts `15747232077` (macOS arm64), `15740820813` (Linux amd64) and
+  `15739145372` (Linux arm64) match their GitHub API digests (recorded in the
+  import report). The import report accepted only the documented volatile
+  categories for all 48 records.
+
 ## Automated refresh preparation (#1345)
 
 The mechanical preparation is scripted; no binding is relaxed. Both scripts
