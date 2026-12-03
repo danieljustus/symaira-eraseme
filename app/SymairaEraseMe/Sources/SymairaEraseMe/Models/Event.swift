@@ -1,7 +1,7 @@
 import Foundation
 
 /// An event recorded against a removal request.
-struct RequestEvent: Codable, Identifiable {
+struct RequestEvent: Codable, Identifiable, Sendable {
     var id: Int { eventId }
     let eventId: Int
     let requestId: Int
@@ -28,7 +28,7 @@ struct RequestEvent: Codable, Identifiable {
 }
 
 /// Response from `get_events`.
-struct EventListResponse: Codable {
+struct EventListResponse: Codable, Sendable {
     let requestId: Int
     let events: [RequestEvent]
 

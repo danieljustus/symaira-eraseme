@@ -19,7 +19,7 @@ final class ManualTasksViewModel: ObservableObject {
         state = .loading
         successMessage = nil
 
-        var args: [String: Any] = [:]
+        var args: ToolArguments = [:]
         if !filterStatus.isEmpty { args["status"] = filterStatus }
 
         do {

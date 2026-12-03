@@ -33,10 +33,12 @@ struct CalendarView: View {
         .task(id: vm.weeks) { await vm.refresh() }
     }
 
+    // The three label helpers below are pure string mappings, so they are
+    // nonisolated and callable outside the main actor (#1393).
     /// Human-readable label for an escalation category identifier returned
     /// by the reporting backend. Unknown identifiers fall back to
     /// the raw key so the UI never crashes on a new backend category.
-    static func escalationLabel(for key: String) -> String {
+    nonisolated static func escalationLabel(for key: String) -> String {
         switch key {
         case "dpa_pending":
             return "DPA pending"
@@ -50,7 +52,7 @@ struct CalendarView: View {
     }
 
     /// Readable marker kind: `next_action` -> "Next action".
-    static func markerLabel(for marker: String) -> String {
+    nonisolated static func markerLabel(for marker: String) -> String {
         switch marker {
         case "next_action": return "Next action"
         case "deadline": return "Deadline"
@@ -60,7 +62,7 @@ struct CalendarView: View {
 
     /// Short date for a marker as stored: RFC 3339 or SQLite's UTC
     /// `yyyy-MM-dd HH:mm:ss`; the raw value when neither parses.
-    static func markerDate(_ value: String) -> String {
+    nonisolated static func markerDate(_ value: String) -> String {
         guard let date = BackendDate.parse(value) else { return value }
         return date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
     }

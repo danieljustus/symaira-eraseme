@@ -33,8 +33,8 @@ final class CampaignsViewModel: ObservableObject {
         !newCampaignId.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && matchCount != 0
     }
 
-    private var filterArguments: [String: Any] {
-        var args: [String: Any] = [:]
+    private var filterArguments: ToolArguments {
+        var args: ToolArguments = [:]
         if !newCampaignJurisdiction.isEmpty { args["jurisdiction"] = newCampaignJurisdiction }
         if !newCampaignLaw.isEmpty { args["law"] = newCampaignLaw }
         if !newCampaignPriority.isEmpty { args["priority"] = newCampaignPriority }

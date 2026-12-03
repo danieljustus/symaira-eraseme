@@ -3,23 +3,23 @@ import Foundation
 // MARK: - JSON-RPC 2.0 Envelope
 
 /// Top-level JSON-RPC 2.0 response from the MCP server.
-struct JSONRPCResponse: Codable {
+struct JSONRPCResponse: Codable, Sendable {
     let jsonrpc: String
     let result: JSONRPCResult?
     let error: JSONRPCError?
     let id: Int
 }
 
-struct JSONRPCResult: Codable {
+struct JSONRPCResult: Codable, Sendable {
     let content: [MCPContent]
 }
 
-struct MCPContent: Codable {
+struct MCPContent: Codable, Sendable {
     let type: String
     let text: String
 }
 
-struct JSONRPCError: Codable, LocalizedError {
+struct JSONRPCError: Codable, LocalizedError, Sendable {
     let code: Int
     let message: String
 
@@ -27,7 +27,7 @@ struct JSONRPCError: Codable, LocalizedError {
 }
 
 /// JSON-RPC 2.0 request body.
-struct JSONRPCRequest: Codable {
+struct JSONRPCRequest: Codable, Sendable {
     let jsonrpc: String
     let method: String
     let params: [String: AnyCodable]
@@ -38,7 +38,7 @@ struct JSONRPCRequest: Codable {
 
 /// The inner payload spread across CliResult.to_json().
 /// Keys are spread at top level — we capture them dynamically.
-struct MCPCallResult: Codable {
+struct MCPCallResult: Codable, Sendable {
     let success: Bool?
     let message: String?
     let error: String?
@@ -83,7 +83,13 @@ struct DynamicKey: CodingKey {
 }
 
 /// Type-erased Codable wrapper for JSON values.
-struct AnyCodable: Codable {
+///
+/// `@unchecked Sendable` is safe here (#1393): `value` is a `let` that only
+/// ever holds immutable JSON values (`NSNull`, `Bool`, `Int`, `Double`,
+/// `String`, or arrays and string-keyed dictionaries of those), all of which
+/// are value types or the immutable `NSNull` singleton. Nothing mutates it
+/// after decoding.
+struct AnyCodable: Codable, @unchecked Sendable {
     let value: Any
 
     init(_ value: Any) {

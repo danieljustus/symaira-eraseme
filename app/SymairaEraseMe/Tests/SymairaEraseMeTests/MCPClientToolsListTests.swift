@@ -7,8 +7,11 @@ final class MCPClientToolsListTests: XCTestCase {
 
     private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
         private static let lock = NSLock()
-        private static var _handlers: [String: @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)] = [:]
-        private static var _defaultHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
+        // nonisolated(unsafe) is safe (#1393): every read and write of these two
+        // properties happens inside `lock`. `Mutex` would need macOS 15; the
+        // package targets macOS 14.
+        nonisolated(unsafe) private static var _handlers: [String: @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)] = [:]
+        nonisolated(unsafe) private static var _defaultHandler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
 
         static func registerHandler(
             id: String,

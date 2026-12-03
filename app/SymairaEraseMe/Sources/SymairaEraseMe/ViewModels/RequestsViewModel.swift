@@ -34,7 +34,7 @@ final class RequestsViewModel: ObservableObject {
     func refresh() async {
         state = .loading
 
-        var args: [String: Any] = [
+        var args: ToolArguments = [
             "page": page,
             "page_size": pageSize
         ]

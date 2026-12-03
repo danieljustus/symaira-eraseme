@@ -44,7 +44,7 @@ final class BrokersViewModel: ObservableObject {
     func refresh() async {
         state = .loading
 
-        var args: [String: Any] = [:]
+        var args: ToolArguments = [:]
         if !filterJurisdiction.isEmpty { args["jurisdiction"] = filterJurisdiction }
         if !filterLaw.isEmpty { args["law"] = filterLaw }
         if !filterPriority.isEmpty { args["priority"] = filterPriority }

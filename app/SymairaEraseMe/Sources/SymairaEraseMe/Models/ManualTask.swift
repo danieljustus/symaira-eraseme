@@ -1,7 +1,7 @@
 import Foundation
 
 /// A manual task requiring human intervention.
-struct ManualTask: Codable, Identifiable {
+struct ManualTask: Codable, Identifiable, Sendable {
     var id: Int { taskId }
     let taskId: Int
     let requestId: Int?
@@ -38,6 +38,6 @@ struct ManualTask: Codable, Identifiable {
 }
 
 /// Response from `manual_tasks_list`.
-struct ManualTaskListResponse: Codable {
+struct ManualTaskListResponse: Codable, Sendable {
     let tasks: [ManualTask]
 }

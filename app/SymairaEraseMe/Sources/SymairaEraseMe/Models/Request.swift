@@ -1,7 +1,7 @@
 import Foundation
 
 /// A removal request — used by `list_requests`, `plan_show`, and dashboard campaigns.
-struct RemovalRequest: Codable, Identifiable {
+struct RemovalRequest: Codable, Identifiable, Sendable {
     let id: Int
     let brokerId: String
     let channel: String
@@ -47,7 +47,7 @@ struct RemovalRequest: Codable, Identifiable {
 
 /// Paginated response from `list_requests`: `{"page","page_size","requests","total"}`.
 /// The server answers an empty page with `"requests": null`.
-struct RequestListResponse: Codable {
+struct RequestListResponse: Codable, Sendable {
     let page: Int
     let pageSize: Int
     let total: Int

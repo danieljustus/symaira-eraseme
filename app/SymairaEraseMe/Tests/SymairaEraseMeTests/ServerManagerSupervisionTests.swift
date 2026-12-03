@@ -11,9 +11,11 @@ final class ServerManagerSupervisionTests: XCTestCase {
     private var previousHost = ""
     private var previousPort = 0
 
+    // Async overrides may be main-actor isolated under Swift 6; the
+    // synchronous XCTest hooks are nonisolated (#1393).
     @MainActor
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suite = TestDefaultsSuite("com.symaira.eraseme.supervision-test")
         defaults = suite.defaults
         previousHost = MCPClient.configuredHost
@@ -21,11 +23,11 @@ final class ServerManagerSupervisionTests: XCTestCase {
     }
 
     @MainActor
-    override func tearDown() {
+    override func tearDown() async throws {
         suite.remove()
         MCPClient.configuredHost = previousHost
         MCPClient.configuredPort = previousPort
-        super.tearDown()
+        try await super.tearDown()
     }
 
     @MainActor

@@ -12,6 +12,11 @@ enum ConnectionStatus: Equatable, Sendable {
 
 /// JSON-RPC 2.0 HTTP client for the Symaira MCP server.
 /// Posts to `http://127.0.0.1:8000` and parses the MCP content envelope.
+/// Tool-call arguments. Sendable so view models can hand them to the
+/// `MCPClient` actor under Swift 6 data-race checking (#1393); every value the
+/// app sends is a JSON scalar, string array or nested argument map.
+typealias ToolArguments = [String: any Sendable]
+
 actor MCPClient {
     static let shared = MCPClient()
 
@@ -46,7 +51,8 @@ actor MCPClient {
     /// List available tools from the MCP server.
     /// Parses the raw JSON-RPC 2.0 `{"result": {"tools": [...]}}` response
     /// without routing through the tools/call content-envelope decoder.
-    func listTools() async throws -> [[String: Any]] {
+    /// The array is freshly decoded and not retained, so it is `sending` (#1393).
+    func listTools() async throws -> sending [[String: Any]] {
         let data = try await postJSONRPC(method: "tools/list", params: [:])
         return try Self.decodeToolsListResponse(data)
     }
@@ -101,7 +107,7 @@ actor MCPClient {
     }
 
     /// Call an MCP tool by name with arguments. Returns the decoded data.
-    func callTool<T: Decodable>(_ name: String, arguments: [String: Any] = [:]) async throws -> T {
+    func callTool<T: Decodable & Sendable>(_ name: String, arguments: ToolArguments = [:]) async throws -> T {
         let params: [String: Any] = ["name": name, "arguments": arguments]
         let result = try await call(method: "tools/call", params: params)
 
@@ -117,7 +123,9 @@ actor MCPClient {
     }
 
     /// Call an MCP tool and return the raw dictionary (for dynamic shapes).
-    func callToolRaw(_ name: String, arguments: [String: Any] = [:]) async throws -> [String: Any] {
+    /// The dictionary is freshly deserialized and never retained by the actor,
+    /// so it is handed to the caller as a disconnected `sending` value (#1393).
+    func callToolRaw(_ name: String, arguments: ToolArguments = [:]) async throws -> sending [String: Any] {
         let params: [String: Any] = ["name": name, "arguments": arguments]
         let result = try await call(method: "tools/call", params: params)
 

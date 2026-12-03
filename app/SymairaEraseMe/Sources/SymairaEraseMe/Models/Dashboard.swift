@@ -1,7 +1,7 @@
 import Foundation
 
 /// Campaign data from `get_dashboard_data` and `plan_create`.
-struct DashboardCampaign: Codable, Identifiable {
+struct DashboardCampaign: Codable, Identifiable, Sendable {
     let id: String
     let createdAt: String?
     let kind: String?
@@ -55,7 +55,7 @@ enum RequestProgress {
 }
 
 /// Full dashboard data from `get_dashboard_data`.
-struct DashboardData: Codable {
+struct DashboardData: Codable, Sendable {
     let campaigns: [DashboardCampaign]
     let totalRequests: Int
     let planned: Int
@@ -87,7 +87,7 @@ struct DashboardData: Codable {
 }
 
 /// Status summary for a broker in the dashboard.
-struct BrokerStatus: Codable, Identifiable {
+struct BrokerStatus: Codable, Identifiable, Sendable {
     var id: String { brokerId }
     let brokerId: String
     let total: Int
@@ -103,7 +103,7 @@ struct BrokerStatus: Codable, Identifiable {
 }
 
 /// A recent event from the dashboard timeline.
-struct RecentEvent: Codable, Identifiable {
+struct RecentEvent: Codable, Identifiable, Sendable {
     var id: Int { eventId }
     let eventId: Int
     let requestId: Int

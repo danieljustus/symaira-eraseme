@@ -23,6 +23,10 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The macOS app builds in the Swift 6 language mode (tools-version 6.4) with
+  complete data-race checking: tool arguments are `Sendable`, decoded models
+  are `Sendable`, and raw JSON results cross the `MCPClient` actor as
+  `sending` values (#1393).
 - Adikteev (`adikteev-eu`), AdRoll (`adroll-eu`) and AdSpirit (`adspirit-eu`)
   requests go by email to `dpo@adikteev.com`, `dpo@nextroll.com` and
   `datenschutz@adspirit.de`; none of their registered web form URLs hosts a

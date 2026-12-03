@@ -1,7 +1,7 @@
 import Foundation
 
 /// A data broker from `list_brokers`.
-struct Broker: Codable, Identifiable {
+struct Broker: Codable, Identifiable, Sendable {
     var id: String { brokerId }
     let brokerId: String
     let name: String
@@ -27,7 +27,7 @@ struct Broker: Codable, Identifiable {
 }
 
 /// Opt-out channel for a broker.
-struct BrokerOptOut: Codable {
+struct BrokerOptOut: Codable, Sendable {
     let type: String // "email" or "web_form"
     let endpoint: String?
     let url: String?
@@ -46,7 +46,7 @@ struct BrokerOptOut: Codable {
 }
 
 /// Verification keywords for a broker.
-struct BrokerVerification: Codable {
+struct BrokerVerification: Codable, Sendable {
     let ackKeywords: [String]?
     let rejectionKeywords: [String]?
     let humanRequiredKeywords: [String]?
@@ -60,7 +60,7 @@ struct BrokerVerification: Codable {
 
 /// Response from `list_brokers`. `count` is the page size; `total` counts all
 /// brokers matching the filters (#1342).
-struct BrokerListResponse: Codable {
+struct BrokerListResponse: Codable, Sendable {
     let brokers: [Broker]
     let count: Int
     let total: Int

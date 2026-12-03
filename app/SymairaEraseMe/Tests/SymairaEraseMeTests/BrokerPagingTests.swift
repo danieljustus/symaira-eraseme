@@ -38,7 +38,7 @@ final class BrokerPagingTests: XCTestCase {
             try pageJSON(["b3"], total: 1273, next: "brokers:1000"),
             try pageJSON(["b4"], total: 1273, next: nil),
         ]
-        var requests: [[String: Any]] = []
+        var requests: [ToolArguments] = []
         let loaded = try await BrokerCatalog.load(arguments: ["jurisdiction": "DE"]) { arguments in
             requests.append(arguments)
             return pages[requests.count - 1]

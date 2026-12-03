@@ -3,7 +3,7 @@ import Foundation
 /// Response from `get_calendar`: unresolved requests grouped by the ISO week
 /// of their next marker (next action, else deadline) within the horizon.
 /// Pinned by `tests/fixtures/event-store/golden-reporting.json` (`calendar`).
-struct CalendarData: Codable {
+struct CalendarData: Codable, Sendable {
     let schemaVersion: Int?
     let asOf: String?
     let horizonWeeks: Int
@@ -21,14 +21,14 @@ struct CalendarData: Codable {
     }
 }
 
-struct CalendarScope: Codable {
+struct CalendarScope: Codable, Sendable {
     let campaignId: String?
     enum CodingKeys: String, CodingKey {
         case campaignId = "campaign_id"
     }
 }
 
-struct CalendarTotals: Codable {
+struct CalendarTotals: Codable, Sendable {
     let entries: Int
     let overdue: Int
     let weeksWithActions: Int
@@ -40,14 +40,14 @@ struct CalendarTotals: Codable {
 }
 
 /// One ISO week (`2026-W32`) and its entries.
-struct CalendarWeek: Codable, Identifiable {
+struct CalendarWeek: Codable, Identifiable, Sendable {
     var id: String { week }
     let week: String
     let entries: [CalendarEntry]
 }
 
 /// One request marker in a calendar week.
-struct CalendarEntry: Codable, Identifiable {
+struct CalendarEntry: Codable, Identifiable, Sendable {
     var id: String { "\(requestId)-\(marker)" }
     let requestId: Int
     let brokerId: String

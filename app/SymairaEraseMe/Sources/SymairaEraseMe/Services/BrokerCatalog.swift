@@ -25,13 +25,18 @@ enum BrokerCatalog {
     }
 
     /// Injectable so the paging path itself can be tested without a server.
-    typealias PageLoader = ([String: Any]) async throws -> BrokerListResponse
+    typealias PageLoader = (ToolArguments) async throws -> BrokerListResponse
+
+    /// The production page source. A named function rather than a closure
+    /// default value: Swift 6 rejects an actor-calling closure as a default
+    /// argument of a nonisolated function (#1393).
+    static func serverPage(_ arguments: ToolArguments) async throws -> BrokerListResponse {
+        try await MCPClient.shared.callTool("list_brokers", arguments: arguments)
+    }
 
     static func load(
-        arguments: [String: Any] = [:],
-        loader: PageLoader = { arguments in
-            try await MCPClient.shared.callTool("list_brokers", arguments: arguments)
-        }
+        arguments: ToolArguments = [:],
+        loader: PageLoader = serverPage
     ) async throws -> Loaded {
         var brokers: [Broker] = []
         var total = 0

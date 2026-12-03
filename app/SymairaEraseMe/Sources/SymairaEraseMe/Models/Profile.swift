@@ -1,7 +1,7 @@
 import Foundation
 
 /// Identity profile from `get_profile`.
-struct IdentityProfile: Codable {
+struct IdentityProfile: Codable, Sendable {
     let fullName: String
     let nameVariants: [String]
     let dateOfBirth: String?
@@ -21,7 +21,7 @@ struct IdentityProfile: Codable {
     }
 }
 
-struct ProfileAddress: Codable {
+struct ProfileAddress: Codable, Sendable {
     let street: String
     let city: String
     let postalCode: String
@@ -40,7 +40,7 @@ struct ProfileAddress: Codable {
 }
 
 /// Response from `plan_create`.
-struct PlanCreateResponse: Codable {
+struct PlanCreateResponse: Codable, Sendable {
     let message: String?
     let campaignId: String?
     let totalBrokers: Int?
@@ -68,7 +68,7 @@ struct PlanCreateResponse: Codable {
     }
 }
 
-struct PlanRequest: Codable, Identifiable {
+struct PlanRequest: Codable, Identifiable, Sendable {
     var id: Int { requestId }
     let requestId: Int
     let brokerId: String
@@ -85,7 +85,7 @@ struct PlanRequest: Codable, Identifiable {
 }
 
 /// Response from `execute`.
-struct ExecuteResponse: Codable {
+struct ExecuteResponse: Codable, Sendable {
     let message: String?
     let campaignId: String?
     let totalPlanned: Int?
@@ -101,7 +101,7 @@ struct ExecuteResponse: Codable {
     }
 }
 
-struct ExecuteResult: Codable, Identifiable {
+struct ExecuteResult: Codable, Identifiable, Sendable {
     var id: Int { requestId }
     let requestId: Int
     let success: Bool

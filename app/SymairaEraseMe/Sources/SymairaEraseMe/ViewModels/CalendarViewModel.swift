@@ -13,7 +13,7 @@ final class CalendarViewModel: ObservableObject {
     func refresh() async {
         state = .loading
 
-        let args: [String: Any] = ["weeks": weeks]
+        let args: ToolArguments = ["weeks": weeks]
         do {
             let data: CalendarData = try await MCPClient.shared.callTool("get_calendar", arguments: args)
             state = .loaded(data)
