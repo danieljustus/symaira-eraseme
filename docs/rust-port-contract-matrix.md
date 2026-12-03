@@ -1,5 +1,63 @@
 # Go → Rust executable contract matrix
 
+## Post-cutover contract changes: planning named brokers, recording a hand-sent request and linking web-form tasks (2026-12-03, #1392)
+
+**Naming brokers in a plan.** Go's `plan create` and the MCP tool `plan_create`
+could only narrow the embedded registry by jurisdiction, law, priority,
+category, status and a cap, so a person who already knew which brokers to
+write to could not plan just those. `plan create` takes a repeatable
+`--broker <id>` (`command_surface::is_repeatable_flag` is the one place the
+repeatable flag is declared, for both the clap surface and the hand parser),
+`plan_campaign` gains `PlanOpts::broker_ids`, and MCP `plan_create` takes
+`broker_ids` (an array of strings; any other type is a tool error). A non-empty
+list plans exactly those brokers, in the argument order, with duplicates
+collapsed; it does **not** apply the metadata filters or `max_brokers`, because
+a default `status=active` or a cap would silently drop a broker the caller
+named. The registry must still contain the id — an unknown id fails with
+`campaign: unknown broker "<id>"` instead of an empty plan — and the broker
+still needs an active opt-out channel to produce a request. `tools/list` gains
+exactly that property and an updated description on the `plan_create` entry
+(`mcp/tools_list.rs`, applied over the frozen `internal/mcp/tools.json`); the
+recorded catalogue and `tools/list` bytes stay untouched and the readers
+replay them through `crates/symeraseme-cli/tests/support/post_cutover_1392.rs`,
+which rewrites exactly that one entry of `mcp-002/tools-list.response.json`.
+`plan create --help` gains the `--broker` row through the same module.
+
+**Recording a request sent outside EraseMe.** Go had no command to record a
+send that happened outside the tool (a letter written in a normal mail client),
+so the request stayed `SEND_FAILED` or `PLANNED` forever: no deadline, no
+reminders, and the silent-broker escalation of #1382 never applied.
+`requests record-sent <request-id> --to <address> [--message-id <id>]`
+(`campaign::record_sent`) appends `SENT` with source `user`. The payload keeps
+the keys the send path records that are knowable here (`to`,
+`expected_response_days`, `message_id` only when given) and the response window
+comes from the request's `PLANNED` payload through the same helper
+`execute_email_request` uses (`expected_response_days`, 30 days when absent or
+non-positive). The deadline is never computed a second time: the projection
+that `Store::append_and_project` returns supplies `deadline_at`, so a
+hand-recorded send and an EraseMe send produce identical deadlines. Only
+`PLANNED` and `SEND_FAILED` accept the event; `AWAITING_ACK` and later,
+`BOUNCE`, `OVERDUE`, `ESCALATED` and the resolved states are refused with the
+recorded status in the message, as is a request with no projection row. Text
+mode prints one line, JSON mode the record (`request_id`, `broker_id`, `to`,
+`message_id`, `deadline_at`). It adds the `requests record-sent` row to the
+recorded `requests --help` through the same transform module; no MCP tool was
+added.
+
+**Web-form tasks linked to their request.** `run_web_form` stored a task with
+`request_id: NULL` unless the caller passed `request_id`, although the task is
+the manual stand-in for a request the campaign already planned. It now asks
+`Repository::open_request_id_for_broker` (newest `PLANNED`/`SEND_FAILED`
+request of that broker) when no id is supplied, so the task and its
+`HUMAN_ACTION_REQUIRED` event land in the request's history. A request that is
+already sent, bounced, escalated or resolved is not a candidate and the task
+stays unlinked rather than claiming a settled request. Pinned by
+`run_web_form_links_the_task_to_the_brokers_open_request` and
+`run_web_form_does_not_link_a_settled_request` (`mcp::handler` tests).
+
+The CLI completion scripts are unchanged: they are the frozen Go bytes, as
+after #1297 and #1375, and no test ties them to the current surface.
+
 ## Current platform scope (2026-10-29, #1274)
 
 Apple + Web is the product scope: native Apple surfaces target macOS arm64

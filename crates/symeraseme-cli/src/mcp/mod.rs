@@ -5,6 +5,10 @@ pub(crate) mod http;
 #[cfg(test)]
 #[path = "../../tests/support/post_cutover_1295.rs"]
 pub(crate) mod post_cutover_1295;
+// #1392: `plan_create`'s added `broker_ids` property in recorded `tools/list`.
+#[cfg(test)]
+#[path = "../../tests/support/post_cutover_1392.rs"]
+pub(crate) mod post_cutover_1392;
 pub(crate) mod protocol;
 pub(crate) mod stream;
 pub(crate) mod tools_call;

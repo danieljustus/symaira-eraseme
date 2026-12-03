@@ -194,6 +194,46 @@ impl<'store> Repository<'store> {
         )
     }
 
+    /// The projected status of one request, or `None` when the request has no
+    /// `request_state` row (or does not exist).
+    ///
+    /// #1392: the guard for recording a `SENT` by hand asks the projection, not
+    /// the event log, because `request_state.current_status` is what every
+    /// other read shows.
+    pub fn get_request_status(&self, request_id: i64) -> rusqlite::Result<Option<String>> {
+        self.store
+            .connection()
+            .query_row(
+                "SELECT current_status FROM request_state WHERE request_id = ?1",
+                params![request_id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    /// The newest request for this broker that a manual opt-out can still stand
+    /// in for (#1392): `PLANNED` or `SEND_FAILED`, highest id first.
+    ///
+    /// Used when a web-form fallback task is queued without an explicit request
+    /// id, so the task is linked to the request it belongs to instead of
+    /// carrying `request_id: NULL`. A request already sent, bounced,
+    /// acknowledged, escalated or resolved is not a candidate: the task would
+    /// then describe an outcome that already happened.
+    pub fn open_request_id_for_broker(&self, broker_id: &str) -> rusqlite::Result<Option<i64>> {
+        self.store
+            .connection()
+            .query_row(
+                "SELECT r.id FROM removal_requests r
+                 JOIN request_state s ON s.request_id = r.id
+                 WHERE r.broker_id = ?1
+                   AND s.current_status IN ('PLANNED', 'SEND_FAILED')
+                 ORDER BY r.id DESC LIMIT 1",
+                params![broker_id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
     /// Lists requests that are not in either terminal status.
     pub fn get_active_matchable_requests(
         &self,

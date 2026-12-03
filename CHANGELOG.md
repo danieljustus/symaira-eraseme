@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `plan create --broker <id>` (repeatable) and the MCP `plan_create` argument
+  `broker_ids` plan exactly the named brokers, in the order given. An explicit
+  list replaces the metadata filters and `--max`/`max_brokers`, because a
+  default `status=active` or a cap would otherwise drop a broker the person
+  named, and an unknown broker id is a clear error instead of an empty plan
+  (#1392).
+- `requests record-sent <request-id> --to <address> [--message-id <id>]`
+  appends the `SENT` event with source `user` for a request sent outside
+  EraseMe, for example from a normal mail client. The request leaves
+  `SEND_FAILED`, receives the same deadline an EraseMe send records (the
+  response window of its plan, 30 days when the plan recorded none) and
+  rejoins the reminder and silent-broker escalation schedule. Only `PLANNED`
+  and `SEND_FAILED` requests are accepted; every later state is refused
+  (#1392).
+
 ### Changed
 
 - Adikteev (`adikteev-eu`), AdRoll (`adroll-eu`) and AdSpirit (`adspirit-eu`)
@@ -12,6 +29,13 @@ All notable changes to this project are documented in this file.
   usable erasure form, so every run ended in `SEND_FAILED` (#1391).
 - The `generic_error` web form task notes that a DNS ad blocker (AdGuard,
   Pi-hole) can make a broker's site resolve to `0.0.0.0` (#1391).
+
+### Fixed
+
+- A web-form manual task queued by `run-web-form` / the MCP tool `run_web_form`
+  without a request id is linked to the broker's open request (`PLANNED` or
+  `SEND_FAILED`) instead of carrying `request_id: NULL`, so it appears in that
+  request's history and request-scoped task list (#1392).
 
 ## [v0.22.0] - 2026-12-03
 

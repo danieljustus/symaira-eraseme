@@ -1115,10 +1115,11 @@ mod tests {
             "../../../../tests/fixtures/mcp-contract/mcp-002/tools-list.response.json"
         );
         // Recorded bytes, except the compact `get_dashboard_data` and paged
-        // `list_brokers` entries (#1296, #1342) and the added
-        // `manual_tasks_send` (#1375).
+        // `list_brokers` entries (#1296, #1342), the added
+        // `manual_tasks_send` (#1375) and `plan_create`'s `broker_ids` (#1392).
         let expected =
             crate::mcp::handler::dashboard_compact::with_compact_dashboard_tool(RESPONSE);
+        let expected = crate::mcp::post_cutover_1392::plan_create_broker_selection(&expected);
         let expected = crate::mcp::handler::brokers_paging::with_paged_brokers_tool(&expected);
         assert_eq!(
             initialize(REQUEST, &no_backend_handler()),

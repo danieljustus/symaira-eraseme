@@ -39,6 +39,16 @@ pub struct PlanOpts {
     pub include_disabled: bool,
     pub max_brokers: i64,
     pub notes: String,
+    /// #1392: broker ids the caller named explicitly (`plan create --broker`,
+    /// MCP `plan_create`'s `broker_ids`). Non-empty means "plan exactly these
+    /// brokers in this order": the metadata filters above and `max_brokers`
+    /// are then not applied, because the person already narrowed the set by
+    /// hand and a default `status=active` or `--max` would drop named brokers
+    /// silently. The registry must still contain the id (an unknown id is an
+    /// error, never a silent skip) and the broker must still carry an active
+    /// opt-out channel, which is the planner's structural requirement for
+    /// producing a request. Duplicates collapse to the first occurrence.
+    pub broker_ids: Vec<String>,
 }
 
 /// One planned removal request.
@@ -91,6 +101,9 @@ pub enum PlanError {
     Registry(RegistryError),
     Database(rusqlite::Error),
     Projection(ProjectionError),
+    /// #1392: `--broker` / `broker_ids` named an id the registry does not
+    /// contain. Explicit selection never degrades into an empty plan.
+    UnknownBroker(String),
 }
 
 impl std::fmt::Display for PlanError {
@@ -99,6 +112,7 @@ impl std::fmt::Display for PlanError {
             Self::Registry(error) => write!(formatter, "{error}"),
             Self::Database(error) => write!(formatter, "{error}"),
             Self::Projection(error) => write!(formatter, "{error}"),
+            Self::UnknownBroker(id) => write!(formatter, "campaign: unknown broker {id:?}"),
         }
     }
 }
@@ -254,18 +268,34 @@ pub fn plan_campaign(
     } else {
         opts.status.clone()
     };
-    let filtered = filter_brokers(
-        brokers,
-        &BrokerFilter {
-            jurisdiction: (!opts.jurisdiction.is_empty()).then(|| opts.jurisdiction.clone()),
-            law: (!opts.law.is_empty()).then(|| opts.law.clone()),
-            priority: (!opts.priority.is_empty()).then(|| opts.priority.clone()),
-            category: (!opts.category.is_empty()).then(|| opts.category.clone()),
-            include_disabled: opts.include_disabled,
-            status: Some(status),
-            include_inactive: opts.include_inactive,
-        },
-    );
+    // #1392: an explicit broker list replaces the metadata filters (see
+    // `PlanOpts::broker_ids`); otherwise Go's filter chain runs unchanged.
+    let filtered: Vec<&Broker> = if opts.broker_ids.is_empty() {
+        filter_brokers(
+            brokers,
+            &BrokerFilter {
+                jurisdiction: (!opts.jurisdiction.is_empty()).then(|| opts.jurisdiction.clone()),
+                law: (!opts.law.is_empty()).then(|| opts.law.clone()),
+                priority: (!opts.priority.is_empty()).then(|| opts.priority.clone()),
+                category: (!opts.category.is_empty()).then(|| opts.category.clone()),
+                include_disabled: opts.include_disabled,
+                status: Some(status),
+                include_inactive: opts.include_inactive,
+            },
+        )
+    } else {
+        let mut explicit: Vec<&Broker> = Vec::with_capacity(opts.broker_ids.len());
+        for id in &opts.broker_ids {
+            if explicit.iter().any(|broker| broker.id == *id) {
+                continue;
+            }
+            match brokers.iter().find(|broker| broker.id == *id) {
+                Some(broker) => explicit.push(broker),
+                None => return Err(PlanError::UnknownBroker(id.clone())),
+            }
+        }
+        explicit
+    };
     let total_brokers = filtered.len() as i64;
 
     let mut selected: Vec<(&Broker, SelectedChannel)> = Vec::new();
@@ -275,7 +305,12 @@ pub fn plan_campaign(
         }
     }
     let matched = selected.len() as i64;
-    if opts.max_brokers > 0 && selected.len() as i64 > opts.max_brokers {
+    // `max_brokers` bounds a filter-driven selection only; an explicit list is
+    // already the caller's bound (#1392).
+    if opts.broker_ids.is_empty()
+        && opts.max_brokers > 0
+        && selected.len() as i64 > opts.max_brokers
+    {
         selected.truncate(opts.max_brokers as usize);
     }
     // Go appends a repeated plan to the campaign and plans the same brokers
@@ -656,6 +691,20 @@ pub fn execute_request(
     execute_email_request(store, &request, &payload, opts, profile, now)
 }
 
+/// The response window a plan recorded for this request, or the 30-day default.
+///
+/// This is the single place the send path's deadline arithmetic starts: the
+/// projection turns `expected_response_days` in a `SENT` payload into
+/// `deadline_at` (`sent_at + days`). #1392 reuses it for a request that was
+/// sent outside EraseMe, so both paths set the deadline identically.
+fn expected_response_days(payload: &Map<String, Value>) -> i64 {
+    payload
+        .get("expected_response_days")
+        .and_then(Value::as_i64)
+        .filter(|days| *days > 0)
+        .unwrap_or(30)
+}
+
 fn execute_email_request(
     store: &Store,
     request: &RemovalRequest,
@@ -737,11 +786,7 @@ fn execute_email_request(
         }
     };
 
-    let expected_days = payload
-        .get("expected_response_days")
-        .and_then(Value::as_i64)
-        .filter(|days| *days > 0)
-        .unwrap_or(30);
+    let expected_days = expected_response_days(payload);
     let mut sent = Map::new();
     sent.insert("to".to_owned(), json!(endpoint));
     sent.insert("template".to_owned(), json!(template_id));
@@ -1025,4 +1070,149 @@ fn execute_web_form_request(
 /// Go reads an absent map key as a nil `any`, which marshals as `null`.
 fn field(map: &Map<String, Value>, key: &str) -> Value {
     map.get(key).cloned().unwrap_or(Value::Null)
+}
+
+// ---------------------------------------------------------------------------
+// Recording a request sent outside EraseMe (`requests record-sent`, #1392)
+// ---------------------------------------------------------------------------
+
+/// The request states a hand-recorded `SENT` may start from: still planned, or
+/// a previous send failed (the case that motivates the command — the letter was
+/// sent from a normal mail client instead).
+///
+/// Every other status is refused. `AWAITING_ACK` and later would overwrite an
+/// outcome or restart a deadline that is already running; `BOUNCE` needs a new
+/// endpoint rather than another send; the resolved states would be reopened.
+pub const SENT_RECORDABLE_STATUSES: [&str; 2] = ["PLANNED", "SEND_FAILED"];
+
+/// One hand-recorded `SENT`, as the CLI reports it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RecordSent {
+    pub request_id: i64,
+    pub broker_id: String,
+    pub to: String,
+    /// Only when the caller knew the provider's Message-ID.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message_id: Option<String>,
+    /// The deadline the projection derived from the `SENT` event — the same
+    /// arithmetic an EraseMe send produces.
+    pub deadline_at: String,
+}
+
+#[derive(Debug)]
+pub enum RecordSentError {
+    /// No removal request has this id.
+    RequestNotFound(i64),
+    /// The request exists but its projected status cannot take a `SENT`.
+    StatusNotRecordable {
+        request_id: i64,
+        status: Option<String>,
+    },
+    EmptyRecipient,
+    Database(rusqlite::Error),
+    Projection(ProjectionError),
+}
+
+impl std::fmt::Display for RecordSentError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::RequestNotFound(request_id) => {
+                write!(formatter, "request {request_id} not found")
+            }
+            Self::StatusNotRecordable { request_id, status } => match status {
+                Some(status) => write!(
+                    formatter,
+                    "request {request_id} is {status}: SENT can only be recorded for {} requests",
+                    SENT_RECORDABLE_STATUSES.join(" or ")
+                ),
+                None => write!(
+                    formatter,
+                    "request {request_id} has no recorded state: SENT can only be recorded for {} requests",
+                    SENT_RECORDABLE_STATUSES.join(" or ")
+                ),
+            },
+            Self::EmptyRecipient => write!(formatter, "--to requires the recipient address"),
+            Self::Database(error) => write!(formatter, "{error}"),
+            Self::Projection(error) => write!(formatter, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for RecordSentError {}
+
+impl From<rusqlite::Error> for RecordSentError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl From<ProjectionError> for RecordSentError {
+    fn from(error: ProjectionError) -> Self {
+        Self::Projection(error)
+    }
+}
+
+/// Appends a `SENT` event with source `user` for a request the person sent
+/// outside EraseMe (#1392), so the request leaves `SEND_FAILED`, gets the same
+/// `deadline_at` an EraseMe send would produce and rejoins the reminder and
+/// silent-broker escalation schedule.
+///
+/// The payload keeps the keys the send path records that are knowable here —
+/// `to`, `expected_response_days` and, when supplied, `message_id` — and the
+/// deadline is not computed again: [`Store::append_and_project`] returns the
+/// projected state, whose `deadline_at` is the single source of truth. The
+/// response window comes from the request's `PLANNED` payload through
+/// [`expected_response_days`], the helper the email send path also uses.
+pub fn record_sent(
+    store: &Store,
+    request_id: i64,
+    to: &str,
+    message_id: Option<&str>,
+    now: OffsetDateTime,
+) -> Result<RecordSent, RecordSentError> {
+    let to = to.trim();
+    if to.is_empty() {
+        return Err(RecordSentError::EmptyRecipient);
+    }
+    let repository = Repository::new(store);
+    let Some(request) = repository.get_removal_request(request_id)? else {
+        return Err(RecordSentError::RequestNotFound(request_id));
+    };
+    let status = repository.get_request_status(request_id)?;
+    if !status
+        .as_deref()
+        .is_some_and(|status| SENT_RECORDABLE_STATUSES.contains(&status))
+    {
+        return Err(RecordSentError::StatusNotRecordable { request_id, status });
+    }
+    let plan_payload = repository
+        .get_events(request_id, 0)?
+        .into_iter()
+        .rev()
+        .find(|event| event.event_type == EventType::Planned)
+        .map(|event| event.payload)
+        .unwrap_or_default();
+    let message_id = message_id
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
+
+    let mut payload = Map::new();
+    payload.insert("to".to_owned(), json!(to));
+    payload.insert(
+        "expected_response_days".to_owned(),
+        json!(expected_response_days(&plan_payload)),
+    );
+    if let Some(message_id) = &message_id {
+        payload.insert("message_id".to_owned(), json!(message_id));
+    }
+    let (_, state) =
+        store.append_and_project(request_id, &EventType::Sent, &payload, &Source::User, now)?;
+    Ok(RecordSent {
+        request_id,
+        broker_id: request.broker_id,
+        to: to.to_owned(),
+        message_id,
+        deadline_at: state.deadline_at.unwrap_or_default(),
+    })
 }

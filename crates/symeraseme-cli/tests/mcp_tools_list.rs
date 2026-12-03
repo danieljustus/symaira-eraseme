@@ -20,6 +20,9 @@ mod dashboard_compact;
 // #1375: the added `manual_tasks_send` entry.
 #[path = "../../../rust-tests/manual_tasks_send.rs"]
 mod manual_tasks_send;
+// #1392: `plan_create`'s added `broker_ids` property.
+#[path = "support/post_cutover_1392.rs"]
+mod post_cutover_1392;
 
 use tools_list::{ToolsListOutcome, tools_list};
 
@@ -43,12 +46,13 @@ fn tools_list_matches_source_bound_response_shape() {
         panic!("tools/list request did not return a response");
     };
     // Recorded bytes, except the compact `get_dashboard_data` and paged
-    // `list_brokers` entries (#1296, #1342) and the added
-    // `manual_tasks_send` (#1375).
+    // `list_brokers` entries (#1296, #1342), the added `manual_tasks_send`
+    // (#1375) and `plan_create`'s `broker_ids` (#1392).
+    let expected = post_cutover_1392::plan_create_broker_selection(LIST_RESPONSE);
     assert_eq!(
         response,
         manual_tasks_send::with_manual_tasks_send_tool(&brokers_paging::with_paged_brokers_tool(
-            &dashboard_compact::with_compact_dashboard_tool(LIST_RESPONSE)
+            &dashboard_compact::with_compact_dashboard_tool(&expected)
         ))
     );
     let document = serde_json::from_slice::<serde_json::Value>(&response).expect("response JSON");

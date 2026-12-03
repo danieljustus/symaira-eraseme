@@ -85,7 +85,7 @@ fn build_command(specs: &[CommandSpec], path: &[&str]) -> clap::Command {
         if flag.name == "output" {
             continue;
         }
-        command = command.arg(clap_arg(flag, None));
+        command = command.arg(clap_arg(flag, spec.path, None));
     }
     if path.is_empty() {
         command = command.arg(
@@ -134,11 +134,17 @@ fn build_command(specs: &[CommandSpec], path: &[&str]) -> clap::Command {
     command
 }
 
-fn clap_arg(flag: &FlagSpec, _shorthand: Option<char>) -> clap::Arg {
+fn clap_arg(flag: &FlagSpec, path: &str, _shorthand: Option<char>) -> clap::Arg {
     let mut arg = clap::Arg::new(flag.name)
         .long(flag.name)
         .help(flag.usage)
-        .action(clap::ArgAction::Set);
+        // #1392: a repeatable flag keeps every occurrence; clap would
+        // otherwise reject the second one.
+        .action(if command_surface::is_repeatable_flag(path, flag.name) {
+            clap::ArgAction::Append
+        } else {
+            clap::ArgAction::Set
+        });
     if flag.kind == "bool" {
         arg = arg
             .value_parser(clap::value_parser!(bool))
@@ -223,6 +229,11 @@ struct Parsed {
     path: Vec<String>,
     positional: Vec<String>,
     flags: BTreeMap<String, String>,
+    /// #1392: every value of the repeatable flags
+    /// ([`command_surface::is_repeatable_flag`]), in the order given. `flags`
+    /// still carries the last value, so a repeatable flag read as a single
+    /// value behaves like the other string flags.
+    repeated: BTreeMap<String, Vec<String>>,
     help: bool,
     help_path: Vec<String>,
     /// `--output` seen before any subcommand: Go binds it to the root
@@ -238,6 +249,7 @@ fn parse(specs: &[CommandSpec], args: &[String]) -> Result<Parsed, String> {
     let mut path: Vec<String> = Vec::new();
     let mut positional = Vec::new();
     let mut flags = BTreeMap::new();
+    let mut repeated: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut help = false;
     let mut help_path = Vec::new();
     let mut root_output: Option<String> = None;
@@ -258,6 +270,7 @@ fn parse(specs: &[CommandSpec], args: &[String]) -> Result<Parsed, String> {
                     path,
                     positional,
                     flags,
+                    repeated,
                     help: false,
                     help_path,
                     root_output: None,
@@ -330,6 +343,13 @@ fn parse(specs: &[CommandSpec], args: &[String]) -> Result<Parsed, String> {
                         local_output = Some(value.clone());
                     }
                 }
+                let current_path = path.join(" ");
+                if command_surface::is_repeatable_flag(&current_path, name) {
+                    repeated
+                        .entry(name.to_owned())
+                        .or_default()
+                        .push(value.clone());
+                }
                 if path == ["poll-inbox"] && matches!(name, "since" | "since-days") {
                     flags.insert("since".to_owned(), value.clone());
                     flags.insert("since-days".to_owned(), value);
@@ -400,6 +420,7 @@ fn parse(specs: &[CommandSpec], args: &[String]) -> Result<Parsed, String> {
         path,
         positional,
         flags,
+        repeated,
         help,
         help_path,
         root_output,
@@ -581,6 +602,8 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
         "plan create" => plan_create(parsed),
         "plan delete" => plan_delete(parsed),
         "plan show" => plan_show(parsed),
+        // #1392: record a request the person sent outside EraseMe.
+        "requests record-sent" => record_sent_command(parsed),
         "plan execute" => plan_execute(parsed),
         "plan status" => plan_status(parsed),
         // Go's bare `tick` and `plan tick` are `tickCommandWith` with the same
@@ -988,6 +1011,8 @@ fn plan_create(parsed: &Parsed) -> Outcome {
             include_disabled: false,
             max_brokers: int_flag(parsed, "max", 30),
             notes: string_flag(parsed, "notes"),
+            // #1392: `--broker` (repeatable) plans exactly these brokers.
+            broker_ids: repeated_flag(parsed, "broker"),
         };
         let result =
             match campaign::plan_campaign(store, &brokers, &identity_hash, &options, now_utc()) {
@@ -1069,6 +1094,59 @@ fn plan_delete(parsed: &Parsed) -> Outcome {
             format!("deleted campaign {campaign_id}: {rows}\n")
         };
         Outcome::Stdout(line.into_bytes())
+    })
+}
+
+/// `requests record-sent` — post-cutover addition (#1392), no Go counterpart.
+///
+/// Appends the `SENT` event of a request the person sent outside EraseMe, so
+/// the request stops being `SEND_FAILED`, gets its deadline and rejoins the
+/// reminder/escalation schedule. Output follows the sibling `plan delete`
+/// shapes: one text line, or the same record as one JSON line.
+fn record_sent_command(parsed: &Parsed) -> Outcome {
+    let Some(argument) = parsed.positional.first() else {
+        return Outcome::Stderr(b"accepts 1 arg(s), received 0\n".to_vec());
+    };
+    let request_id = match argument.parse::<i64>() {
+        Ok(request_id) => request_id,
+        Err(_) => {
+            return Outcome::Stderr(format!("invalid request ID {argument:?}\n").into_bytes());
+        }
+    };
+    let to = string_flag(parsed, "to");
+    if to.trim().is_empty() {
+        return Outcome::Stderr(b"--to is required\n".to_vec());
+    }
+    // The format is validated before the store is touched, as `plan delete` does.
+    let format = match output_format(parsed) {
+        Ok(format) => format.to_owned(),
+        Err(outcome) => return outcome,
+    };
+    let message_id = string_flag(parsed, "message-id");
+    let message_id = message_id.trim();
+    let message_id = (!message_id.is_empty()).then_some(message_id);
+    let store = match open_store() {
+        Ok(store) => store,
+        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+    };
+    with_store_outcome(store, |store| {
+        let recorded = match campaign::record_sent(store, request_id, &to, message_id, now_utc()) {
+            Ok(recorded) => recorded,
+            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        };
+        if format == "json" {
+            return match json_line(&recorded) {
+                Ok(bytes) => Outcome::Stdout(bytes),
+                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
+            };
+        }
+        Outcome::Stdout(
+            format!(
+                "recorded SENT for request {} ({}): to={}, deadline_at={}\n",
+                recorded.request_id, recorded.broker_id, recorded.to, recorded.deadline_at
+            )
+            .into_bytes(),
+        )
     })
 }
 
@@ -1253,6 +1331,11 @@ fn campaign_status(parsed: &Parsed, campaign_id: &str) -> Outcome {
 /// One string flag as the command saw it; `""` when it was not given.
 fn string_flag(parsed: &Parsed, name: &str) -> String {
     parsed.flags.get(name).cloned().unwrap_or_default()
+}
+
+/// Every value of a repeatable flag, in the order given (#1392).
+fn repeated_flag(parsed: &Parsed, name: &str) -> Vec<String> {
+    parsed.repeated.get(name).cloned().unwrap_or_default()
 }
 
 /// One boolean flag as the command saw it.
@@ -3034,9 +3117,9 @@ mod tests {
     #[test]
     fn actual_clap_tree_matches_frozen_inventory() {
         let command = clap_surface();
-        // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297) and
-        // `manual-tasks send` (#1375).
-        assert_eq!(count_commands(&command), 51 + 2);
+        // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297),
+        // `manual-tasks send` (#1375) and `requests record-sent` (#1392).
+        assert_eq!(count_commands(&command), 51 + 3);
         assert_eq!(command.get_subcommands().count(), 31);
         let serve = command
             .get_subcommands()

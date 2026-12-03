@@ -29,6 +29,9 @@ mod post_cutover_1377;
 mod post_cutover_1384;
 #[path = "support/post_cutover_1391.rs"]
 mod post_cutover_1391;
+// #1392: the added `requests record-sent` row and `plan create --broker` row.
+#[path = "support/post_cutover_1392.rs"]
+mod post_cutover_1392;
 
 #[path = "support/frozen_review_oracle.rs"]
 mod frozen_review_oracle;
@@ -963,6 +966,14 @@ fn frozen_command_surface_matches_phase_two_contract() {
             )),
             // Post-cutover addition #1375: the `manual-tasks send` row.
             "help-manual-tasks" => manual_tasks_send::manual_tasks_help_with_send(
+                &decode_base64(case["stdout_base64"].as_str().unwrap()),
+            ),
+            // Post-cutover addition #1392: the `plan create --broker` flag row.
+            "help-plan-create" => post_cutover_1392::plan_create_help_with_broker(
+                &decode_base64(case["stdout_base64"].as_str().unwrap()),
+            ),
+            // Post-cutover addition #1392: the `requests record-sent` row.
+            "help-requests" => post_cutover_1392::requests_help_with_record_sent(
                 &decode_base64(case["stdout_base64"].as_str().unwrap()),
             ),
             // Post-cutover contract change #1366: text-mode `generate-report`

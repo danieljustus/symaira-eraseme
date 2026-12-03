@@ -95,6 +95,8 @@ pub(crate) fn catalogue_tools() -> Vec<Value> {
         match name.as_deref() {
             Some("get_dashboard_data") => tool = compact_dashboard_tool(),
             Some("list_brokers") => tool = paged_brokers_tool(),
+            // #1392: plan exactly the brokers named in `broker_ids`.
+            Some("plan_create") => tool = with_broker_ids(tool),
             _ => {}
         }
         tools.push(tool);
@@ -135,6 +137,38 @@ fn manual_tasks_send_tool() -> Value {
             "required": ["task_id"]
         }
     })
+}
+
+/// `plan_create` since #1392: the recorded entry gains `broker_ids`, and its
+/// description says so.
+///
+/// The entry is edited in place instead of being rewritten, so every other
+/// recorded field (types, descriptions, the required list) stays exactly as
+/// `internal/mcp/tools.json` recorded it.
+fn with_broker_ids(mut tool: Value) -> Value {
+    let Some(object) = tool.as_object_mut() else {
+        return tool;
+    };
+    object.insert(
+        "description".to_owned(),
+        serde_json::json!("Create a removal campaign plan selecting brokers by jurisdiction and law, or plan exactly the brokers named in broker_ids."),
+    );
+    let Some(properties) = object
+        .get_mut("inputSchema")
+        .and_then(|schema| schema.get_mut("properties"))
+        .and_then(Value::as_object_mut)
+    else {
+        return tool;
+    };
+    properties.insert(
+        "broker_ids".to_owned(),
+        serde_json::json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Plan exactly these broker ids, in this order. An unknown id is an error; the metadata filters and max_brokers do not apply."
+        }),
+    );
+    tool
 }
 
 /// `list_brokers` since #1342: bounded summary pages with an opaque cursor.

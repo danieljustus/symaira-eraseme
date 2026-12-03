@@ -93,9 +93,11 @@ initialize the configured store.
 | Command | Description |
 |---------|-------------|
 | `symeraseme plan create --campaign <id>` | Create a removal campaign plan |
+| `symeraseme plan create --campaign <id> --broker <broker_id>` | Plan exactly the named brokers (repeat `--broker`; unknown ids are an error, the metadata filters and `--max` do not apply) |
 | `symeraseme plan show` | View the current plan |
 | `symeraseme plan delete --campaign <id> [--dry-run]` | Delete a campaign created by mistake. Refuses unless every request is still PLANNED with no replies, drafts, manual tasks or other evidence; `--dry-run` only counts the rows |
 | `symeraseme requests list` | List all removal requests |
+| `symeraseme requests record-sent <request-id> --to <address> [--message-id <id>]` | Record a request sent outside EraseMe (by hand). Appends SENT as source `user`, sets the same deadline an EraseMe send records and re-enters the reminder/escalation schedule; only PLANNED and SEND_FAILED requests are accepted |
 | `symeraseme events show <request_id>` | View event history for a request |
 
 ### Execution

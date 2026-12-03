@@ -680,6 +680,9 @@ impl ContractHandler {
                 .map(symeraseme_core::identity::hash_profile)
                 .unwrap_or_default();
             let brokers = load_embedded().map_err(|error| ToolError(error.to_string()))?;
+            // #1392: `broker_ids` selects exactly those brokers. A malformed
+            // value is a tool error before the planner writes anything.
+            let broker_ids = get_str_array(arguments, "broker_ids")?;
             let result = campaign::plan_campaign(
                 store,
                 &brokers,
@@ -695,6 +698,7 @@ impl ContractHandler {
                     include_disabled: get_bool(arguments, "include_disabled", false),
                     max_brokers: get_int(arguments, "max_brokers", 30),
                     notes: get_str(arguments, "notes", ""),
+                    broker_ids,
                 },
                 now,
             )
@@ -1233,11 +1237,24 @@ impl ContractHandler {
             let store = store.as_ref().expect("store opened for a non-dry run");
             let now = self.recorded_instant()?;
             let request_id = get_int(arguments, "request_id", 0);
+            let broker_id = field_string(&preview, "broker_id");
+            // #1392: a caller that names no request still gets a linked task.
+            // The task is the manual stand-in for this broker's open request,
+            // so `request_id: NULL` would hide it from the request's history
+            // and from the request-scoped task list. A resolved request is not
+            // a candidate (see `Repository::open_request_id_for_broker`).
+            let request_id = if request_id != 0 {
+                Some(request_id)
+            } else {
+                Repository::new(store)
+                    .open_request_id_for_broker(&broker_id)
+                    .map_err(|error| ToolError(error.to_string()))?
+            };
             let task = manualtasks::create(
                 store,
                 &manualtasks::CreateOpts {
-                    request_id: (request_id != 0).then_some(request_id),
-                    broker_id: field_string(&preview, "broker_id"),
+                    request_id,
+                    broker_id,
                     broker_name: field_string(&preview, "broker_name"),
                     form_url: field_string(&preview, "url"),
                     reason: "dynamic_form".to_owned(),
@@ -1958,6 +1975,32 @@ fn get_bool(arguments: &Map<String, Value>, key: &str, default: bool) -> bool {
         .get(key)
         .and_then(Value::as_bool)
         .unwrap_or(default)
+}
+
+/// An array of strings (#1392, `plan_create`'s `broker_ids`).
+///
+/// A missing key is an empty list; a value of another type, or an array holding
+/// a non-string element, is a tool error instead of a silent fallback, so a
+/// malformed selection never turns into "plan whatever the filters match".
+fn get_str_array(arguments: &Map<String, Value>, key: &str) -> Result<Vec<String>, ToolError> {
+    let Some(value) = arguments.get(key) else {
+        return Ok(Vec::new());
+    };
+    if value.is_null() {
+        return Ok(Vec::new());
+    }
+    let Some(values) = value.as_array() else {
+        return Err(ToolError(format!("{key} must be an array of strings")));
+    };
+    values
+        .iter()
+        .map(|value| {
+            value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| ToolError(format!("{key} must be an array of strings")))
+        })
+        .collect()
 }
 
 /// Go's non-interactive `execute` consent check, shared by every tool that
@@ -2960,6 +3003,155 @@ mod tests {
             "identity: profile corrupt: no header separator"
         );
 
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #1392: `broker_ids` plans exactly the named brokers, and a value that is
+    /// not a string array is a tool error instead of a silent filter fallback.
+    #[test]
+    fn plan_create_broker_ids_select_exactly_those_brokers() {
+        let (root, handler) = seeded_handler("plan-create-broker-ids");
+
+        let planned = handler
+            .call(
+                "plan_create",
+                &json!({
+                    "campaign_id": "mcp-broker-ids",
+                    "broker_ids": ["redfin-us", "acxiom-us"],
+                    // Both the cap and the default `active` status would drop a
+                    // named broker if the explicit list did not override them.
+                    "max_brokers": 1,
+                })
+                .as_object()
+                .cloned()
+                .expect("arguments"),
+            )
+            .expect("plan");
+        let payload: Value =
+            serde_json::from_str(planned.as_str().expect("payload is a JSON string"))
+                .expect("payload JSON");
+        assert_eq!(payload["total_brokers"], 2);
+        assert_eq!(payload["matched"], 2);
+        assert_eq!(payload["planned"], 2);
+        let requests = payload["requests"].as_array().expect("requests");
+        assert_eq!(requests[0]["broker_id"], "redfin-us");
+        assert_eq!(requests[1]["broker_id"], "acxiom-us");
+
+        // A string instead of an array is an error, and nothing is planned.
+        let error = handler
+            .call(
+                "plan_create",
+                &json!({ "campaign_id": "mcp-broker-ids", "broker_ids": "redfin-us" })
+                    .as_object()
+                    .cloned()
+                    .expect("arguments"),
+            )
+            .expect_err("a non-array broker_ids is a tool error");
+        assert_eq!(error.message, "broker_ids must be an array of strings");
+
+        let store = Store::open(root.join("data").join("symeraseme.db")).expect("store");
+        let requests: i64 = store
+            .connection()
+            .query_row("SELECT COUNT(*) FROM removal_requests", [], |row| {
+                row.get(0)
+            })
+            .expect("request count");
+        assert_eq!(requests, 2, "the refused call planned nothing");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #1392: a web-form task queued for a broker that has an open request is
+    /// linked to it even when the caller passes no `request_id`.
+    #[test]
+    fn run_web_form_links_the_task_to_the_brokers_open_request() {
+        let (root, handler) = seeded_handler("run-web-form-link");
+        let now = handler.recorded_instant().expect("pinned instant");
+        let store = Store::open(root.join("data").join("symeraseme.db")).expect("store");
+        let request_id = Repository::new(&store)
+            .create_removal_request("redfin-us", "web_form", "campaign", "US", "", "")
+            .expect("create request");
+        store
+            .append_and_project(
+                request_id,
+                &EventType::Planned,
+                &Map::new(),
+                &Source::System,
+                now,
+            )
+            .expect("planned");
+
+        let result = handler
+            .call(
+                "run_web_form",
+                &json!({ "broker_id": "redfin-us", "dry_run": false })
+                    .as_object()
+                    .cloned()
+                    .expect("arguments"),
+            )
+            .expect("manual task result");
+        let task_id = result["task_id"].as_i64().expect("task id");
+        let task = manualtasks::get(&store, task_id)
+            .expect("read task")
+            .expect("task exists");
+        assert_eq!(
+            task.request_id,
+            Some(request_id),
+            "the task belongs to the broker's open request"
+        );
+        // The link is visible in the request's own history.
+        let action_required = Repository::new(&store)
+            .get_events(request_id, 0)
+            .expect("events")
+            .into_iter()
+            .filter(|event| event.event_type == EventType::HumanActionRequired)
+            .count();
+        assert_eq!(action_required, 1);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #1392: a request that is already resolved is not the task's subject, so
+    /// the task stays unlinked rather than claiming a settled request.
+    #[test]
+    fn run_web_form_does_not_link_a_settled_request() {
+        let (root, handler) = seeded_handler("run-web-form-settled");
+        let now = handler.recorded_instant().expect("pinned instant");
+        let store = Store::open(root.join("data").join("symeraseme.db")).expect("store");
+        let request_id = Repository::new(&store)
+            .create_removal_request("redfin-us", "web_form", "campaign", "US", "", "")
+            .expect("create request");
+        store
+            .append_and_project(
+                request_id,
+                &EventType::Planned,
+                &Map::new(),
+                &Source::System,
+                now,
+            )
+            .expect("planned");
+        store
+            .append_and_project(
+                request_id,
+                &EventType::Confirmed,
+                &Map::new(),
+                &Source::Inbox,
+                now,
+            )
+            .expect("confirmed");
+
+        let result = handler
+            .call(
+                "run_web_form",
+                &json!({ "broker_id": "redfin-us", "dry_run": false })
+                    .as_object()
+                    .cloned()
+                    .expect("arguments"),
+            )
+            .expect("manual task result");
+        let task_id = result["task_id"].as_i64().expect("task id");
+        let task = manualtasks::get(&store, task_id)
+            .expect("read task")
+            .expect("task exists");
+        assert_eq!(task.request_id, None);
         let _ = fs::remove_dir_all(&root);
     }
 

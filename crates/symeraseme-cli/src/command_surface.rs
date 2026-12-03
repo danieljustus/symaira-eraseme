@@ -22,6 +22,18 @@ pub struct CommandSpec {
     pub flags: &'static [FlagSpec],
 }
 
+/// Whether a flag may be repeated, accumulating every value instead of keeping
+/// the last one.
+///
+/// #1392: `plan create --broker` names several brokers in one call, the only
+/// repeated flag on the surface. A `FlagSpec` field would have to be written
+/// into every literal for one flag, so the exception is spelled out here and
+/// both parsers consult it: the clap surface (for `ArgAction::Append`) and the
+/// hand parser that produces [`crate::cli::Outcome`].
+pub fn is_repeatable_flag(path: &str, name: &str) -> bool {
+    path == "plan create" && name == "broker"
+}
+
 pub fn all() -> Vec<CommandSpec> {
     vec![
         CommandSpec {
@@ -822,6 +834,13 @@ pub fn all() -> Vec<CommandSpec> {
                     default: "",
                     usage: "category filter",
                 },
+                // #1392: repeatable; plans exactly the named brokers.
+                FlagSpec {
+                    name: "broker",
+                    kind: "string",
+                    default: "",
+                    usage: "plan exactly this broker id (repeatable)",
+                },
                 FlagSpec {
                     name: "include-inactive",
                     kind: "bool",
@@ -1163,6 +1182,30 @@ pub fn all() -> Vec<CommandSpec> {
                     kind: "string",
                     default: "",
                     usage: "Filter by request status",
+                },
+            ],
+        },
+        // Post-cutover addition (#1392): not part of the frozen Go surface.
+        CommandSpec {
+            path: "requests record-sent",
+            use_line: "record-sent REQUEST_ID",
+            short: "Record a request sent outside EraseMe",
+            long: "Append a SENT event to a planned or failed request that was sent by hand, for example from a normal mail client. The request leaves SEND_FAILED, gets the same deadline an EraseMe send records and rejoins the reminder and escalation schedule. Only PLANNED and SEND_FAILED requests are accepted.",
+            hidden: false,
+            args_required: true,
+            positionals: &["REQUEST_ID"],
+            flags: &[
+                FlagSpec {
+                    name: "message-id",
+                    kind: "string",
+                    default: "",
+                    usage: "Message-ID of the sent message",
+                },
+                FlagSpec {
+                    name: "to",
+                    kind: "string",
+                    default: "",
+                    usage: "recipient address the request was sent to",
                 },
             ],
         },

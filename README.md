@@ -138,8 +138,12 @@ symeraseme brokers list --law GDPR
 
 # Plan, review, and dry-run a campaign
 symeraseme plan create --campaign initial --max 5
+symeraseme plan create --campaign named --broker acxiom-us --broker redfin-us
 symeraseme plan show --campaign initial
 symeraseme plan execute --campaign initial --dry-run
+
+# Sent a request by hand from your mail client? Record it so its deadline runs
+symeraseme requests record-sent 7 --to privacy@example.com --message-id '<id@mail>'
 
 # Created a campaign by mistake? Delete it while nothing was sent
 symeraseme plan delete --campaign initial --dry-run
