@@ -6,7 +6,8 @@ struct StatusBadge: View {
     let status: String
 
     /// Request statuses from the backend projection plus manual-task states.
-    static let vocabulary: [String: (label: String, tone: SymairaTone)] = [
+    /// An immutable lookup table, nonisolated so models can read it (#1393).
+    nonisolated static let vocabulary: [String: (label: String, tone: SymairaTone)] = [
         "PLANNED": ("Planned", .neutral),
         "SENT": ("Sent", .informative),
         "ACK": ("Acknowledged", .informative),

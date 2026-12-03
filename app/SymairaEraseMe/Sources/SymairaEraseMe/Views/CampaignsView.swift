@@ -93,46 +93,57 @@ struct CampaignsView: View {
 
 
     private var createSheet: some View {
-        SymairaSheetScaffold(
-            title: "New Campaign",
-            dismiss: {
-                showCreateSheet = false
-                vm.resetForm()
-            },
-            primaryTitle: "Create Campaign", primaryDisabled: !vm.canCreateCampaign,
-            primary: {
-                Task {
-                    if await vm.createCampaign() { showCreateSheet = false }
-                }
-            }
-        ) {
-            SymairaFormSection("Campaign Details") {
-                field("Campaign ID", "e.g. q4-gdpr", text: $vm.newCampaignId)
-                SymairaFormDivider()
-                // Menus offer only registry values; free text matched exactly and
-                // silently planned nothing for "eu" or "Germany" (#1318).
-                filterRow("Jurisdiction", selection: $vm.newCampaignJurisdiction, values: vm.facets.jurisdictions)
-                SymairaFormDivider()
-                filterRow("Law", selection: $vm.newCampaignLaw, values: vm.facets.laws)
-                SymairaFormDivider()
-                filterRow("Priority", selection: $vm.newCampaignPriority, values: vm.facets.priorities)
-                SymairaFormDivider()
-                SymairaFormRow("Max Brokers") {
-                    Stepper(
-                        "\(vm.newCampaignMaxBrokers.plainDigits)", value: $vm.newCampaignMaxBrokers, in: 1...500)
+        NavigationStack {
+            Form {
+                Section("Campaign Details") {
+                    TextField("Campaign ID", text: $vm.newCampaignId, prompt: Text("e.g. q4-gdpr"))
+                    // Menus offer only registry values; free text matched exactly and
+                    // silently planned nothing for "eu" or "Germany" (#1318).
+                    filterRow("Jurisdiction", selection: $vm.newCampaignJurisdiction, values: vm.facets.jurisdictions)
+                    filterRow("Law", selection: $vm.newCampaignLaw, values: vm.facets.laws)
+                    filterRow("Priority", selection: $vm.newCampaignPriority, values: vm.facets.priorities)
+                    LabeledContent("Max Brokers") {
+                        Stepper(
+                            "\(vm.newCampaignMaxBrokers.plainDigits)", value: $vm.newCampaignMaxBrokers, in: 1...500
+                        )
                         .symairaText(.bodyEmphasized)
                         .accessibilityLabel("Max Brokers")
                         .accessibilityValue(vm.newCampaignMaxBrokers.plainDigits)
+                    }
+                    LabeledContent("Matching Brokers") {
+                        Text(vm.matchCount.map(\.plainDigits) ?? "—")
+                            .symairaText(.bodyEmphasized)
+                    }
+                    if vm.matchCount == 0 {
+                        Text("No active broker matches these filters. Choose other filters to create a campaign.")
+                            .symairaText(.caption, respectsForeground: false)
+                            .foregroundStyle(BrandColors.rejected)
+                    }
                 }
-                SymairaFormDivider()
-                SymairaFormRow("Matching Brokers") {
-                    Text(vm.matchCount.map(\.plainDigits) ?? "—")
-                        .symairaText(.bodyEmphasized)
+            }
+            .formStyle(.grouped)
+            .symairaControlTier(.workbench)
+            .navigationTitle("New Campaign")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        showCreateSheet = false
+                        vm.resetForm()
+                    }
+                    .symairaButtonStyle(.secondary)
+                    .symairaToolbarItem()
+                    .accessibilityIdentifier("symaira.sheet.dismiss")
                 }
-                if vm.matchCount == 0 {
-                    Text("No active broker matches these filters. Choose other filters to create a campaign.")
-                        .symairaText(.caption, respectsForeground: false)
-                        .foregroundStyle(BrandColors.rejected)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create Campaign") {
+                        Task {
+                            if await vm.createCampaign() { showCreateSheet = false }
+                        }
+                    }
+                    .symairaButtonStyle(.primary)
+                    .symairaToolbarItem()
+                    .disabled(!vm.canCreateCampaign)
+                    .accessibilityIdentifier("symaira.sheet.primary")
                 }
             }
         }
@@ -142,22 +153,14 @@ struct CampaignsView: View {
         }
     }
 
-    private func field(_ label: String, _ prompt: String, text: Binding<String>) -> some View {
-        SymairaFormRow(label) {
-            TextField(label, text: text, prompt: Text(prompt))
-                .labelsHidden()
-                .textFieldStyle(.symaira)
-                .frame(width: 260)
-                // labelsHidden() drops the field's name; VoiceOver read only the placeholder (#1317).
-                .accessibilityLabel(label)
-        }
-    }
-
     private func filterRow(_ label: String, selection: Binding<String>, values: [String]) -> some View {
-        SymairaFormRow(label) {
-            SymairaFilterMenu(label, selection: selection, options: RegistryFacets.options(values, all: "Any"))
-                .frame(width: 260)
+        let options = RegistryFacets.options(values, all: "Any")
+        return Picker(label, selection: selection) {
+            ForEach(options.indices, id: \.self) { index in
+                Text(options[index].label).tag(options[index].value)
+            }
         }
+        .pickerStyle(.menu)
     }
 
 

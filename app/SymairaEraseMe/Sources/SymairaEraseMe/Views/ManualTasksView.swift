@@ -86,39 +86,53 @@ struct ManualTasksView: View {
     }
 
     private func completeSheet(_ task: ManualTask) -> some View {
-        SymairaSheetScaffold(
-            title: "Complete Task",
-            dismiss: { selectedTask = nil },
-            primaryTitle: "Mark Complete",
-            primary: {
-                Task {
-                    await vm.completeTask(task, notes: completionNotes)
-                    selectedTask = nil
+        NavigationStack {
+            Form {
+                Section("Task Details") {
+                    LabeledContent("Broker") {
+                        Text(task.brokerName).symairaText(.callout)
+                    }
+                    LabeledContent("Reason") {
+                        Text(task.reason).symairaText(.callout)
+                    }
+                    LabeledContent("Form") {
+                        Link(task.formUrl, destination: URL(string: task.formUrl) ?? URL(string: "about:blank")!)
+                            .symairaText(.caption)
+                            .lineLimit(1)
+                    }
+                    if !task.instructions.isEmpty {
+                        Text(task.instructions)
+                            .symairaText(.secondary)
+                    }
+                }
+                Section("Completion Notes") {
+                    TextField("Completion Notes", text: $completionNotes, prompt: Text("Optional"), axis: .vertical)
+                        .labelsHidden()
+                        .lineLimit(3...6)
+                        .accessibilityLabel("Completion Notes")
                 }
             }
-        ) {
-            SymairaFormSection("Task Details") {
-                SymairaFormRow("Broker") { Text(task.brokerName).symairaText(.callout) }
-                SymairaFormDivider()
-                SymairaFormRow("Reason") { Text(task.reason).symairaText(.callout) }
-                SymairaFormDivider()
-                SymairaFormRow("Form") {
-                    Link(task.formUrl, destination: URL(string: task.formUrl) ?? URL(string: "about:blank")!)
-                        .symairaText(.caption)
-                        .lineLimit(1)
+            .formStyle(.grouped)
+            .symairaControlTier(.workbench)
+            .navigationTitle("Complete Task")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { selectedTask = nil }
+                        .symairaButtonStyle(.secondary)
+                        .symairaToolbarItem()
+                        .accessibilityIdentifier("symaira.sheet.dismiss")
                 }
-                if !task.instructions.isEmpty {
-                    SymairaFormDivider()
-                    Text(task.instructions)
-                        .symairaText(.secondary)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Mark Complete") {
+                        Task {
+                            await vm.completeTask(task, notes: completionNotes)
+                            selectedTask = nil
+                        }
+                    }
+                    .symairaButtonStyle(.primary)
+                    .symairaToolbarItem()
+                    .accessibilityIdentifier("symaira.sheet.primary")
                 }
-            }
-            SymairaFormSection("Completion Notes") {
-                TextField("Completion notes", text: $completionNotes, prompt: Text("Optional"), axis: .vertical)
-                    .labelsHidden()
-                    .lineLimit(3...6)
-                    .textFieldStyle(.symaira)
-                    .accessibilityLabel("Completion Notes")
             }
         }
         .frame(width: 520, height: 500)

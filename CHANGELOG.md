@@ -23,6 +23,13 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The macOS app uses the native controls that CoreKit 0.29.0 names instead of
+  its deprecated wrappers: filters and menus are `Picker` with
+  `.pickerStyle(.menu)`, sheets are `.sheet { NavigationStack { Form { … } }
+  .toolbar { cancellationAction, confirmationAction } }`, and the Settings
+  window and sheet bodies are `Form { Section { … } }.formStyle(.grouped)`
+  with native rows. Labels, bindings, identifiers and the disabled states stay
+  as they were (#1396).
 - The macOS app builds in the Swift 6 language mode (tools-version 6.4) with
   complete data-race checking: tool arguments are `Sendable`, decoded models
   are `Sendable`, and raw JSON results cross the `MCPClient` actor as

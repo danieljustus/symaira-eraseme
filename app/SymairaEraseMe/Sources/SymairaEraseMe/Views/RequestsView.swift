@@ -64,10 +64,17 @@ struct RequestsView: View {
     @ViewBuilder private var filters: some View {
         TextField("Campaign", text: $vm.filterCampaignId)
             .textFieldStyle(.symaira)
-        SymairaFilterMenu(
-            "Status", selection: $vm.filterStatus,
-            options: [("", "Status")]
-                + Self.statusFilters.map { ($0, StatusBadge.vocabulary[$0]?.label ?? $0) })
+        let statusOptions: [(value: String, label: String)] = [("", "Status")]
+            + Self.statusFilters.map { ($0, StatusBadge.vocabulary[$0]?.label ?? $0) }
+        Picker("Status", selection: $vm.filterStatus) {
+            ForEach(statusOptions.indices, id: \.self) { index in
+                Text(statusOptions[index].label).tag(statusOptions[index].value)
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .accessibilityLabel("Status")
         TextField("Broker", text: $vm.filterBrokerId)
             .textFieldStyle(.symaira)
     }

@@ -12,25 +12,25 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-
-                SymairaFormSection("Appearance") {
-                    SymairaFormRow("Color scheme") {
-                        SymairaAppearancePicker(selection: $appearance)
-                            .frame(width: 300)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, SymairaSpacing.xLarge)
+                .padding(.top, SymairaSpacing.xLarge)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            // Native grouped form (UI catalog E17): it scrolls itself, so the
+            // settings window adds no second scroll view (LAYOUT-5).
+            Form {
+                appearanceSection
                 serverSection
                 connectionSection
                 configurationSection
                 aboutSection
             }
-            .padding(24)
-            .frame(maxWidth: 768)
-            .frame(maxWidth: .infinity)
+            .formStyle(.grouped)
+            .symairaControlTier(.workbench)
         }
+        .frame(maxWidth: 768)
+        .frame(maxWidth: .infinity)
         .background(SymairaTokens.canvas)
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, value in value.apply() }
@@ -60,42 +60,50 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Appearance Section
+
+    private var appearanceSection: some View {
+        Section("Appearance") {
+            LabeledContent("Color scheme") {
+                SymairaAppearancePicker(selection: $appearance)
+                    .frame(width: 300)
+            }
+        }
+    }
+
     // MARK: - Server Section
 
     private var serverSection: some View {
-        SymairaFormSection("MCP Server") {
-            // Rows in a form section sit flush; the notice needs its own gap below the button.
-            VStack(alignment: .leading, spacing: SymairaSpacing.large) {
-                HStack(spacing: SymairaSpacing.large) {
-                    HStack(spacing: SymairaSpacing.medium) {
-                        SymairaStatusLabel(
-                            serverManager.isRunning ? "Running" : "Stopped",
-                            tone: serverManager.isRunning ? .positive : .critical
-                        )
-                        if let pid = serverManager.pid {
-                            Text("PID \(String(pid))")
-                                .symairaText(.monoSmall)
-                        }
-                    }
-
-                    Spacer(minLength: SymairaSpacing.medium)
-
-                    if serverManager.isRunning {
-                        Button("Stop Server") {
-                            serverManager.stop()
-                        }
-                        .symairaButtonStyle(.secondary)
-                    } else {
-                        Button("Start Server") {
-                            serverManager.start()
-                        }
-                        .symairaButtonStyle(.primary)
+        Section("MCP Server") {
+            HStack(spacing: SymairaSpacing.large) {
+                HStack(spacing: SymairaSpacing.medium) {
+                    SymairaStatusLabel(
+                        serverManager.isRunning ? "Running" : "Stopped",
+                        tone: serverManager.isRunning ? .positive : .critical
+                    )
+                    if let pid = serverManager.pid {
+                        Text("PID \(String(pid))")
+                            .symairaText(.monoSmall)
                     }
                 }
 
-                if let error = serverManager.lastError {
-                    SymairaNotice(message: error, tone: .critical) { serverManager.lastError = nil }
+                Spacer(minLength: SymairaSpacing.medium)
+
+                if serverManager.isRunning {
+                    Button("Stop Server") {
+                        serverManager.stop()
+                    }
+                    .symairaButtonStyle(.secondary)
+                } else {
+                    Button("Start Server") {
+                        serverManager.start()
+                    }
+                    .symairaButtonStyle(.primary)
                 }
+            }
+
+            if let error = serverManager.lastError {
+                SymairaNotice(message: error, tone: .critical) { serverManager.lastError = nil }
             }
         }
     }
@@ -103,38 +111,24 @@ struct SettingsView: View {
     // MARK: - Connection Section
 
     private var connectionSection: some View {
-        SymairaFormSection("Connection") {
-            SymairaFormRow("Host") {
-                TextField("Host", text: $serverManager.host)
-                    .textFieldStyle(.symaira)
-                    .accessibilityLabel("Host")
-                    .frame(minWidth: 180, idealWidth: 260, maxWidth: 360)
-                    .onChange(of: serverManager.host) { _, _ in
-                        MCPClient.configuredHost = serverManager.host
-                    }
-            }
-
-            SymairaFormDivider()
-
-            SymairaFormRow("Port") {
-                TextField("Port", value: $serverManager.port, format: .number.grouping(.never))
-                    .textFieldStyle(.symaira)
-                    .accessibilityLabel("Port")
-                    .frame(width: 120)
-                    .onChange(of: serverManager.port) { _, _ in
-                        MCPClient.configuredPort = serverManager.port
-                    }
-            }
-
-            SymairaFormDivider()
-
-            SymairaFormRow("Test Connection") {
-                Button("Test Connection") {
-                    Task { await vm.checkConnection() }
+        Section("Connection") {
+            TextField("Host", text: $serverManager.host)
+                .accessibilityLabel("Host")
+                .onChange(of: serverManager.host) { _, _ in
+                    MCPClient.configuredHost = serverManager.host
                 }
-                .symairaButtonStyle(.secondary)
-                .disabled(vm.isChecking)
+
+            TextField("Port", value: $serverManager.port, format: .number.grouping(.never))
+                .accessibilityLabel("Port")
+                .onChange(of: serverManager.port) { _, _ in
+                    MCPClient.configuredPort = serverManager.port
+                }
+
+            Button("Test Connection") {
+                Task { await vm.checkConnection() }
             }
+            .symairaButtonStyle(.secondary)
+            .disabled(vm.isChecking)
 
             HStack(spacing: SymairaSpacing.medium) {
                 SymairaStatusLabel(
@@ -159,32 +153,19 @@ struct SettingsView: View {
     // MARK: - Configuration Section
 
     private var configurationSection: some View {
-        SymairaFormSection("Configuration") {
-            SymairaFormRow("Binary Path") {
-                // The placeholder is not the field's name; VoiceOver needs the row label (#1317).
-                TextField("Auto-detect", text: $serverManager.binaryPath)
-                    .textFieldStyle(.symaira)
-                    .accessibilityLabel("Binary Path")
-                    .frame(minWidth: 240, idealWidth: 360, maxWidth: 520)
-            }
+        Section("Configuration") {
+            // The placeholder is not the field's name; the row label names it (#1317).
+            TextField("Binary Path", text: $serverManager.binaryPath, prompt: Text("Auto-detect"))
+                .accessibilityLabel("Binary Path")
 
-            SymairaFormDivider()
+            TextField(
+                "Data Directory", text: $serverManager.dataDir,
+                prompt: Text("Default (\(ServerManager.defaultDataDir))")
+            )
+            .accessibilityLabel("Data Directory")
 
-            SymairaFormRow("Data Directory") {
-                TextField("Default (\(ServerManager.defaultDataDir))", text: $serverManager.dataDir)
-                    .textFieldStyle(.symaira)
-                    .accessibilityLabel("Data Directory")
-                    .frame(minWidth: 240, idealWidth: 360, maxWidth: 520)
-            }
-
-            SymairaFormDivider()
-
-            SymairaFormRow("API Key") {
-                SecureField("ANTHROPIC_API_KEY", text: $serverManager.anthropicKey)
-                    .textFieldStyle(.symaira)
-                    .accessibilityLabel("API Key")
-                    .frame(minWidth: 240, idealWidth: 360, maxWidth: 520)
-            }
+            SecureField("API Key", text: $serverManager.anthropicKey, prompt: Text("ANTHROPIC_API_KEY"))
+                .accessibilityLabel("API Key")
 
             if let error = serverManager.apiKeyStorageError {
                 SymairaNotice(message: error, tone: .critical) { serverManager.apiKeyStorageError = nil }
@@ -195,7 +176,7 @@ struct SettingsView: View {
     // MARK: - About
 
     private var aboutSection: some View {
-        SymairaFormSection("About") {
+        Section("About") {
             HStack {
                 Text("Symaira EraseMe")
                     .symairaText(.callout)
