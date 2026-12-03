@@ -225,6 +225,54 @@ fn special_file_is_rejected_before_key_lookup() {
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
 }
 
+/// #1383: `SYMERASEME_DATA_DIR` alone must not hide a profile that lives in
+/// the config directory. A profile in the data directory still wins, and an
+/// explicit `SYMERASEME_IDENTITY_PATH` never falls back.
+#[test]
+fn data_dir_override_reads_a_config_dir_profile_when_its_own_is_missing() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = directory.path();
+    let data = home.join("data");
+    let config = home.join(".config/symeraseme");
+    fs::create_dir_all(&data).unwrap();
+    fs::create_dir_all(&config).unwrap();
+    fs::write(config.join("identity.encrypted"), b"config").unwrap();
+    let env = |pairs: &[(&str, &Path)]| -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), v.to_str().unwrap().to_owned()))
+            .collect()
+    };
+    let data_only = ProfilePaths::new(
+        Some(home.to_owned()),
+        env(&[("SYMERASEME_DATA_DIR", &data)]),
+    );
+    assert_eq!(
+        data_only.resolve(Path::new("")),
+        config.join("identity.encrypted")
+    );
+    assert_eq!(
+        data_only.resolve_write(Path::new("")),
+        data.join("identity.encrypted"),
+        "the write path is unchanged"
+    );
+
+    fs::write(data.join("identity.enc"), b"data").unwrap();
+    assert_eq!(data_only.resolve(Path::new("")), data.join("identity.enc"));
+
+    let explicit = ProfilePaths::new(
+        Some(home.to_owned()),
+        env(&[
+            ("SYMERASEME_DATA_DIR", &data),
+            ("SYMERASEME_IDENTITY_PATH", &home.join("missing.encrypted")),
+        ]),
+    );
+    assert_eq!(
+        explicit.resolve(Path::new("")),
+        home.join("missing.encrypted")
+    );
+}
+
 proptest::proptest! {
     #![proptest_config(proptest::test_runner::Config::with_cases(32))]
     #[test]

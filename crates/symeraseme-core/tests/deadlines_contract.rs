@@ -421,3 +421,48 @@ fn later_reminders_wait_for_the_previous_interval_since_the_last_event() {
     late.last_event_at = String::new();
     assert_eq!(actions_for_candidate(&late, now, false).len(), 1);
 }
+
+/// #1382: a broker that never acknowledges is escalated once its recorded
+/// deadline has passed, at least one reminder went out and seven days passed
+/// since it. Before the first reminder, or before the deadline, the reminder
+/// schedule is unchanged.
+#[test]
+fn an_unacknowledged_request_past_its_deadline_is_marked_overdue() {
+    let now = at("2026-12-01T09:00:00+00:00");
+    let mut silent = candidate(
+        3223,
+        "acxiom-eu",
+        "AWAITING_ACK",
+        "EU",
+        "2026-06-29T13:00:22+00:00",
+        "2026-07-29T13:00:22+00:00",
+        "",
+        1,
+        0,
+    );
+    silent.last_event_at = "2026-11-30T11:33:40+00:00".into();
+    assert!(
+        actions_for_candidate(&silent, now, false).is_empty(),
+        "the broker keeps seven days to answer the reminder"
+    );
+    let now = at("2026-12-07T12:00:00+00:00");
+    let actions = actions_for_candidate(&silent, now, false);
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0].action_type, "mark_overdue");
+    assert_eq!(actions[0].event_type, "DEADLINE_REACHED");
+    assert_eq!(actions[0].current_status, "AWAITING_ACK");
+
+    silent.reminders_sent = 0;
+    let first = actions_for_candidate(&silent, now, false);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].action_type, "send_reminder", "remind once first");
+
+    silent.reminders_sent = 1;
+    silent.deadline_at = "2026-12-20T13:00:22+00:00".into();
+    assert!(
+        actions_for_candidate(&silent, now, false)
+            .iter()
+            .all(|action| action.action_type != "mark_overdue"),
+        "deadline not reached yet"
+    );
+}

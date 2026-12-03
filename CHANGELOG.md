@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `tick` escalates a request the broker never acknowledged: once its deadline
+  has passed and a reminder went unanswered for seven days it becomes
+  `OVERDUE`, so the DPA complaint task follows like for answered requests
+  (#1382).
+- With only `SYMERASEME_DATA_DIR` set, the identity profile in
+  `~/.config/symeraseme` (or `SYMERASEME_CONFIG_DIR`) is found again when the
+  data directory has none (#1383).
+- `review FILE` prints the redacted text in text mode instead of `success`
+  (#1384).
+- The `manual-tasks cleanup --dry-run` hint no longer names a nonexistent
+  `--yes` flag (#1386).
+- The frozen MCP runtime test caches retired Go sources, so `make test`
+  finishes on macOS (#1385).
+
 ## [v0.21.0] - 2026-11-30
 
 ### Added

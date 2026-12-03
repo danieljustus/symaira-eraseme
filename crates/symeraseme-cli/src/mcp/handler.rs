@@ -2670,7 +2670,15 @@ mod tests {
                     panic!("{} unexpectedly parsed as error", case.name)
                 }
             };
-            assert_eq!(actual, case.response, "{}", case.name);
+            // Post-cutover contract change #1386: the dry-run hint no longer
+            // names Go's nonexistent `--yes` flag. Only that sentence moves.
+            let expected = case.response.map(|response| {
+                response.replace(
+                    "Use --yes to confirm.",
+                    "Run again without dry run to remove them.",
+                )
+            });
+            assert_eq!(actual, expected, "{}", case.name);
         }
         let _ = fs::remove_dir_all(&root);
     }

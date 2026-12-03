@@ -11,6 +11,46 @@ tracked separately in #1276. Historical rows below preserve what was measured
 and must not be edited to erase those observations. Remove a Windows-only
 fixture only after checking its replay and provenance consumers.
 
+## Post-cutover contract changes: escalation, identity lookup, review and cleanup text (2026-12-03, #1382, #1383, #1384, #1386)
+
+**#1382, unacknowledged requests escalate.** Go mapped `AWAITING_ACK` only to
+reminders, so a broker that never acknowledged never reached `OVERDUE` or a DPA
+complaint, although the GDPR period runs from receipt. `actions_for_candidate`
+now emits `mark_overdue` (`DEADLINE_REACHED`, `current_status` `AWAITING_ACK`)
+for an `AWAITING_ACK` request once at least one reminder went out, its
+recorded `deadline_at` has passed and seven days (`REMINDER_DAYS`) passed since
+the request's last event, normally that reminder; the existing `OVERDUE` to
+`draft_dpa_complaint` path then applies. Without a recorded deadline (the Go
+fixture shape) or before the first reminder, the reminder schedule is unchanged,
+so `golden_tick_policy_matches_the_go_fixture` and
+`later_reminders_wait_for_the_previous_interval_since_the_last_event` are
+unchanged; `a_late_request_is_not_reminded_on_every_tick` now expects
+`mark_overdue` instead of reminder #2 on day 7. Pinned by `an_unacknowledged_request_past_its_deadline_is_marked_overdue`
+(`crates/symeraseme-core/tests/deadlines_contract.rs`).
+
+**#1383, identity lookup with `SYMERASEME_DATA_DIR`.** Since #644 the data
+directory relocates the profile, so a client that set it (even to the default)
+no longer found a profile in `~/.config/symeraseme`. `ProfilePaths::resolve`
+now reads `SYMERASEME_CONFIG_DIR` (default `~/.config/symeraseme`) when only
+`SYMERASEME_DATA_DIR` is set and neither basename exists there; any other I/O
+error still fails closed, an explicit path or `SYMERASEME_IDENTITY_PATH` never
+falls back, and `resolve_write` is unchanged. The 62 recorded Go profile cases
+are unchanged. Pinned by
+`data_dir_override_reads_a_config_dir_profile_when_its_own_is_missing`
+(`crates/symeraseme-core/tests/identity_profile.rs`).
+
+**#1384, text mode of `review`.** Go printed `success` and dropped the redacted
+text. Text mode now prints it, ending in exactly one newline; JSON mode is
+unchanged. The frozen review records go through
+`crates/symeraseme-cli/tests/support/post_cutover_1384.rs`, which replaces a
+recorded text `success` with the redacted text of the recorded JSON case of the
+same input.
+
+**#1386, `manual-tasks cleanup` dry-run hint.** Go ended the dry-run message
+with `Use --yes to confirm.`, a flag that never existed. It now ends with
+`Run again without dry run to remove them.`; the MCP replay of
+`mcp-manual-tasks` rewrites exactly that sentence.
+
 ## Post-cutover contract change: `schedule install` installs a runnable tick (2026-11-30, #1374)
 
 Go's `schedule install` wrote its wrappers to `./schedules` under the caller's

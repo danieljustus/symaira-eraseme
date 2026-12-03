@@ -343,8 +343,10 @@ fn only_pending_reminder_tasks_can_be_sent() {
     ));
 }
 
-/// #1375: a request found 153 days after sending gets reminder #1, then #2
-/// seven days later, not one reminder per daily tick.
+/// #1375: a request found 153 days after sending gets reminder #1 and then
+/// nothing on the following daily ticks. #1382: its deadline passed long ago,
+/// so once the broker has ignored the reminder for seven days the request is
+/// marked overdue instead of getting reminder #2.
 #[test]
 fn a_late_request_is_not_reminded_on_every_tick() {
     let tree = tempdir().expect("temp dir");
@@ -398,5 +400,6 @@ fn a_late_request_is_not_reminded_on_every_tick() {
     }
     let second = tick_at(now() + Duration::days(7));
     assert_eq!(second.len(), 1, "{second:?}");
-    assert_eq!(second[0].action, "send_reminder");
+    assert_eq!(second[0].action, "mark_overdue");
+    assert_eq!(second[0].event_type, "DEADLINE_REACHED");
 }

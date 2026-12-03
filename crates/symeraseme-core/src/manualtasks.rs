@@ -248,7 +248,8 @@ pub fn handle_cleanup(tasks_dir: &Path, dry_run: bool) -> io::Result<ServiceResu
     let outcome = cleanup(tasks_dir, dry_run)?;
     let message = if dry_run {
         format!(
-            "Would remove {} artifact(s) from {}. Use --yes to confirm.",
+            // #1386: Go named a `--yes` flag that never existed.
+            "Would remove {} artifact(s) from {}. Run again without dry run to remove them.",
             outcome.skipped,
             tasks_dir.display()
         )

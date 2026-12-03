@@ -1914,7 +1914,28 @@ fn review_command(parsed: &Parsed) -> Outcome {
     }
     let mut arguments = Map::new();
     arguments.insert("path".to_owned(), json!(path));
-    contract_command("redact_file", arguments, parsed)
+    let result = match contract_call("redact_file", &arguments) {
+        Ok(result) => result,
+        Err(outcome) => return outcome,
+    };
+    match output_format(parsed) {
+        Err(outcome) => outcome,
+        Ok("json") => match json_line(&result) {
+            Ok(bytes) => Outcome::Stdout(bytes),
+            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
+        },
+        // #1384: text mode prints the redacted text that Go dropped as
+        // `success`, ending in exactly one newline.
+        Ok(_) => {
+            let mut text = result
+                .as_str()
+                .map_or_else(|| result.to_string(), str::to_owned);
+            if !text.ends_with('\n') {
+                text.push('\n');
+            }
+            Outcome::Stdout(text.into_bytes())
+        }
+    }
 }
 
 /// `run-web-form` — Go's `realRunWebFormCommand`: all five arguments are sent

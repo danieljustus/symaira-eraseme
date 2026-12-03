@@ -947,24 +947,60 @@ impl ProfilePaths {
     /// Only the two historical identity basenames are eligible for fallback.
     pub fn resolve(&self, path: &Path) -> PathBuf {
         let target = self.resolve_write(path);
-        // Do not fallback from permission or other I/O failures to a different
-        // identity. This fail-closed distinction is intentional.
-        if let Err(error) = std::fs::metadata(&target)
-            && error.kind() == std::io::ErrorKind::NotFound
+        if let Some(found) = Self::existing_basename(&target) {
+            return found;
+        }
+        // #1383: `SYMERASEME_DATA_DIR` alone relocates the profile, but a
+        // profile written to the config directory before (or by a client that
+        // never set it) would then vanish. Read it from there instead; the
+        // write path stays in the data directory.
+        if path.as_os_str().is_empty()
+            && self.value("SYMERASEME_IDENTITY_PATH").is_none()
+            && self.value("SYMERASEME_DATA_DIR").is_some()
+            && Self::is_not_found(&target)
         {
-            let alternative = match target.file_name().and_then(|v| v.to_str()) {
-                Some("identity.encrypted") => Some("identity.enc"),
-                Some("identity.enc") => Some("identity.encrypted"),
-                _ => None,
-            };
-            if let Some(name) = alternative {
-                let alternate = target.with_file_name(name);
-                if std::fs::metadata(&alternate).is_ok() {
-                    return alternate;
-                }
+            let directory = self
+                .value("SYMERASEME_CONFIG_DIR")
+                .unwrap_or("~/.config/symeraseme");
+            let fallback = self.expand(Path::new(directory)).join("identity.encrypted");
+            if let Some(found) = Self::existing_basename(&fallback) {
+                return found;
             }
         }
         target
+    }
+
+    /// `target` itself or its historical sibling basename when `target` is
+    /// missing. Do not fall back from permission or other I/O failures to a
+    /// different identity; this fail-closed distinction is intentional.
+    fn existing_basename(target: &Path) -> Option<PathBuf> {
+        match std::fs::metadata(target) {
+            Ok(_) => return Some(target.to_owned()),
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Some(target.to_owned());
+            }
+            Err(_) => {}
+        }
+        let alternative = match target.file_name().and_then(|v| v.to_str()) {
+            Some("identity.encrypted") => "identity.enc",
+            Some("identity.enc") => "identity.encrypted",
+            _ => return None,
+        };
+        let alternate = target.with_file_name(alternative);
+        std::fs::metadata(&alternate).is_ok().then_some(alternate)
+    }
+
+    fn is_not_found(target: &Path) -> bool {
+        let sibling = |name| target.with_file_name(name);
+        [
+            target.to_owned(),
+            sibling("identity.enc"),
+            sibling("identity.encrypted"),
+        ]
+        .iter()
+        .all(|path| {
+            matches!(std::fs::metadata(path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+        })
     }
 }
 

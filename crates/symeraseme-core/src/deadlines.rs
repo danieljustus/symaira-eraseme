@@ -42,8 +42,30 @@ pub fn actions_for_candidate(
         request.current_status.as_str()
     };
     match status {
+        // #1382: a broker that never acknowledges must not escape escalation.
+        // After at least one reminder, a passed recorded deadline (`SENT` sets
+        // it) marks the request overdue, which opens the DPA path like for
+        // AWAITING_RESPONSE. The broker keeps `REMINDER_DAYS` after the last
+        // event (normally the reminder) to answer it; until then nothing is
+        // due. Without a recorded deadline only reminders apply.
+        "AWAITING_ACK"
+            if request.reminders_sent >= 1
+                && parsed(&request.deadline_at).is_some_and(|at| now >= at) =>
+        {
+            let answered_window_open = parsed(&request.last_event_at)
+                .is_some_and(|last| days_between(now, last) < REMINDER_DAYS);
+            if answered_window_open {
+                Vec::new()
+            } else {
+                deadline(request, status, now, dry_run)
+                    .into_iter()
+                    .collect()
+            }
+        }
         "AWAITING_ACK" => reminder(request, now, dry_run).into_iter().collect(),
-        "AWAITING_RESPONSE" => deadline(request, now, dry_run).into_iter().collect(),
+        "AWAITING_RESPONSE" => deadline(request, status, now, dry_run)
+            .into_iter()
+            .collect(),
         "OVERDUE" => dpa(request, now, dry_run).into_iter().collect(),
         "CONFIRMED" => rescan(request, now, dry_run).into_iter().collect(),
         "BOUNCE" => vec![bounced(request, dry_run)],
@@ -119,7 +141,12 @@ fn bounced(request: &TickCandidate, dry_run: bool) -> TickAction {
     }
 }
 
-fn deadline(request: &TickCandidate, now: OffsetDateTime, dry_run: bool) -> Option<TickAction> {
+fn deadline(
+    request: &TickCandidate,
+    status: &str,
+    now: OffsetDateTime,
+    dry_run: bool,
+) -> Option<TickAction> {
     let days = jurisdiction_days(&request.jurisdiction);
     let explicit = parsed(&request.deadline_at);
     let deadline =
@@ -136,7 +163,7 @@ fn deadline(request: &TickCandidate, now: OffsetDateTime, dry_run: bool) -> Opti
         action_type: "mark_overdue".into(),
         broker_id: request.broker_id.clone(),
         campaign_id: request.campaign_id.clone(),
-        current_status: "AWAITING_RESPONSE".into(),
+        current_status: status.into(),
         description: format!(
             "Deadline reached ({}d{}{})",
             days,

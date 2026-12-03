@@ -25,6 +25,8 @@ mod post_cutover_1366;
 mod post_cutover_1374;
 #[path = "support/post_cutover_1377.rs"]
 mod post_cutover_1377;
+#[path = "support/post_cutover_1384.rs"]
+mod post_cutover_1384;
 
 #[path = "support/frozen_review_oracle.rs"]
 mod frozen_review_oracle;
@@ -1259,7 +1261,9 @@ fn review_positional_and_path_aliases_match_the_live_go_cli() {
         let observation = &frozen[index];
         assert_eq!(observation.argv, *argv, "source-bound review argv");
         let status = Some(observation.status);
-        let stdout = observation.stdout;
+        // #1384: text mode prints the redacted text of the same input, which
+        // case 5 (`--output json review review.txt`) records as JSON.
+        let stdout = post_cutover_1384::review_text(observation.stdout, frozen[5].stdout);
         let stderr = observation.stderr;
         let rust =
             run_program_with_resources(&binary(), argv, &home, &cwd, &capture, index * 2 + 1, None);
@@ -1938,7 +1942,7 @@ fn manual_tasks_populated_paths_match_the_go_bodies() {
         format!(
             "{{\"dry_run\":true,\"message\":{},\"removed\":0,\"skipped\":1,\"success\":true}}\n",
             serde_json::to_string(&format!(
-                "Would remove 1 artifact(s) from {}. Use --yes to confirm.",
+                "Would remove 1 artifact(s) from {}. Run again without dry run to remove them.",
                 tasks_dir.display()
             ))
             .expect("JSON message")
