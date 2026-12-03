@@ -482,7 +482,7 @@ pub fn instructions_for_reason(reason: &str, broker_name: &str) -> String {
             "The web form for {broker_name} was submitted but the expected confirmation message was not displayed. Please visit the URL and verify whether the opt-out was successful."
         ),
         _ => format!(
-            "An unexpected error occurred while processing the web form for {broker_name}. Please visit the URL below and complete the opt-out process manually."
+            "An unexpected error occurred while processing the web form for {broker_name}. Please visit the URL below and complete the opt-out process manually. A DNS ad blocker such as AdGuard or Pi-hole can make the broker's site resolve to 0.0.0.0; if the page does not load, allow the domain or use another network."
         ),
     }
 }

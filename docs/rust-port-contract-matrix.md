@@ -11,6 +11,22 @@ tracked separately in #1276. Historical rows below preserve what was measured
 and must not be edited to erase those observations. Remove a Windows-only
 fixture only after checking its replay and provenance consumers.
 
+## Post-cutover registry update: three web forms move to email (2026-12-03, #1391)
+
+Second update under the #1377 registry rule. `adikteev-eu`, `adroll-eu` and
+`adspirit-eu` were `web_form` entries whose URLs host no usable erasure form
+(Adikteev: privacy policy only; AdRoll: HTTP 404; AdSpirit: homepage), so
+every `plan execute` ended in `SEND_FAILED` plus a `generic_error` manual task.
+They now use `type: email` with the contact each broker's privacy notice
+names: `dpo@adikteev.com`, `dpo@nextroll.com` (NextRoll privacy notice) and
+`datenschutz@adspirit.de`, template `gdpr-art17`, locale `de`; the other
+fields are unchanged. Frozen readers keep serving `registry/**` from
+`22615ae`; `post_cutover_1391` replaces exactly the recorded `opt_out` array
+of those three records in a compact JSON broker listing (chained after
+`post_cutover_1377`) and passes any other bytes through. The `generic_error`
+web form instruction gains one sentence about DNS ad blockers resolving
+broker domains to `0.0.0.0`; no frozen record contains that instruction.
+
 ## Post-cutover contract changes: escalation, identity lookup, review and cleanup text (2026-12-03, #1382, #1383, #1384, #1386)
 
 **#1382, unacknowledged requests escalate.** Go mapped `AWAITING_ACK` only to

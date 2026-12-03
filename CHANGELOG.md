@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+
+- Adikteev (`adikteev-eu`), AdRoll (`adroll-eu`) and AdSpirit (`adspirit-eu`)
+  requests go by email to `dpo@adikteev.com`, `dpo@nextroll.com` and
+  `datenschutz@adspirit.de`; none of their registered web form URLs hosts a
+  usable erasure form, so every run ended in `SEND_FAILED` (#1391).
+- The `generic_error` web form task notes that a DNS ad blocker (AdGuard,
+  Pi-hole) can make a broker's site resolve to `0.0.0.0` (#1391).
+
 ## [v0.22.0] - 2026-12-03
 
 ### Fixed

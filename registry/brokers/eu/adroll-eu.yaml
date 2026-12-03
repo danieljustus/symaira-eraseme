@@ -10,19 +10,10 @@ laws:
 data_sensitivity: 3
 priority: medium
 opt_out:
-- type: web_form
-  url: https://www.adroll.com/privacy/opt-out
-  form_spec:
-    steps:
-    - goto: .
-    - click: '#cookie-consent-accept'
-    - fill:
-        '#adroll-email': ${email}
-    - click: '#opt-out-submit'
-    - wait_for: '#opt-out-confirmed'
-    - screenshot: result
-    timeout_seconds: 30.0
-    rate_limit_delay: 1.5
+- type: email
+  endpoint: dpo@nextroll.com
+  template: gdpr-art17
+  locale: de
 verification:
   ack_keywords:
   - opted out

@@ -9,8 +9,8 @@ laws:
 data_sensitivity: 3
 priority: medium
 opt_out:
-- type: web_form
-  url: https://www.adspirit.de/
+- type: email
+  endpoint: datenschutz@adspirit.de
   template: gdpr-art17
   locale: de
   required_fields:
@@ -18,9 +18,6 @@ opt_out:
   - email
   supports_suppression: false
   expected_response_days: 45
-  form_spec:
-    steps:
-    - goto: https://www.adspirit.de/
 verification:
   ack_keywords:
   - received
