@@ -159,6 +159,8 @@ jobs:
         run: python3 tests/test_rust_task_graph.py
       - name: Test the standalone release evidence recorder
         run: python3 -B tests/test_record_standalone_evidence.py
+      - name: Check the line anchors of the mutation exclusions
+        run: python3 -B tests/test_mutants_anchors.py
 
   vuln-scan:
     name: vuln-scan

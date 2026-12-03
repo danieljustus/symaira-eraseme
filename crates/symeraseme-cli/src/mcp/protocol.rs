@@ -573,8 +573,10 @@ fn decode_json_string(raw: &[u8]) -> Option<String> {
             .position(|byte| *byte == b'\\')
             .map_or(end, |offset| index + offset);
         let chunk = &raw[index..chunk_end];
+        // Each invalid byte becomes one U+FFFD; the loop ends on the valid
+        // (possibly empty) remainder.
         let mut chunk_index = 0;
-        while chunk_index < chunk.len() {
+        loop {
             match std::str::from_utf8(&chunk[chunk_index..]) {
                 Ok(value) => {
                     output.push_str(value);
@@ -582,14 +584,11 @@ fn decode_json_string(raw: &[u8]) -> Option<String> {
                 }
                 Err(error) => {
                     let valid = error.valid_up_to();
-                    if valid > 0 {
-                        output.push_str(
-                            std::str::from_utf8(&chunk[chunk_index..chunk_index + valid]).ok()?,
-                        );
-                        chunk_index += valid;
-                    }
+                    output.push_str(
+                        std::str::from_utf8(&chunk[chunk_index..chunk_index + valid]).ok()?,
+                    );
                     output.push('\u{fffd}');
-                    chunk_index += 1;
+                    chunk_index += valid + 1;
                 }
             }
         }
@@ -823,7 +822,6 @@ fn skip_json_primitive(raw: &[u8], mut index: usize) -> Result<Option<usize>, Js
     match raw.get(index) {
         Some(b'0') => index += 1,
         Some(b'1'..=b'9') => {
-            index += 1;
             while raw.get(index).is_some_and(u8::is_ascii_digit) {
                 index += 1;
             }
@@ -872,7 +870,6 @@ fn is_json_number(value: &[u8]) -> bool {
     match bytes.get(index) {
         Some(b'0') => index += 1,
         Some(b'1'..=b'9') => {
-            index += 1;
             while bytes.get(index).is_some_and(u8::is_ascii_digit) {
                 index += 1;
             }
