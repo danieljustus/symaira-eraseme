@@ -247,6 +247,21 @@ for Windows after #1281.
   `campaign_smtp.rs` builds with its Go-era fields; the reply header now
   travels beside the struct.
 
+- `refresh-3d56b7d0` captures candidate `3d56b7d08a7a0b053cd34859e2d186908d3a227e`
+  (Dependabot #1390: `http` 1.6.0, `rustls` 0.23.47, `sha2` 0.11.3) at snapshot
+  `4bfe4efc11bd7e45c83707463302ba95f0d1da77` (tag
+  `frozen-go-captures/dependency-refresh-3d56b7d0`), run `47110515357`;
+  artifacts `15722680663` (macOS arm64,
+  `sha256:5eec76085d9945ce4bf7a9a38af31a9ebcfd984d7c5dd9b22e10fc4562244b79`),
+  `15722395976` (Linux amd64,
+  `sha256:59d4f05681b7dd68431e08e9896be496325a11e1c3bbed0440e118e4eba98b6b`)
+  and `15722545823` (Linux arm64,
+  `sha256:f7733891d36baef43a3c3f20597801b44dbf5db9561189401778b9075d30f2ab`)
+  match their GitHub API digests. The candidate is the Dependabot head itself,
+  based directly on `main` at `c2606c3f`. The import report accepted only the
+  documented volatile categories for all 48 records, with the same per-category
+  counts as `refresh-9bc878c3`.
+
 ## Automated refresh preparation (#1345)
 
 The mechanical preparation is scripted; no binding is relaxed. Both scripts
