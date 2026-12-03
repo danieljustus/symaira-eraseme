@@ -148,7 +148,7 @@ def replace_once(data, old, new, label):
 
 def workflow_for(repo, predecessor, old_candidate, candidate, env=None):
     original = blob_at(repo, predecessor, WORKFLOW, env=env)
-    if b'#1330' not in original or b'rustup toolchain install 1.98.0 1.98.1' not in original:
+    if b'#1330' not in original or b'rustup toolchain install 1.98.0 1.100.1' not in original:
         raise DerivationError('predecessor workflow lacks the #1330/#1334 generation '
                               'required for a current capture snapshot')
     old = ('candidate = ' + repr(old_candidate)).encode('ascii')
