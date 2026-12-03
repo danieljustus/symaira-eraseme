@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [v0.23.0] - 2026-12-03
 
 ### Added
 
@@ -38,6 +38,10 @@ All notable changes to this project are documented in this file.
   requests go by email to `dpo@adikteev.com`, `dpo@nextroll.com` and
   `datenschutz@adspirit.de`; none of their registered web form URLs hosts a
   usable erasure form, so every run ended in `SEND_FAILED` (#1391).
+- CoreKit crates and the macOS app's Swift package 0.29.0 (#1394, #1395), with
+  `nix` 0.32.0 so the dependency tree keeps a single version; http 1.6.0,
+  rustls 0.23.47 and sha2 0.11.3 (#1390).
+- The macOS app and its icon are built with the newest stable Xcode.
 - The `generic_error` web form task notes that a DNS ad blocker (AdGuard,
   Pi-hole) can make a broker's site resolve to `0.0.0.0` (#1391).
 

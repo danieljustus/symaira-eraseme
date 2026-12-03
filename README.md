@@ -14,7 +14,7 @@ Symaira EraseMe helps you exercise your GDPR/CCPA right to erasure against
 data brokers. It is a local-first Rust CLI with a native SwiftUI macOS app and
 an authenticated MCP JSON-RPC interface.
 
-**Current source tree:** Rust-only CLI and native SwiftUI macOS app, version 0.22.0.
+**Current source tree:** Rust-only CLI and native SwiftUI macOS app, version 0.23.0.
 The 0.15 line is the first without Go sources and supports macOS on Apple Silicon
 and Linux (amd64/arm64) only; 0.15.1 patched the bundled SQLite
 (RUSTSEC-2026-0459), 0.16.0 added `plan delete` and a compact
@@ -28,7 +28,8 @@ campaign, 0.19.1 makes the daily `tick` apply its deadline transitions and
 queue due reminders and DPA complaints as manual tasks, 0.20.0 sends due
 reminders by email with `manual-tasks send`, 0.21.0 sends the request
 letter itself from `plan execute` and turns bounced requests into manual
-tasks, and 0.22.0 escalates requests a broker never acknowledges. The
+tasks, 0.22.0 escalates requests a broker never acknowledges, and 0.23.0
+plans named brokers and records requests sent by hand. The
 Rust-only package
 layout
 was introduced in the
@@ -221,7 +222,7 @@ make app-test
 ./app/SymairaEraseMe/build.sh
 
 # Local development packaging example only; not a release-version claim
-VERSION=0.22.0 ./scripts/package-dmg.sh
+VERSION=0.23.0 ./scripts/package-dmg.sh
 ```
 
 Use a full-history clone. Even then, squash merges and deleted feature branches
@@ -306,7 +307,9 @@ and sends the request letter from `plan execute`, queues a manual task for a
 bounced request and installs only a runnable daily `tick` schedule; version
 0.22.0 marks a request overdue when the broker ignores a reminder past the
 deadline and finds the identity profile when only `SYMERASEME_DATA_DIR` is
-set. Canary
+set; version 0.23.0 plans exactly the brokers named with `plan create
+--broker`, records a request sent outside EraseMe with `requests record-sent`
+and links web-form tasks to the broker's open request. Canary
 publication alone
 does not complete stable acceptance or Go-retirement technical gates. The
 maintainer's
