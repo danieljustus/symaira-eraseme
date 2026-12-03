@@ -7,7 +7,7 @@ let package = Package(
         .macOS(.v14)
     ],
     dependencies: [
-        .package(url: "https://github.com/danieljustus/symaira-corekit.git", exact: "0.28.2"),
+        .package(url: "https://github.com/danieljustus/symaira-corekit.git", exact: "0.29.0"),
     ],
     targets: [
         .executableTarget(
