@@ -2488,7 +2488,7 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "symaira-core-exit"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.28.2#8244ab337ca651047c3caa69f12e8429d6a40933"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.29.0#a160393211422223199c494e8d219aaf1b4b41d1"
 
 [[package]]
 name = "symaira-core-fs"
@@ -2504,7 +2504,7 @@ dependencies = [
 [[package]]
 name = "symaira-core-llm"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.28.2#8244ab337ca651047c3caa69f12e8429d6a40933"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.29.0#a160393211422223199c494e8d219aaf1b4b41d1"
 dependencies = [
  "reqwest",
  "serde",
@@ -2519,7 +2519,7 @@ dependencies = [
 [[package]]
 name = "symaira-core-secretref"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.28.2#8244ab337ca651047c3caa69f12e8429d6a40933"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.29.0#a160393211422223199c494e8d219aaf1b4b41d1"
 dependencies = [
  "rustix",
  "serde",
