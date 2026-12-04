@@ -106,13 +106,13 @@ final class ServerManagerSupervisionTests: XCTestCase {
         manager.host = "0"
         manager.start()
         XCTAssertNotNil(manager.lastError)
-        XCTAssertTrue(manager.lastError?.contains("host") == true)
+        XCTAssertTrue(manager.lastError?.lowercased().contains("host") == true)
         XCTAssertFalse(manager.isRunning)
 
         manager.host = "127.0.0.1"
         manager.port = 0
         manager.start()
-        XCTAssertTrue(manager.lastError?.contains("port") == true)
+        XCTAssertTrue(manager.lastError?.lowercased().contains("port") == true)
     }
 
     // MARK: - Auto-start

@@ -20,7 +20,7 @@ struct KeychainStoreError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         let detail = SecCopyErrorMessageString(status, nil) as String? ?? "unknown error"
-        return "Keychain \(operation) failed (OSStatus \(status): \(detail))."
+        return String(format: L("Keychain %@ failed (OSStatus %d: %@)."), operation, status, detail)
     }
 }
 
@@ -137,20 +137,22 @@ enum APIKeyMigration {
     }
 
     static func readFailureMessage(_ error: Error) -> String {
-        "Could not read the API key from the Keychain: \(error.localizedDescription)"
+        String(format: L("Could not read the API key from the Keychain: %@"), error.localizedDescription)
     }
 
     static func migrationFailureMessage(_ error: Error) -> String {
-        "Could not move the API key into the Keychain: \(error.localizedDescription) "
-            + "It stays in the previous settings storage and migration is retried on next launch."
+        String(
+            format: L("Could not move the API key into the Keychain: %@ It stays in the previous settings storage and migration is retried on next launch."),
+            error.localizedDescription)
     }
 
     static func saveFailureMessage(_ error: Error) -> String {
-        "Could not save the API key to the Keychain: \(error.localizedDescription) "
-            + "The key is used for this session only."
+        String(
+            format: L("Could not save the API key to the Keychain: %@ The key is used for this session only."),
+            error.localizedDescription)
     }
 
     static func deleteFailureMessage(_ error: Error) -> String {
-        "Could not remove the API key from the Keychain: \(error.localizedDescription)"
+        String(format: L("Could not remove the API key from the Keychain: %@"), error.localizedDescription)
     }
 }

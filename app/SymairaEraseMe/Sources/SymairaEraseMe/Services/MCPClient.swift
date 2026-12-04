@@ -64,15 +64,15 @@ actor MCPClient {
         do {
             jsonObject = try JSONSerialization.jsonObject(with: data)
         } catch {
-            throw MCPClientError.invalidResponse("Could not decode JSON: \(error.localizedDescription)")
+            throw MCPClientError.invalidResponse(String(format: L("Could not decode JSON: %@"), error.localizedDescription))
         }
 
         guard let dict = jsonObject as? [String: Any] else {
-            throw MCPClientError.invalidResponse("Expected JSON object response")
+            throw MCPClientError.invalidResponse(L("Expected JSON object response"))
         }
 
         guard let version = dict["jsonrpc"] as? String, version == "2.0" else {
-            throw MCPClientError.invalidResponse("Invalid or missing JSON-RPC version: expected 2.0")
+            throw MCPClientError.invalidResponse(L("Invalid or missing JSON-RPC version: expected 2.0"))
         }
 
         if let errorObj = dict["error"] {
@@ -81,15 +81,15 @@ actor MCPClient {
                let message = errorDict["message"] as? String {
                 throw MCPClientError.jsonRPCError(JSONRPCError(code: code, message: message))
             }
-            throw MCPClientError.invalidResponse("Invalid JSON-RPC error object in response")
+            throw MCPClientError.invalidResponse(L("Invalid JSON-RPC error object in response"))
         }
 
         guard let result = dict["result"] as? [String: Any] else {
-            throw MCPClientError.invalidResponse("Missing or invalid 'result' object in response")
+            throw MCPClientError.invalidResponse(L("Missing or invalid 'result' object in response"))
         }
 
         guard let rawTools = result["tools"] as? [Any] else {
-            throw MCPClientError.invalidResponse("Missing or invalid 'tools' array in result")
+            throw MCPClientError.invalidResponse(L("Missing or invalid 'tools' array in result"))
         }
 
         var tools = [[String: Any]]()
@@ -98,7 +98,7 @@ actor MCPClient {
             guard let toolDict = item as? [String: Any],
                   let name = toolDict["name"] as? String,
                   !name.isEmpty else {
-                throw MCPClientError.invalidResponse("Invalid tool definition in tools array")
+                throw MCPClientError.invalidResponse(L("Invalid tool definition in tools array"))
             }
             tools.append(toolDict)
         }
@@ -134,7 +134,7 @@ actor MCPClient {
         let data = try JSONEncoder().encode(result.raw)
         let obj = try JSONSerialization.jsonObject(with: data)
         guard let dict = obj as? [String: Any] else {
-            throw MCPClientError.invalidResponse("Expected dictionary payload")
+            throw MCPClientError.invalidResponse(L("Expected dictionary payload"))
         }
         return dict
     }
@@ -146,7 +146,7 @@ actor MCPClient {
         let params: [String: Any] = ["name": name, "arguments": arguments]
         let text = try await callContentText(method: "tools/call", params: params)
         guard let data = text.data(using: .utf8) else {
-            throw MCPClientError.invalidResponse("Could not encode text as UTF-8")
+            throw MCPClientError.invalidResponse(L("Could not encode text as UTF-8"))
         }
         return data
     }
@@ -222,11 +222,11 @@ actor MCPClient {
         let data = try await postJSONRPC(method: method, params: params)
 
         guard let rpcResponse = try? decoder.decode(JSONRPCResponse.self, from: data) else {
-            throw MCPClientError.invalidResponse("Could not decode JSON-RPC response")
+            throw MCPClientError.invalidResponse(L("Could not decode JSON-RPC response"))
         }
 
         guard rpcResponse.jsonrpc == "2.0" else {
-            throw MCPClientError.invalidResponse("Invalid or missing JSON-RPC version: expected 2.0")
+            throw MCPClientError.invalidResponse(L("Invalid or missing JSON-RPC version: expected 2.0"))
         }
 
         if let error = rpcResponse.error {
@@ -236,7 +236,7 @@ actor MCPClient {
         guard let result = rpcResponse.result,
               let content = result.content.first,
               content.type == "text" else {
-            throw MCPClientError.invalidResponse("Missing or non-text content in result")
+            throw MCPClientError.invalidResponse(L("Missing or non-text content in result"))
         }
 
         return content.text
@@ -246,19 +246,19 @@ actor MCPClient {
     private func decodeCallResult(_ text: String) throws -> MCPCallResult {
         // Parse the inner JSON string (CliResult.to_json())
         guard let textData = text.data(using: .utf8) else {
-            throw MCPClientError.invalidResponse("Could not encode text as UTF-8")
+            throw MCPClientError.invalidResponse(L("Could not encode text as UTF-8"))
         }
 
         let callResult: MCPCallResult
         do {
             callResult = try decoder.decode(MCPCallResult.self, from: textData)
         } catch {
-            throw MCPClientError.decodingError("Inner payload: \(error.localizedDescription)")
+            throw MCPClientError.decodingError(String(format: L("Inner payload: %@"), error.localizedDescription))
         }
 
         // Check success field
         if callResult.success == false {
-            let errMsg = callResult.error ?? callResult.message ?? "Unknown error"
+            let errMsg = callResult.error ?? callResult.message ?? L("Unknown error")
             throw MCPClientError.toolCallFailed(errMsg)
         }
 
@@ -284,7 +284,7 @@ actor MCPClient {
         let host = MCPClient.configuredHost
         let port = MCPClient.configuredPort
         guard let url = URL(string: "http://\(host):\(port)/") else {
-            throw MCPClientError.invalidResponse("Invalid URL")
+            throw MCPClientError.invalidResponse(L("Invalid URL"))
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
@@ -305,7 +305,7 @@ actor MCPClient {
         }
 
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw MCPClientError.invalidResponse("Not an HTTP response")
+            throw MCPClientError.invalidResponse(L("Not an HTTP response"))
         }
 
         // A 401 means the server is up and rejected our token, not that it is

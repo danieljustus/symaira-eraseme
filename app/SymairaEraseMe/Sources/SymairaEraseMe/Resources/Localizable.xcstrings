@@ -621,6 +621,96 @@
         }
       }
     },
+    "Could not decode JSON-RPC response": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSON-RPC-Antwort konnte nicht dekodiert werden"
+          }
+        }
+      }
+    },
+    "Could not decode JSON: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSON konnte nicht dekodiert werden: %@"
+          }
+        }
+      }
+    },
+    "Could not encode text as UTF-8": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text konnte nicht als UTF-8 kodiert werden"
+          }
+        }
+      }
+    },
+    "Could not find the symeraseme CLI. Install the self-contained binary via Homebrew or set the Binary Path in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die symeraseme-CLI wurde nicht gefunden. Installiere das eigenständige Binary über Homebrew oder setze den Programmpfad in den Einstellungen."
+          }
+        }
+      }
+    },
+    "Could not move the API key into the Keychain: %@ It stays in the previous settings storage and migration is retried on next launch.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der API-Schlüssel konnte nicht in den Schlüsselbund verschoben werden: %@ Er bleibt in der bisherigen Einstellungsablage, die Migration wird beim nächsten Start wiederholt."
+          }
+        }
+      }
+    },
+    "Could not read the API key from the Keychain: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der API-Schlüssel konnte nicht aus dem Schlüsselbund gelesen werden: %@"
+          }
+        }
+      }
+    },
+    "Could not remove the API key from the Keychain: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der API-Schlüssel konnte nicht aus dem Schlüsselbund entfernt werden: %@"
+          }
+        }
+      }
+    },
+    "Could not save the API key to the Keychain: %@ The key is used for this session only.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der API-Schlüssel konnte nicht im Schlüsselbund gespeichert werden: %@ Der Schlüssel gilt nur für diese Sitzung."
+          }
+        }
+      }
+    },
+    "Could not start the symeraseme server — no usable CLI found:\n%@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der symeraseme-Server konnte nicht gestartet werden — keine nutzbare CLI gefunden:\n%@"
+          }
+        }
+      }
+    },
     "Create Campaign": {
       "localizations": {
         "de": {
@@ -861,6 +951,26 @@
         }
       }
     },
+    "Expected JSON object response": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "JSON-Objekt als Antwort erwartet"
+          }
+        }
+      }
+    },
+    "Expected dictionary payload": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wörterbuch als Inhalt erwartet"
+          }
+        }
+      }
+    },
     "Filter by Broker": {
       "localizations": {
         "de": {
@@ -941,12 +1051,82 @@
         }
       }
     },
+    "Inner payload: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Innerer Inhalt: %@"
+          }
+        }
+      }
+    },
+    "Invalid JSON-RPC error object in response": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungültiges JSON-RPC-Fehlerobjekt in der Antwort"
+          }
+        }
+      }
+    },
+    "Invalid URL": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungültige URL"
+          }
+        }
+      }
+    },
+    "Invalid or missing JSON-RPC version: expected 2.0": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungültige oder fehlende JSON-RPC-Version: 2.0 erwartet"
+          }
+        }
+      }
+    },
     "Invalid response: %@": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Ungültige Antwort: %@"
+          }
+        }
+      }
+    },
+    "Invalid server host \"%@\". Enter an IPv4/IPv6 address or a hostname in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungültiger Server-Host \"%@\". Gib in den Einstellungen eine IPv4-/IPv6-Adresse oder einen Hostnamen ein."
+          }
+        }
+      }
+    },
+    "Invalid server port %d. Enter a port between 1 and 65535 in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungültiger Server-Port %d. Gib in den Einstellungen einen Port zwischen 1 und 65535 ein."
+          }
+        }
+      }
+    },
+    "Invalid tool definition in tools array": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungültige Tool-Definition im tools-Array"
           }
         }
       }
@@ -977,6 +1157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rechtsräume"
+          }
+        }
+      }
+    },
+    "Keychain %@ failed (OSStatus %d: %@).": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain-%@ fehlgeschlagen (OSStatus %d: %@)."
           }
         }
       }
@@ -1047,6 +1237,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Max. Broker"
+          }
+        }
+      }
+    },
+    "Missing or invalid 'result' object in response": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlendes oder ungültiges 'result'-Objekt in der Antwort"
+          }
+        }
+      }
+    },
+    "Missing or invalid 'tools' array in result": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlendes oder ungültiges 'tools'-Array im Ergebnis"
+          }
+        }
+      }
+    },
+    "Missing or non-text content in result": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlender oder nicht-textueller Inhalt im Ergebnis"
           }
         }
       }
@@ -1257,6 +1477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Anfrage passt zu diesen Filtern."
+          }
+        }
+      }
+    },
+    "Not an HTTP response": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine HTTP-Antwort"
           }
         }
       }
@@ -1811,6 +2041,16 @@
         }
       }
     },
+    "The broker registry paging returned the same cursor twice: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Broker-Seitenabfrage hat denselben Cursor zweimal geliefert: %@"
+          }
+        }
+      }
+    },
     "The server did not return a consent token.": {
       "localizations": {
         "de": {
@@ -1851,6 +2091,16 @@
         }
       }
     },
+    "Unknown error": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unbekannter Fehler"
+          }
+        }
+      }
+    },
     "Web form": {
       "localizations": {
         "de": {
@@ -1881,12 +2131,42 @@
         }
       }
     },
+    "directory does not exist": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verzeichnis existiert nicht"
+          }
+        }
+      }
+    },
     "e.g. q4-gdpr": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "z. B. q4-dsgv"
+          }
+        }
+      }
+    },
+    "found %@ but directory not accepted (%@)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ gefunden, aber Verzeichnis nicht akzeptiert (%@)"
+          }
+        }
+      }
+    },
+    "group-writable, owner not current user": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "für die Gruppe beschreibbar, Eigentümer ist nicht der aktuelle Benutzer"
           }
         }
       }
@@ -1931,6 +2211,16 @@
         }
       }
     },
+    "owner is not root or the current user": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigentümer ist weder root noch der aktuelle Benutzer"
+          }
+        }
+      }
+    },
     "requests": {
       "localizations": {
         "de": {
@@ -1947,6 +2237,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "heute"
+          }
+        }
+      }
+    },
+    "world-writable": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "für alle beschreibbar"
           }
         }
       }

@@ -9,7 +9,7 @@ enum BrokerCatalogError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .repeatedCursor(let cursor):
-            return "The broker registry paging returned the same cursor twice: \(cursor)"
+            return String(format: L("The broker registry paging returned the same cursor twice: %@"), cursor)
         }
     }
 }
