@@ -37,6 +37,8 @@ struct DashboardStatusCount: Identifiable, Equatable {
 @MainActor
 final class DashboardViewModel: ObservableObject {
     @Published var state: ViewState<DashboardData> = .idle
+    /// Registry display names by broker id, loaded once for the broker cards.
+    @Published private(set) var brokerNames: [String: String] = [:]
 
     /// Backend status -> plain label. Unknown values keep their raw name
     /// (with underscores turned into spaces) instead of being dropped.
@@ -65,6 +67,20 @@ final class DashboardViewModel: ObservableObject {
         await refresh()
     }
 
+    /// Loads registry display names so the broker cards show the same names as
+    /// the Brokers page (#1407). The summary detail is enough and stays light.
+    func loadBrokerNames() async {
+        guard brokerNames.isEmpty else { return }
+        do {
+            let catalogue = try await BrokerCatalog.load(arguments: ["detail": "summary"])
+            brokerNames = Dictionary(
+                catalogue.brokers.map { ($0.brokerId, $0.name) },
+                uniquingKeysWith: { first, _ in first })
+        } catch {
+            // Cards keep the id-derived fallback name.
+        }
+    }
+
     var data: DashboardData? { state.value }
     var isLoading: Bool { state.isLoading }
     var errorMessage: String? { state.errorMessage }
@@ -72,8 +88,7 @@ final class DashboardViewModel: ObservableObject {
     /// Important: the backend's `by_status` is authoritative. The flat
     /// counters omit statuses such as SEND_FAILED, so they are only a fallback
     /// for older payloads that do not carry `by_status` (#1340).
-    var statusCounts: [String: Int] {
-        if let byStatus = data?.byStatus { return byStatus }
+    var statusCounts: [String: Int] {        if let byStatus = data?.byStatus { return byStatus }
         guard let d = data else { return [:] }
         return [
             "PLANNED": d.planned,
@@ -122,23 +137,23 @@ final class DashboardViewModel: ObservableObject {
     var summaryTiles: [DashboardSummaryTile] {
         [
             DashboardSummaryTile(
-                id: "total", title: "Total", value: totalRequests, tone: .neutral,
-                icon: .chart, detail: "requests", statusFilter: nil),
+                id: "total", title: L("Total"), value: totalRequests, tone: .neutral,
+                icon: .chart, detail: L("requests"), statusFilter: ""),
             DashboardSummaryTile(
-                id: "inProgress", title: "In Progress", value: inProgress, tone: .warning,
+                id: "inProgress", title: L("In Progress"), value: inProgress, tone: .warning,
                 icon: .pending, detail: nil, statusFilter: nil),
             DashboardSummaryTile(
-                id: "confirmed", title: "Confirmed", value: confirmed, tone: .positive,
+                id: "confirmed", title: L("Confirmed"), value: confirmed, tone: .positive,
                 icon: .success, detail: nil, statusFilter: "CONFIRMED"),
             DashboardSummaryTile(
-                id: "rejected", title: "Rejected", value: rejected, tone: .critical,
+                id: "rejected", title: L("Rejected"), value: rejected, tone: .critical,
                 icon: .failure, detail: nil, statusFilter: "REJECTED_FINAL"),
             DashboardSummaryTile(
-                id: "sendFailed", title: "Send Failed", value: failedSends, tone: .critical,
-                icon: .failure, detail: "needs attention", statusFilter: "SEND_FAILED"),
+                id: "sendFailed", title: L("Send Failed"), value: failedSends, tone: .critical,
+                icon: .failure, detail: L("needs attention"), statusFilter: "SEND_FAILED"),
             DashboardSummaryTile(
-                id: "overdue", title: "Overdue", value: overdue, tone: .critical,
-                icon: .warning, detail: "needs attention", statusFilter: nil),
+                id: "overdue", title: L("Overdue"), value: overdue, tone: .critical,
+                icon: .warning, detail: L("needs attention"), statusFilter: "OVERDUE"),
         ]
     }
 }

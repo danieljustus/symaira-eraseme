@@ -1,9 +1,36 @@
 import Foundation
 import SwiftUI
 
+/// Production sources for campaign execution, named functions rather than
+/// closures so tests can inject fakes without an actor-crossing default
+/// argument.
+@MainActor
+enum CampaignExecutionSource {
+    /// Issues the single-use consent token the confirmation alert implies.
+    static func grantConsent() async throws -> String {
+        let result = try await MCPClient.shared.callToolRaw(
+            "grant", arguments: ["command": "execute"])
+        guard let token = result["token"] as? String, !token.isEmpty else {
+            throw MCPClientError.toolCallFailed(
+                L("The server did not return a consent token."))
+        }
+        return token
+    }
+
+    static func execute(campaignId: String, consentToken: String) async throws -> ExecuteResponse {
+        try await MCPClient.shared.callTool("execute", arguments: [
+            "campaign_id": campaignId,
+            "consent_token": consentToken,
+        ])
+    }
+}
+
 /// View model for the Campaigns view.
 @MainActor
 final class CampaignsViewModel: ObservableObject {
+    typealias ConsentGranter = () async throws -> String
+    typealias Executor = (_ campaignId: String, _ consentToken: String) async throws -> ExecuteResponse
+
     @Published var state: ViewState<[DashboardCampaign]> = .idle
     @Published var planResult: PlanCreateResponse?
     @Published var executeResult: ExecuteResponse?
@@ -14,6 +41,17 @@ final class CampaignsViewModel: ObservableObject {
     @Published var newCampaignLaw: String = ""
     @Published var newCampaignPriority: String = ""
     @Published var newCampaignMaxBrokers: Int = 30
+
+    private let grantConsent: ConsentGranter
+    private let execute: Executor
+
+    init(
+        grantConsent: @escaping ConsentGranter = CampaignExecutionSource.grantConsent,
+        execute: @escaping Executor = CampaignExecutionSource.execute
+    ) {
+        self.grantConsent = grantConsent
+        self.execute = execute
+    }
 
     /// Values the filter menus offer, taken from the registry itself (#1318).
     @Published var facets = RegistryFacets()
@@ -93,13 +131,16 @@ final class CampaignsViewModel: ObservableObject {
         return true
     }
 
+    /// The Execute alert is the user's confirmation. The app exchanges it for
+    /// a single-use consent token before the live run, so a run without consent
+    /// still fails closed (#1400).
     func executeCampaign(_ campaignId: String) async {
         state = .loading
+        executeResult = nil
 
         do {
-            executeResult = try await MCPClient.shared.callTool("execute", arguments: [
-                "campaign_id": campaignId
-            ])
+            let consentToken = try await grantConsent()
+            executeResult = try await execute(campaignId, consentToken)
         } catch {
             state = .failed(error.localizedDescription)
         }

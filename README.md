@@ -320,6 +320,7 @@ available for migration and recovery.
 
 ## Documentation
 
+- [Security policy](.github/SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [MCP contract](docs/mcp-contract.md)

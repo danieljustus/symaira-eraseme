@@ -185,6 +185,13 @@ if [ "$DMG_ONLY" != "true" ]; then
     <string>com.symaira.eraseme</string>
     <key>CFBundleDisplayName</key>
     <string>Symaira EraseMe</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>de</string>
+    </array>
     <key>CFBundleName</key>
     <string>Symaira EraseMe</string>
     <key>CFBundlePackageType</key>

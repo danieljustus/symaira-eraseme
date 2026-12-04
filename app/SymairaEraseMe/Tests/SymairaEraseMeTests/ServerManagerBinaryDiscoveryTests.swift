@@ -61,7 +61,7 @@ final class ServerManagerBinaryDiscoveryTests: XCTestCase {
     // for a foreign owner is produced by the same code path).
     func testDirectoryRefusalReasonExplainsWorldWritable() throws {
         try setMode(0o777, of: tempDir.path)
-        XCTAssertEqual(ServerManager.directoryRefusalReason(tempDir.path), "world-writable")
+        XCTAssertEqual(ServerManager.directoryRefusalReason(tempDir.path), L("world-writable"))
     }
 
     func testDirectoryRefusalReasonNilForAcceptableDirectory() throws {
@@ -82,9 +82,8 @@ final class ServerManagerBinaryDiscoveryTests: XCTestCase {
         try makeExecutable(named: "symeraseme")
         let diagnostic = ServerManager.candidateRefusalDiagnostic(directory: tempDir.path, binaryName: "symeraseme")
         XCTAssertNotNil(diagnostic)
-        XCTAssertTrue(diagnostic!.contains("found \(tempDir.path)/symeraseme"))
-        XCTAssertTrue(diagnostic!.contains("directory not accepted"))
-        XCTAssertTrue(diagnostic!.contains("world-writable"))
+        XCTAssertTrue(diagnostic!.contains(String(format: L("found %@ but directory not accepted (%@)"), "\(tempDir.path)/symeraseme", L("world-writable"))))
+        XCTAssertTrue(diagnostic!.contains(L("world-writable")))
     }
 
     func testCandidateRefusalDiagnosticNilWhenNoExecutable() throws {
@@ -152,17 +151,17 @@ final class ServerManagerBinaryDiscoveryTests: XCTestCase {
     func testStartFailureMessageExplainsMissingCli() {
         XCTAssertEqual(
             ServerManager.startFailureMessage(refusals: []),
-            "Could not find the symeraseme CLI. Install the self-contained binary via Homebrew or set the Binary Path in Settings."
+            L("Could not find the symeraseme CLI. Install the self-contained binary via Homebrew or set the Binary Path in Settings.")
         )
     }
 
     func testStartFailureMessageIncludesAllRefusals() {
         let refusals = [
-            "found /tmp/symeraseme but directory not accepted (world-writable)",
+            String(format: L("found %@ but directory not accepted (%@)"), "/tmp/symeraseme", L("world-writable")),
             "found /usr/bin/python3 but symeraseme module not importable",
         ]
         let message = ServerManager.startFailureMessage(refusals: refusals)
-        XCTAssertTrue(message.hasPrefix("Could not start the symeraseme server — no usable CLI found:\n"))
+        XCTAssertTrue(message.hasPrefix(String(format: L("Could not start the symeraseme server — no usable CLI found:\n%@"), "")))
         XCTAssertTrue(message.contains(refusals[0]))
         XCTAssertTrue(message.contains(refusals[1]))
         XCTAssertEqual(message.components(separatedBy: "\n").count, 3)

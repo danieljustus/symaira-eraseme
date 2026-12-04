@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import SymairaTheme
 
@@ -17,6 +18,35 @@ struct SymairaEraseMeApp: App {
         }
         .symairaWorkspaceWindow()
         .defaultSize(width: 1200, height: 800)
+        .commands {
+            // ⌘1–⌘6 for the destinations, ⌘N for a campaign, ⌘R to refresh
+            // (SHELL-9, KEY-1, #1412).
+            SymairaCommands(
+                destinations: ContentView.NavItem.sidebarItems.map {
+                    ($0, $0.accessibilityName)
+                },
+                selection: Binding(
+                    get: { AppCommandCenter.shared.destination },
+                    set: { AppCommandCenter.shared.destination = $0 }))
+            CommandGroup(replacing: .newItem) {
+                Button(L("New Campaign")) { AppCommandCenter.shared.newCampaign() }
+                    .keyboardShortcut("n", modifiers: .command)
+            }
+            CommandGroup(after: .toolbar) {
+                Button(L("Refresh")) { AppCommandCenter.shared.refresh() }
+                    .keyboardShortcut("r", modifiers: .command)
+            }
+            // Replace the dead system help item with the project documentation
+            // (#1406).
+            CommandGroup(replacing: .help) {
+                Button(L("Symaira EraseMe Help")) {
+                    guard let url = URL(
+                        string: "https://github.com/danieljustus/symaira-eraseme#readme")
+                    else { return }
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
 
         Settings {
             SettingsView(serverManager: serverManager)
@@ -30,6 +60,7 @@ struct SymairaEraseMeApp: App {
 struct ContentView: View {
     @EnvironmentObject var serverManager: ServerManager
     @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var commands = AppCommandCenter.shared
     @State private var selectedNav: NavItem
     @State private var sidebarLayout = SymairaSidebarState()
     @State private var topography = SymairaTopoModel()
@@ -55,7 +86,7 @@ struct ContentView: View {
 
         /// Accessibility name surfaced as the sidebar button's label so
         /// VoiceOver users can distinguish the product destinations.
-        var accessibilityName: String { rawValue }
+        var accessibilityName: String { L(rawValue) }
 
         var icon: SymairaIcon {
             switch self {
@@ -86,6 +117,10 @@ struct ContentView: View {
                 openSettings()
             }
         }
+        // The Navigate menu writes the selection here (#1412).
+        .onChange(of: commands.destination) { _, destination in
+            selectedNav = destination
+        }
     }
 
     private func sidebar(showsLabels: Bool) -> some View {
@@ -96,7 +131,7 @@ struct ContentView: View {
                     .frame(width: 32, height: 36)
                     .accessibilityHidden(true)
                 if showsLabels {
-                    Text("EraseMe")
+                    Text(L("EraseMe"))
                         .symairaText(.heading)
                 }
             }
@@ -110,6 +145,9 @@ struct ContentView: View {
                             isSelected: selectedNav == item, showsLabel: showsLabels
                         ) {
                             selectedNav = item
+                            // Keep the menu's selection in sync, so choosing the
+                            // same destination again still navigates.
+                            commands.destination = item
                         }
                         .accessibilityIdentifier("eraseme-nav-\(item.id)")
                     }
@@ -120,20 +158,30 @@ struct ContentView: View {
             Divider().overlay(SymairaTokens.line)
             // Shared reachability remains authoritative, including external servers.
             if showsLabels {
-                SymairaStatusLabel(
-                    serverManager.mcpReachable ? "Removal engine connected" : "Removal engine offline",
-                    tone: serverManager.mcpReachable ? .positive : .critical
-                )
-                .padding(.horizontal, SymairaSpacing.small)
+                SymairaStatusLabel(engineStatus.label, tone: engineStatus.tone)
+                    .padding(.horizontal, SymairaSpacing.small)
             } else {
                 SymairaStatusDot(
-                    tone: serverManager.mcpReachable ? .positive : .critical,
-                    accessibilityLabel: serverManager.mcpReachable ? "Removal engine connected" : "Removal engine offline"
+                    tone: engineStatus.tone,
+                    accessibilityLabel: engineStatus.label
                 )
             }
         }
         .padding(SymairaSpacing.medium)
         .frame(maxHeight: .infinity)
+    }
+
+    /// Sidebar engine state: connected, rejected by the server, or offline.
+    private var engineStatus: (label: String, tone: SymairaTone) {
+        switch serverManager.mcpConnectionStatus {
+        case .connected:
+            return (L("Removal engine connected"), .positive)
+        case .unauthorized:
+            // The server is up but our token was rejected (#1402).
+            return (L("Removal engine rejected the app"), .critical)
+        case .unreachable:
+            return (L("Removal engine offline"), .critical)
+        }
     }
 
     @ViewBuilder

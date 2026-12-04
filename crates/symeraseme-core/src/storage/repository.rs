@@ -124,7 +124,9 @@ impl<'store> Repository<'store> {
     }
 
     /// Lists requests with the same optional filters, pagination and order as
-    /// the Go repository.
+    /// the Go repository. The broker filter matches any substring of the broker
+    /// id, case-insensitively, so the app's Broker field works like a search box
+    /// (#1404); a full id still matches exactly one broker.
     pub fn list_removal_requests(
         &self,
         options: ListRemovalRequestsOptions,
@@ -139,7 +141,7 @@ impl<'store> Repository<'store> {
              LEFT JOIN request_state s ON s.request_id = r.id
              WHERE (?1 IS NULL OR r.campaign_id = ?2)
                AND (?3 IS NULL OR s.current_status = ?4)
-               AND (?5 IS NULL OR r.broker_id = ?6)
+               AND (?5 IS NULL OR instr(lower(r.broker_id), lower(?6)) > 0)
              ORDER BY r.created_at ASC",
         );
         let mut arguments = vec![
@@ -181,7 +183,7 @@ impl<'store> Repository<'store> {
              LEFT JOIN request_state s ON s.request_id = r.id
              WHERE (?1 IS NULL OR r.campaign_id = ?2)
                AND (?3 IS NULL OR s.current_status = ?4)
-               AND (?5 IS NULL OR r.broker_id = ?6)",
+               AND (?5 IS NULL OR instr(lower(r.broker_id), lower(?6)) > 0)",
             params![
                 campaign_id,
                 campaign_id,

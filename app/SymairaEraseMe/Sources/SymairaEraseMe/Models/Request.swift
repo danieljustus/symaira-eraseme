@@ -43,6 +43,15 @@ struct RemovalRequest: Codable, Identifiable, Sendable {
     var createdDate: Date? { BackendDate.parse(createdAt) }
     var deadlineDate: Date? { BackendDate.parse(deadlineAt) }
     var statusDisplay: String { currentStatus ?? "UNKNOWN" }
+
+    /// Plain-language channel name; an unknown code falls back to its words.
+    var channelDisplay: String {
+        switch channel.lowercased() {
+        case "email": return L("Email")
+        case "web_form": return L("Web form")
+        default: return channel.replacingOccurrences(of: "_", with: " ").capitalized
+        }
+    }
 }
 
 /// Paginated response from `list_requests`: `{"page","page_size","requests","total"}`.

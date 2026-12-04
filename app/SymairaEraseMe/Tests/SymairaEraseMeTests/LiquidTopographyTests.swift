@@ -26,8 +26,8 @@ final class LiquidTopographyTests: XCTestCase {
     @MainActor
     func testStatusBadgeNamesManualTaskAndBackendStatuses() {
         // Manual tasks used to borrow request statuses ("Sent"/"Confirmed").
-        XCTAssertEqual(StatusBadge.vocabulary["PENDING"]?.label, "Pending")
-        XCTAssertEqual(StatusBadge.vocabulary["COMPLETED"]?.label, "Completed")
+        XCTAssertEqual(StatusBadge.vocabulary["PENDING"]?.label, L("Pending"))
+        XCTAssertEqual(StatusBadge.vocabulary["COMPLETED"]?.label, L("Completed"))
         for status in ["AWAITING_USER_ACTION", "SEND_FAILED", "ESCALATED", "REJECTED_FINAL", "OVERDUE"] {
             XCTAssertNotNil(StatusBadge.vocabulary[status], status)
         }

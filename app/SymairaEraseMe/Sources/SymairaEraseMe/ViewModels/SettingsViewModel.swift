@@ -29,9 +29,12 @@ final class SettingsViewModel: ObservableObject {
         case .connected:
             break
         case .unauthorized:
-            lastCheckError = "Server rejected the request (401 Unauthorized) — the Data Directory does not match the server's token directory"
+            // One wording for the toolbar, the pages and Settings (#1402).
+            lastCheckError = MCPClientError.unauthorized.errorDescription
         case .unreachable:
-            lastCheckError = "Server not reachable at \(MCPClient.configuredHost):\(MCPClient.configuredPort)"
+            lastCheckError = String(
+                format: L("Server not reachable at %@:%d"),
+                MCPClient.configuredHost, MCPClient.configuredPort)
         }
     }
 }

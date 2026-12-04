@@ -602,6 +602,28 @@ fn typed_repository_queries_preserve_go_filters_pagination_and_event_buckets() {
             .expect("count requests for one broker"),
         listed_for_broker
     );
+    // #1404: a broker id fragment matches like a search box, case-insensitively.
+    let partial: String = broker.chars().take(broker.chars().count() - 1).collect();
+    let expected_for_partial = all
+        .iter()
+        .filter(|row| {
+            row.broker_id
+                .to_lowercase()
+                .contains(&partial.to_lowercase())
+        })
+        .count() as i64;
+    assert_eq!(
+        repository
+            .count_removal_requests(Some("golden-campaign"), None, Some(&partial))
+            .expect("count requests for a partial broker id"),
+        expected_for_partial
+    );
+    assert_eq!(
+        repository
+            .count_removal_requests(Some("golden-campaign"), None, Some(&partial.to_uppercase()))
+            .expect("count requests for an upper-case partial broker id"),
+        expected_for_partial
+    );
     let page = repository
         .list_removal_requests(ListRemovalRequestsOptions {
             campaign_id: Some("golden-campaign".to_owned()),

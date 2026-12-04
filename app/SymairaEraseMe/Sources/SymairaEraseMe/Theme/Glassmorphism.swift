@@ -8,23 +8,23 @@ struct StatusBadge: View {
     /// Request statuses from the backend projection plus manual-task states.
     /// An immutable lookup table, nonisolated so models can read it (#1393).
     nonisolated static let vocabulary: [String: (label: String, tone: SymairaTone)] = [
-        "PLANNED": ("Planned", .neutral),
-        "SENT": ("Sent", .informative),
-        "ACK": ("Acknowledged", .informative),
-        "AWAITING_ACK": ("Awaiting confirmation of receipt", .warning),
-        "AWAITING_RESPONSE": ("Awaiting Response", .warning),
-        "AWAITING_USER_ACTION": ("Action Needed", .warning),
-        "RE_SCAN_DUE": ("Re-scan Due", .informative),
-        "CONFIRMED": ("Confirmed", .positive),
-        "REJECTED": ("Rejected", .critical),
-        "REJECTED_FINAL": ("Rejected", .critical),
-        "OVERDUE": ("Overdue", .critical),
-        "SEND_FAILED": ("Send Failed", .critical),
-        "BOUNCE": ("Bounced", .critical),
-        "ESCALATED": ("Escalated", .critical),
-        "DPA_FILED": ("DPA Filed", .critical),
-        "PENDING": ("Pending", .warning),
-        "COMPLETED": ("Completed", .positive),
+        "PLANNED": (L("Planned"), .neutral),
+        "SENT": (L("Sent"), .informative),
+        "ACK": (L("Acknowledged"), .informative),
+        "AWAITING_ACK": (L("Awaiting confirmation of receipt"), .warning),
+        "AWAITING_RESPONSE": (L("Awaiting Response"), .warning),
+        "AWAITING_USER_ACTION": (L("Action Needed"), .warning),
+        "RE_SCAN_DUE": (L("Re-scan Due"), .informative),
+        "CONFIRMED": (L("Confirmed"), .positive),
+        "REJECTED": (L("Rejected"), .critical),
+        "REJECTED_FINAL": (L("Rejected"), .critical),
+        "OVERDUE": (L("Overdue"), .critical),
+        "SEND_FAILED": (L("Send Failed"), .critical),
+        "BOUNCE": (L("Bounced"), .critical),
+        "ESCALATED": (L("Escalated"), .critical),
+        "DPA_FILED": (L("DPA Filed"), .critical),
+        "PENDING": (L("Pending"), .warning),
+        "COMPLETED": (L("Completed"), .positive),
     ]
 
     /// Shorter labels for table cells. `SymairaBadge` never truncates, so the
@@ -32,7 +32,7 @@ struct StatusBadge: View {
     /// next column in Requests and Calendar. The full label stays the tooltip
     /// and the accessibility label.
     static let compactLabels: [String: String] = [
-        "AWAITING_ACK": "Awaiting Receipt",
+        "AWAITING_ACK": L("Awaiting Receipt"),
     ]
 
     /// Status column width that fits the widest compact pill ("Awaiting
@@ -62,29 +62,6 @@ struct StatusBadge: View {
 }
 
 /// Summary stat card for the dashboard.
-struct StatCard: View {
-    let title: String
-    let value: Int
-    var subtitle: String? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            Text(title)
-                .symairaText(.sectionLabel)
-                .textCase(.uppercase)
-            Text("\(value)")
-                .font(SymairaTypography.stat)
-                .foregroundStyle(SymairaTokens.ink)
-            if let subtitle {
-                Text(subtitle)
-                    .symairaText(.caption)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .symairaCard()
-        .topoProtected(hill: true)
-    }
-}
 
 extension Label where Title == Text, Icon == SymairaIconView<Int> {
     /// Caption-sized `Label(_:symairaIcon:)` for runtime strings.
@@ -113,8 +90,9 @@ struct PageRefreshButton: View {
             SymairaIconView(.refresh)
         }
         .symairaButtonStyle(.secondary)
-        .keyboardShortcut("r", modifiers: .command)
-        .accessibilityLabel("Refresh \(title.lowercased())")
+        // ⌘R lives on the Refresh menu command now (#1412).
+        .help(String(format: L("Refresh %@"), title))
+        .accessibilityLabel(String(format: L("Refresh %@"), title))
         .topoProtected()
     }
 }

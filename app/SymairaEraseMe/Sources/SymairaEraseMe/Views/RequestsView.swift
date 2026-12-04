@@ -4,6 +4,7 @@ import SymairaTheme
 /// Requests view — paginated list with filters and event detail.
 struct RequestsView: View {
     @StateObject private var vm: RequestsViewModel
+    @ObservedObject private var commands = AppCommandCenter.shared
     @State private var selection: RemovalRequest.ID?
     private let onFilterApplied: () -> Void
 
@@ -22,18 +23,31 @@ struct RequestsView: View {
         // Not HSplitView: its NSSplitView ignores the toolbar safe area and clips the header.
         HStack(spacing: 0) {
             SymairaPage(
-                title: "Requests", subtitle: "\(vm.total.plainDigits) total requests", scrolls: false
+                title: L("Requests"), subtitle: String(format: L("%d total requests"), vm.total), scrolls: false
             ) {
                 filters
-                PageRefreshButton(title: "Requests", refresh: vm.refresh)
+                PageRefreshButton(title: L("Requests"), refresh: vm.refresh)
             } content: {
                 SymairaPageState(state: vm.state.pageState, loading: "Loading requests…", retry: { Task { await vm.refresh() } }) { requests in
                     if requests.isEmpty {
-                        SymairaPageEmpty(
-                            icon: .mail,
-                            title: "No Requests",
-                            message: "Create a campaign to generate removal requests."
-                        )
+                        if vm.hasActiveFilters {
+                            // A filter without matches must not look like an
+                            // empty database (#1403).
+                            SymairaPageEmpty(
+                                icon: .search,
+                                title: L("No Matching Requests"),
+                                message: L("No request matches these filters.")
+                            ) {
+                                Button(L("Clear Filters")) { vm.clearFilters() }
+                                    .symairaButtonStyle(.secondary)
+                            }
+                        } else {
+                            SymairaPageEmpty(
+                                icon: .mail,
+                                title: L("No Requests"),
+                                message: L("Create a campaign to generate removal requests.")
+                            )
+                        }
                     } else {
                         requestsTable
                         pagination
@@ -59,14 +73,17 @@ struct RequestsView: View {
             Task { await vm.loadEvents(for: request) }
         }
         .onAppear { onFilterApplied() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
     }
 
     @ViewBuilder private var filters: some View {
-        TextField("Campaign", text: $vm.filterCampaignId)
+        TextField(L("Campaign"), text: $vm.filterCampaignId)
             .textFieldStyle(.symaira)
-        let statusOptions: [(value: String, label: String)] = [("", "Status")]
+        let statusOptions: [(value: String, label: String)] = [("", L("All Statuses"))]
             + Self.statusFilters.map { ($0, StatusBadge.vocabulary[$0]?.label ?? $0) }
-        Picker("Status", selection: $vm.filterStatus) {
+        Picker(L("Status"), selection: $vm.filterStatus) {
             ForEach(statusOptions.indices, id: \.self) { index in
                 Text(statusOptions[index].label).tag(statusOptions[index].value)
             }
@@ -74,42 +91,93 @@ struct RequestsView: View {
         .pickerStyle(.menu)
         .labelsHidden()
         .fixedSize()
-        .accessibilityLabel("Status")
-        TextField("Broker", text: $vm.filterBrokerId)
+        .accessibilityLabel(L("Status"))
+        TextField(L("Broker"), text: $vm.filterBrokerId)
             .textFieldStyle(.symaira)
     }
 
     private var requestsTable: some View {
-        Table(vm.requests, selection: $selection) {
-            TableColumn("ID") { Text("\($0.id.plainDigits)") }
-                .width(min: 40, ideal: 50)
-            TableColumn("Broker") { Text($0.brokerId) }
-            TableColumn("Channel") { Text($0.channel) }
-            // The column fits the widest compact pill; a pill never truncates.
-            TableColumn("Status") { StatusBadge(status: $0.statusDisplay, compact: true) }
-                .width(min: StatusBadge.compactColumnWidth, ideal: StatusBadge.compactColumnWidth)
-            TableColumn("Jurisdiction") { Text($0.jurisdiction) }
-            TableColumn("Deadline") { request in
-                if let date = request.deadlineDate {
-                    Text(date.formatted(.dateTime.month().day()))
-                } else {
-                    Text("—").foregroundStyle(BrandColors.textMuted)
+        // The detail panel narrows the card to about 520 pt, so Jurisdiction is
+        // only shown while the table has the full width; every column keeps an
+        // explicit budget instead of clipping (#1413). Conditional columns need
+        // macOS 14.4, so the two shapes are spelled out.
+        Group {
+            if selection == nil {
+                Table(vm.requests, selection: $selection) {
+                    TableColumn(L("ID")) { Text("\($0.id.plainDigits)") }
+                        .width(min: 36, ideal: 44, max: 60)
+                    TableColumn(L("Broker")) { Text($0.brokerId) }
+                        .width(min: 80, ideal: 140)
+                    TableColumn(L("Channel")) { Text($0.channelDisplay) }
+                        .width(min: 64, ideal: 80)
+                    TableColumn(L("Status")) { StatusBadge(status: $0.statusDisplay, compact: true) }
+                        .width(min: StatusBadge.compactColumnWidth, ideal: StatusBadge.compactColumnWidth)
+                    TableColumn(L("Jurisdiction")) { Text($0.jurisdiction) }
+                        .width(min: 80, ideal: 110)
+                    TableColumn(L("Deadline")) { request in
+                        if let date = request.deadlineDate {
+                            Text(date.formatted(.dateTime.month().day()))
+                        } else {
+                            Text("—").foregroundStyle(BrandColors.textMuted)
+                        }
+                    }
+                    .width(min: 60, ideal: 80)
+                }
+            } else {
+                Table(vm.requests, selection: $selection) {
+                    TableColumn(L("ID")) { Text("\($0.id.plainDigits)") }
+                        .width(min: 36, ideal: 44, max: 60)
+                    TableColumn(L("Broker")) { Text($0.brokerId) }
+                        .width(min: 72, ideal: 120)
+                    TableColumn(L("Channel")) { Text($0.channelDisplay) }
+                        .width(min: 60, ideal: 76)
+                    TableColumn(L("Status")) { StatusBadge(status: $0.statusDisplay, compact: true) }
+                        .width(min: StatusBadge.compactColumnWidth, ideal: StatusBadge.compactColumnWidth)
+                    TableColumn(L("Deadline")) { request in
+                        if let date = request.deadlineDate {
+                            Text(date.formatted(.dateTime.month().day()))
+                        } else {
+                            Text("—").foregroundStyle(BrandColors.textMuted)
+                        }
+                    }
+                    .width(min: 60, ideal: 80)
                 }
             }
+        }
+        // Rows expose their actions on right-click; double-click opens the
+        // details (POINTER-2, ACTION-9, #1412).
+        .contextMenu(forSelectionType: RemovalRequest.ID.self) { ids in
+            if let request = selectedRequest(in: ids) {
+                Button(L("Show Details")) { openDetails(request) }
+                Button(L("Filter by Broker")) { vm.filterBrokerId = request.brokerId }
+                Button(L("Filter by Campaign")) { vm.filterCampaignId = request.campaignId }
+            }
+        } primaryAction: { ids in
+            if let request = selectedRequest(in: ids) { openDetails(request) }
         }
         .frame(maxHeight: .infinity)
         .symairaCard()
     }
 
+    private func selectedRequest(in ids: Set<RemovalRequest.ID>) -> RemovalRequest? {
+        guard let id = ids.first else { return nil }
+        return vm.requests.first { $0.id == id }
+    }
+
+    private func openDetails(_ request: RemovalRequest) {
+        selection = request.id
+        Task { await vm.loadEvents(for: request) }
+    }
+
     private var pagination: some View {
         HStack {
-            Text("Page \(vm.page.plainDigits) of \(vm.totalPages.plainDigits)")
+            Text(String(format: L("Page %d of %d"), vm.page, vm.totalPages))
                 .symairaText(.caption)
             Spacer()
-            Button("Previous") { vm.previousPage() }
+            Button(L("Previous")) { vm.previousPage() }
                 .symairaButtonStyle(.secondary)
                 .disabled(!vm.hasPrevious)
-            Button("Next") { vm.nextPage() }
+            Button(L("Next")) { vm.nextPage() }
                 .symairaButtonStyle(.secondary)
                 .disabled(!vm.hasNext)
         }
@@ -119,7 +187,7 @@ struct RequestsView: View {
     private func detailPanel(request: RemovalRequest) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Request #\(request.id.plainDigits)")
+                Text(String(format: L("Request #%d"), request.id))
                     .symairaText(.subheading)
                 Spacer()
                 Button {
@@ -129,34 +197,37 @@ struct RequestsView: View {
                         .foregroundStyle(BrandColors.textMuted)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Close request details")
+                .help(L("Close request details"))
+                .accessibilityLabel(L("Close request details"))
             }
 
             Group {
-                detailRow("Broker", request.brokerId)
-                detailRow("Channel", request.channel)
-                detailRow("Jurisdiction", request.jurisdiction)
-                detailRow("Status", request.statusDisplay)
+                detailRow(L("Broker"), request.brokerId)
+                detailRow(L("Channel"), request.channelDisplay)
+                detailRow(L("Jurisdiction"), request.jurisdiction)
+                SymairaFormRow("Status") {
+                    StatusBadge(status: request.statusDisplay)
+                }
                 if let deadline = request.deadlineAt {
-                    detailRow("Deadline", deadline.formattedDate)
+                    detailRow(L("Deadline"), deadline.formattedDate)
                 }
                 if let sent = request.sentAt {
-                    detailRow("Sent", sent.formattedDate)
+                    detailRow(L("Sent"), sent.formattedDate)
                 }
                 if let resolved = request.resolvedAt {
-                    detailRow("Resolved", resolved.formattedDate)
+                    detailRow(L("Resolved"), resolved.formattedDate)
                 }
                 if let reminders = request.remindersSent, reminders > 0 {
-                    detailRow("Reminders", "\(reminders)")
+                    detailRow(L("Reminders"), "\(reminders)")
                 }
                 if let level = request.escalationLevel, level > 0 {
-                    detailRow("Escalation", level == 1 ? "Reminder" : "DPA Complaint")
+                    detailRow(L("Escalation"), level == 1 ? L("Reminder") : L("DPA Complaint"))
                 }
             }
 
             SymairaFormDivider()
 
-            Text("Events")
+            Text(L("Events"))
                 .symairaText(.bodyEmphasized)
 
             switch vm.eventsState {
@@ -170,7 +241,7 @@ struct RequestsView: View {
                         .symairaText(.caption)
                     Text(message)
                         .symairaText(.caption)
-                    Button("Retry") {
+                    Button(L("Retry")) {
                         Task { await vm.loadEvents(for: request) }
                     }
                     .symairaButtonStyle(.secondary)
@@ -179,7 +250,7 @@ struct RequestsView: View {
 
             case .loaded:
                 if vm.requestEvents.isEmpty {
-                    Text("No events")
+                    Text(L("No events"))
                         .symairaText(.caption)
                 } else {
                     ScrollView {
@@ -198,7 +269,7 @@ struct RequestsView: View {
                                             .foregroundStyle(BrandColors.textPrimary)
                                         Text(event.occurredAt.formattedDate)
                                             .symairaText(.caption)
-                                        Text("Source: \(event.source)")
+                                        Text(String(format: L("Source: %@"), event.source))
                                             .symairaText(.caption)
                                     }
                                 }

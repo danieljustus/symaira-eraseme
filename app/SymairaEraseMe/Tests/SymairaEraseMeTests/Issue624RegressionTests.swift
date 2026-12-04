@@ -24,10 +24,10 @@ final class Issue624RegressionTests: XCTestCase {
     }
 
     func testEscalationKnownIdentifiersMapToDisplayLabels() {
-        XCTAssertEqual(CalendarView.escalationLabel(for: "dpa_pending"), "DPA pending")
-        XCTAssertEqual(CalendarView.escalationLabel(for: "reminder"), "Reminder")
-        XCTAssertEqual(CalendarView.escalationLabel(for: "none"), "No escalation")
-        XCTAssertEqual(CalendarView.escalationLabel(for: ""), "No escalation")
+        XCTAssertEqual(CalendarView.escalationLabel(for: "dpa_pending"), L("DPA pending"))
+        XCTAssertEqual(CalendarView.escalationLabel(for: "reminder"), L("Reminder"))
+        XCTAssertEqual(CalendarView.escalationLabel(for: "none"), L("No escalation"))
+        XCTAssertEqual(CalendarView.escalationLabel(for: ""), L("No escalation"))
     }
 
     func testEscalationUnknownIdentifiersFallBackToRawKey() {

@@ -4,20 +4,22 @@ import SymairaTheme
 /// Campaigns management view — list, create, and execute campaigns.
 struct CampaignsView: View {
     @StateObject private var vm = CampaignsViewModel()
+    @ObservedObject private var commands = AppCommandCenter.shared
+    @State private var selection: DashboardCampaign.ID?
     @State private var showCreateSheet = false
     @State private var showExecuteAlert = false
     @State private var pendingExecuteId: String?
 
     var body: some View {
-        SymairaPage(title: "Campaigns", subtitle: "Removal campaigns and their progress") {
+        SymairaPage(title: L("Campaigns"), subtitle: L("Removal campaigns and their progress")) {
             Spacer()
             Button {
                 showCreateSheet = true
             } label: {
-                Label("New Campaign", symairaIcon: .add)
+                Label(L("New Campaign"), symairaIcon: .add)
             }
             .symairaButtonStyle(.primary)
-            PageRefreshButton(title: "Campaigns", refresh: vm.refresh)
+            PageRefreshButton(title: L("Campaigns"), refresh: vm.refresh)
         } content: {
             if let plan = vm.planResult {
                 SymairaNotice(message: plan.summary, tone: .positive)
@@ -29,8 +31,8 @@ struct CampaignsView: View {
                 if campaigns.isEmpty {
                     SymairaPageEmpty(
                         icon: .announcement,
-                        title: "No Campaigns",
-                        message: "Create your first campaign to start removing data from brokers."
+                        title: L("No Campaigns"),
+                        message: L("Create your first campaign to start removing data from brokers.")
                     )
                 } else {
                     campaignsTable(campaigns)
@@ -38,12 +40,18 @@ struct CampaignsView: View {
             }
         }
         .task { await vm.refresh() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
+        .onChange(of: commands.newCampaignToken) { _, _ in
+            showCreateSheet = true
+        }
         .sheet(isPresented: $showCreateSheet) {
             createSheet
         }
         .alert("Execute Campaign", isPresented: $showExecuteAlert) {
-            Button("Cancel", role: .cancel) { pendingExecuteId = nil }
-            Button("Execute") {
+            Button(L("Cancel"), role: .cancel) { pendingExecuteId = nil }
+            Button(L("Execute")) {
                 if let id = pendingExecuteId {
                     Task {
                         await vm.executeCampaign(id)
@@ -53,7 +61,7 @@ struct CampaignsView: View {
             }
         } message: {
             if let id = pendingExecuteId {
-                Text("This will send opt-out requests for campaign \"\(id)\". Are you sure you want to proceed?")
+                Text(String(format: L("This will send opt-out requests for campaign \"%@\". Are you sure you want to proceed?"), id))
             }
         }
     }
@@ -63,28 +71,53 @@ struct CampaignsView: View {
             // Explicit widths: with the default column width the seven columns
             // overflowed the card at the default window size and hid Execute
             // behind a horizontal scroll. Each cell adds about 17 pt padding.
-            Table(campaigns) {
-                TableColumn("ID") { Text($0.id).lineLimit(1) }
-                    .width(min: 70, ideal: 104)
-                TableColumn("Kind") { Text($0.kind ?? "—") }
-                    .width(min: 50, ideal: 56)
-                TableColumn("Total") { Text("\($0.total.plainDigits)").monospacedDigit() }
-                    .width(min: 44, ideal: 50)
-                TableColumn("Confirmed") { Text("\($0.confirmed.plainDigits)").foregroundStyle(BrandColors.confirmed) }
-                    .width(min: 64, ideal: 70)
-                TableColumn("Rejected") { Text("\($0.rejected.plainDigits)").foregroundStyle(BrandColors.rejected) }
-                    .width(min: 56, ideal: 60)
-                TableColumn("Overdue") { Text("\($0.overdue.plainDigits)").foregroundStyle(BrandColors.overdue) }
-                    .width(min: 56, ideal: 60)
-                TableColumn("Actions") { campaign in
-                    Button("Execute") {
+            Table(campaigns, selection: $selection) {
+                TableColumn(L("ID")) { Text($0.id).lineLimit(1) }
+                    .width(min: 60, ideal: 92)
+                TableColumn(L("Kind")) { Text($0.kind ?? "—") }
+                    .width(min: 44, ideal: 52)
+                TableColumn(L("Total")) { Text("\($0.total.plainDigits)").monospacedDigit() }
+                    .width(min: 40, ideal: 46)
+                TableColumn(L("Planned")) { Text("\($0.planned.plainDigits)").monospacedDigit() }
+                    .width(min: 50, ideal: 58)
+                TableColumn(L("In Flight")) {
+                    Text("\($0.inProgress.plainDigits)").monospacedDigit()
+                }
+                .width(min: 56, ideal: 64)
+                TableColumn(L("Confirmed")) { Text("\($0.confirmed.plainDigits)").foregroundStyle(BrandColors.confirmed).monospacedDigit() }
+                    .width(min: 62, ideal: 68)
+                TableColumn(L("Rejected")) { Text("\($0.rejected.plainDigits)").foregroundStyle(BrandColors.rejected).monospacedDigit() }
+                    .width(min: 54, ideal: 60)
+                TableColumn(L("Send Failed")) { Text("\($0.sendFailed.plainDigits)").foregroundStyle(BrandColors.rejected).monospacedDigit() }
+                    .width(min: 70, ideal: 78)
+                // Overdue is a deadline flag on open requests, never an
+                // exclusive status column (#1408).
+                TableColumn(L("Overdue Flag")) { Text("\($0.overdue.plainDigits)").foregroundStyle(BrandColors.overdue).monospacedDigit() }
+                    .width(min: 74, ideal: 82)
+                TableColumn(L("Actions")) { campaign in
+                    Button(L("Execute")) {
                         pendingExecuteId = campaign.id
                         showExecuteAlert = true
                     }
                     .symairaButtonStyle(.secondary)
                     .controlSize(.small)
                 }
-                .width(min: 80, ideal: 80)
+                .width(min: 72, ideal: 80)
+            }
+            // Execute keeps its confirmation alert; the context menu only
+            // opens the same path (POINTER-2, ACTION-9, #1412).
+            .contextMenu(forSelectionType: DashboardCampaign.ID.self) { ids in
+                if let id = ids.first {
+                    Button(L("Execute")) {
+                        pendingExecuteId = id
+                        showExecuteAlert = true
+                    }
+                }
+            } primaryAction: { ids in
+                if let id = ids.first {
+                    pendingExecuteId = id
+                    showExecuteAlert = true
+                }
             }
             .frame(minHeight: 200)
         }
@@ -95,27 +128,27 @@ struct CampaignsView: View {
     private var createSheet: some View {
         NavigationStack {
             Form {
-                Section("Campaign Details") {
-                    TextField("Campaign ID", text: $vm.newCampaignId, prompt: Text("e.g. q4-gdpr"))
+                Section(L("Campaign Details")) {
+                    TextField(L("Campaign ID"), text: $vm.newCampaignId, prompt: Text(L("e.g. q4-gdpr")))
                     // Menus offer only registry values; free text matched exactly and
                     // silently planned nothing for "eu" or "Germany" (#1318).
                     filterRow("Jurisdiction", selection: $vm.newCampaignJurisdiction, values: vm.facets.jurisdictions)
                     filterRow("Law", selection: $vm.newCampaignLaw, values: vm.facets.laws)
                     filterRow("Priority", selection: $vm.newCampaignPriority, values: vm.facets.priorities)
-                    LabeledContent("Max Brokers") {
+                    LabeledContent(L("Max Brokers")) {
                         Stepper(
                             "\(vm.newCampaignMaxBrokers.plainDigits)", value: $vm.newCampaignMaxBrokers, in: 1...500
                         )
                         .symairaText(.bodyEmphasized)
-                        .accessibilityLabel("Max Brokers")
+                        .accessibilityLabel(L("Max Brokers"))
                         .accessibilityValue(vm.newCampaignMaxBrokers.plainDigits)
                     }
-                    LabeledContent("Matching Brokers") {
+                    LabeledContent(L("Matching Brokers")) {
                         Text(vm.matchCount.map(\.plainDigits) ?? "—")
                             .symairaText(.bodyEmphasized)
                     }
                     if vm.matchCount == 0 {
-                        Text("No active broker matches these filters. Choose other filters to create a campaign.")
+                        Text(L("No active broker matches these filters. Choose other filters to create a campaign."))
                             .symairaText(.caption, respectsForeground: false)
                             .foregroundStyle(BrandColors.rejected)
                     }
@@ -123,10 +156,10 @@ struct CampaignsView: View {
             }
             .formStyle(.grouped)
             .symairaControlTier(.workbench)
-            .navigationTitle("New Campaign")
+            .navigationTitle(L("New Campaign"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button(L("Cancel")) {
                         showCreateSheet = false
                         vm.resetForm()
                     }
@@ -135,7 +168,7 @@ struct CampaignsView: View {
                     .accessibilityIdentifier("symaira.sheet.dismiss")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create Campaign") {
+                    Button(L("Create Campaign")) {
                         Task {
                             if await vm.createCampaign() { showCreateSheet = false }
                         }

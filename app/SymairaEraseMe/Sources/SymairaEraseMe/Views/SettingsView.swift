@@ -53,9 +53,9 @@ struct SettingsView: View {
 
     private var header: some View {
         VStack(alignment: .leading) {
-            Text("Settings")
+            Text(L("Settings"))
                 .symairaText(.display)
-            Text("Configure the MCP server connection and app preferences")
+            Text(L("Configure the MCP server connection and app preferences"))
                 .symairaText(.caption)
         }
     }
@@ -63,8 +63,8 @@ struct SettingsView: View {
     // MARK: - Appearance Section
 
     private var appearanceSection: some View {
-        Section("Appearance") {
-            LabeledContent("Color scheme") {
+        Section(L("Appearance")) {
+            LabeledContent(L("Color scheme")) {
                 SymairaAppearancePicker(selection: $appearance)
                     .frame(width: 300)
             }
@@ -74,15 +74,15 @@ struct SettingsView: View {
     // MARK: - Server Section
 
     private var serverSection: some View {
-        Section("MCP Server") {
+        Section(L("MCP Server")) {
             HStack(spacing: SymairaSpacing.large) {
                 HStack(spacing: SymairaSpacing.medium) {
                     SymairaStatusLabel(
-                        serverManager.isRunning ? "Running" : "Stopped",
+                        serverManager.isRunning ? L("Running") : L("Stopped"),
                         tone: serverManager.isRunning ? .positive : .critical
                     )
                     if let pid = serverManager.pid {
-                        Text("PID \(String(pid))")
+                        Text(String(format: L("PID %@"), String(pid)))
                             .symairaText(.monoSmall)
                     }
                 }
@@ -90,12 +90,12 @@ struct SettingsView: View {
                 Spacer(minLength: SymairaSpacing.medium)
 
                 if serverManager.isRunning {
-                    Button("Stop Server") {
+                    Button(L("Stop Server")) {
                         serverManager.stop()
                     }
                     .symairaButtonStyle(.secondary)
                 } else {
-                    Button("Start Server") {
+                    Button(L("Start Server")) {
                         serverManager.start()
                     }
                     .symairaButtonStyle(.primary)
@@ -111,20 +111,20 @@ struct SettingsView: View {
     // MARK: - Connection Section
 
     private var connectionSection: some View {
-        Section("Connection") {
-            TextField("Host", text: $serverManager.host)
-                .accessibilityLabel("Host")
+        Section(L("Connection")) {
+            TextField(L("Host"), text: $serverManager.host)
+                .accessibilityLabel(L("Host"))
                 .onChange(of: serverManager.host) { _, _ in
                     MCPClient.configuredHost = serverManager.host
                 }
 
-            TextField("Port", value: $serverManager.port, format: .number.grouping(.never))
-                .accessibilityLabel("Port")
+            TextField(L("Port"), value: $serverManager.port, format: .number.grouping(.never))
+                .accessibilityLabel(L("Port"))
                 .onChange(of: serverManager.port) { _, _ in
                     MCPClient.configuredPort = serverManager.port
                 }
 
-            Button("Test Connection") {
+            Button(L("Test Connection")) {
                 Task { await vm.checkConnection() }
             }
             .symairaButtonStyle(.secondary)
@@ -132,13 +132,13 @@ struct SettingsView: View {
 
             HStack(spacing: SymairaSpacing.medium) {
                 SymairaStatusLabel(
-                    vm.isConnected ? "Connected" : "Not connected",
+                    vm.isConnected ? L("Connected") : L("Not connected"),
                     tone: vm.isConnected ? .positive : .critical
                 )
                 if vm.isChecking {
                     ProgressView()
                         .controlSize(.mini)
-                        .accessibilityLabel("Checking connection")
+                        .accessibilityLabel(L("Checking connection"))
                 }
             }
 
@@ -153,19 +153,19 @@ struct SettingsView: View {
     // MARK: - Configuration Section
 
     private var configurationSection: some View {
-        Section("Configuration") {
+        Section(L("Configuration")) {
             // The placeholder is not the field's name; the row label names it (#1317).
-            TextField("Binary Path", text: $serverManager.binaryPath, prompt: Text("Auto-detect"))
-                .accessibilityLabel("Binary Path")
+            TextField(L("Binary Path"), text: $serverManager.binaryPath, prompt: Text(L("Auto-detect")))
+                .accessibilityLabel(L("Binary Path"))
 
             TextField(
                 "Data Directory", text: $serverManager.dataDir,
-                prompt: Text("Default (\(ServerManager.defaultDataDir))")
+                prompt: Text(String(format: L("Default (%@)"), ServerManager.defaultDataDir))
             )
-            .accessibilityLabel("Data Directory")
+            .accessibilityLabel(L("Data Directory"))
 
-            SecureField("API Key", text: $serverManager.anthropicKey, prompt: Text("ANTHROPIC_API_KEY"))
-                .accessibilityLabel("API Key")
+            SecureField("API Key", text: $serverManager.anthropicKey, prompt: Text(L("ANTHROPIC_API_KEY")))
+                .accessibilityLabel(L("API Key"))
 
             if let error = serverManager.apiKeyStorageError {
                 SymairaNotice(message: error, tone: .critical) { serverManager.apiKeyStorageError = nil }
@@ -176,18 +176,18 @@ struct SettingsView: View {
     // MARK: - About
 
     private var aboutSection: some View {
-        Section("About") {
+        Section(L("About")) {
             HStack {
-                Text("Symaira EraseMe")
+                Text(L("Symaira EraseMe"))
                     .symairaText(.callout)
                 Text("•")
                     .foregroundStyle(BrandColors.textMuted)
                     .accessibilityHidden(true)
-                Text("Native Dashboard")
+                Text(L("Native Dashboard"))
                     .symairaText(.secondary)
             }
 
-            Text("Connects to the Symaira MCP server for GDPR/CCPA data broker removal automation.")
+            Text(L("Connects to the Symaira MCP server for GDPR/CCPA data broker removal automation."))
                 .symairaText(.caption)
         }
     }

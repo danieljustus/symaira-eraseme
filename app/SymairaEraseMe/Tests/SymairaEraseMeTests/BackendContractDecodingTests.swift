@@ -81,10 +81,10 @@ final class BackendContractDecodingTests: XCTestCase {
         // 27 hours before `as_of`: one whole day has passed, although the
         // floored wire value `days_from_now` is -2 (#1367).
         XCTAssertEqual(entry.daysFromNow, -2)
-        XCTAssertEqual(entry.relativeDay(asOf: calendar.asOf), "1 day overdue")
-        XCTAssertEqual(entry.relativeDay(asOf: nil), "2 days overdue", "without as_of the wire value is used")
-        XCTAssertEqual(CalendarView.escalationLabel(for: entry.escalationKey), "DPA pending")
-        XCTAssertEqual(CalendarView.markerLabel(for: entry.marker), "Next action")
+        XCTAssertEqual(entry.relativeDay(asOf: calendar.asOf), L("1 day overdue"))
+        XCTAssertEqual(entry.relativeDay(asOf: nil), String(format: L("%d days overdue"), 2), "without as_of the wire value is used")
+        XCTAssertEqual(CalendarView.escalationLabel(for: entry.escalationKey), L("DPA pending"))
+        XCTAssertEqual(CalendarView.markerLabel(for: entry.marker), L("Next action"))
         XCTAssertNotEqual(CalendarView.markerDate(entry.markerAt), entry.markerAt, "RFC 3339 marker must parse")
         XCTAssertNotEqual(CalendarView.markerDate("2026-08-14 09:00:00"), "2026-08-14 09:00:00",
                           "SQLite-layout marker must parse")
@@ -103,11 +103,11 @@ final class BackendContractDecodingTests: XCTestCase {
             return try JSONDecoder().decode(CalendarEntry.self, from: Data(json.utf8))
         }
         let asOf = "2026-11-28T01:55:00+00:00"
-        XCTAssertEqual(try entry("2026-11-15 01:45:00", -14).relativeDay(asOf: asOf), "13 days overdue")
-        XCTAssertEqual(try entry("2026-11-26T01:55:00Z", -2).relativeDay(asOf: asOf), "2 days overdue")
-        XCTAssertEqual(try entry("2026-11-28 01:45:00", -1).relativeDay(asOf: asOf), "overdue today")
-        XCTAssertEqual(try entry("2026-11-28T12:00:00Z", 0, overdue: false).relativeDay(asOf: asOf), "today")
-        XCTAssertEqual(try entry("2026-11-30T12:00:00Z", 2, overdue: false).relativeDay(asOf: asOf), "in 2 days")
+        XCTAssertEqual(try entry("2026-11-15 01:45:00", -14).relativeDay(asOf: asOf), String(format: L("%d days overdue"), 13))
+        XCTAssertEqual(try entry("2026-11-26T01:55:00Z", -2).relativeDay(asOf: asOf), String(format: L("%d days overdue"), 2))
+        XCTAssertEqual(try entry("2026-11-28 01:45:00", -1).relativeDay(asOf: asOf), L("overdue today"))
+        XCTAssertEqual(try entry("2026-11-28T12:00:00Z", 0, overdue: false).relativeDay(asOf: asOf), L("today"))
+        XCTAssertEqual(try entry("2026-11-30T12:00:00Z", 2, overdue: false).relativeDay(asOf: asOf), String(format: L("in %d days"), 2))
     }
 
     func testPlanCreateSummaryNamesSkippedBrokers() throws {
@@ -116,11 +116,11 @@ final class BackendContractDecodingTests: XCTestCase {
         }
         let first = try decode(#"{"campaign_id":"c","total_brokers":3,"matched":3,"planned":2,"requests":[]}"#)
         XCTAssertNil(first.skipped)
-        XCTAssertEqual(first.summary, "Planned 2 requests")
+        XCTAssertEqual(first.summary, String(format: L("Planned %d requests"), 2))
         let repeated = try decode(#"{"campaign_id":"c","total_brokers":3,"matched":3,"planned":0,"requests":null,"skipped":2}"#)
-        XCTAssertEqual(repeated.summary, "Planned 0 requests; 2 brokers were already in the campaign")
+        XCTAssertEqual(repeated.summary, String(format: L("Planned %d requests"), 0) + "; " + String(format: L("%d brokers were already in the campaign"), 2))
         let one = try decode(#"{"planned":1,"skipped":1}"#)
-        XCTAssertEqual(one.summary, "Planned 1 request; 1 broker was already in the campaign")
+        XCTAssertEqual(one.summary, String(format: L("Planned %d request"), 1) + "; " + String(format: L("%d broker was already in the campaign"), 1))
     }
 
     func testEmptyCalendarDecodes() throws {
@@ -133,5 +133,32 @@ final class BackendContractDecodingTests: XCTestCase {
         let calendar = try JSONDecoder().decode(CalendarData.self, from: payload)
         XCTAssertTrue(calendar.weeks.isEmpty)
         XCTAssertEqual(calendar.totals.weeksWithActions, 0)
+    }
+
+    /// #1399: `get_events` answers the Go-marshalled `[]Event` array with
+    /// PascalCase keys. This replays the captured server response, so a
+    /// server-side rename fails here instead of in the request detail.
+    func testGetEventsBareArrayDecodes() throws {
+        let url = Self.repoRoot.appendingPathComponent(
+            "tests/fixtures/mcp-contract/mcp-003-store/seeded-cases.json")
+        let fixture = try JSONDecoder().decode(StoreCases.self, from: Data(contentsOf: url))
+        let cases = try fixture.cases
+            .filter { $0.name.hasPrefix("get_events") }
+            .map { item in try (item.name, XCTUnwrap(toolPayload(XCTUnwrap(item.response)))) }
+        XCTAssertFalse(cases.isEmpty, "the fixture must capture a get_events response")
+
+        for (name, payload) in cases {
+            let events = try RequestEvent.decodeList(from: payload)
+            if events.isEmpty {
+                XCTAssertEqual(String(decoding: payload, as: UTF8.self), "null", name)
+                continue
+            }
+            let first = try XCTUnwrap(events.first)
+            XCTAssertGreaterThan(first.eventId, 0, name)
+            XCTAssertGreaterThan(first.requestId, 0, name)
+            XCTAssertFalse(first.eventType.isEmpty, name)
+            XCTAssertNotNil(first.occurredDate, name)
+            XCTAssertFalse(first.source.isEmpty, name)
+        }
     }
 }

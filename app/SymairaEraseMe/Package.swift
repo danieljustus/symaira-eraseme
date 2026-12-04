@@ -3,6 +3,9 @@ import PackageDescription
 
 let package = Package(
     name: "SymairaEraseMe",
+    // COPY-1: English source keys, German translations in the catalog; the
+    // system language decides which one is shown.
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v14)
     ],
@@ -17,7 +20,8 @@ let package = Package(
                 .product(name: "SymairaToolKit", package: "symaira-corekit"),
                 .product(name: "SymairaDaemonKit", package: "symaira-corekit"),
             ],
-            path: "Sources/SymairaEraseMe"
+            path: "Sources/SymairaEraseMe",
+            resources: [.process("Resources")]
         ),
         .testTarget(
             name: "SymairaEraseMeTests",

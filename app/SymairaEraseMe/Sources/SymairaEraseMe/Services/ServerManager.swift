@@ -57,6 +57,10 @@ final class ServerManager: ObservableObject {
     /// indicators can never contradict each other.
     @Published var mcpReachable = false
 
+    /// Full reachability result, so the UI can tell a rejected token from an
+    /// offline server instead of calling both "offline" (#1402).
+    @Published var mcpConnectionStatus: ConnectionStatus = .unreachable
+
     private let supervisor = DaemonSupervisor()
     private let apiKeyStore: APIKeyStore
     private let defaults: UserDefaults
@@ -169,6 +173,7 @@ final class ServerManager: ObservableObject {
     @discardableResult
     func refreshReachability() async -> ConnectionStatus {
         let status = await MCPClient.shared.ping()
+        mcpConnectionStatus = status
         mcpReachable = (status == .connected)
         return status
     }
@@ -212,11 +217,11 @@ final class ServerManager: ObservableObject {
         lastStderrLine = nil
 
         guard Self.isValidHost(host) else {
-            lastError = "Invalid server host \"\(host)\". Enter an IPv4/IPv6 address or a hostname in Settings."
+            lastError = String(format: L("Invalid server host \"%@\". Enter an IPv4/IPv6 address or a hostname in Settings."), host)
             return
         }
         guard Self.isValidPort(port) else {
-            lastError = "Invalid server port \(port). Enter a port between 1 and 65535 in Settings."
+            lastError = String(format: L("Invalid server port %d. Enter a port between 1 and 65535 in Settings."), port)
             return
         }
 
@@ -429,9 +434,9 @@ final class ServerManager: ObservableObject {
     /// candidate.
     nonisolated static func startFailureMessage(refusals: [String]) -> String {
         if refusals.isEmpty {
-            return "Could not find the symeraseme CLI. Install the self-contained binary via Homebrew or set the Binary Path in Settings."
+            return L("Could not find the symeraseme CLI. Install the self-contained binary via Homebrew or set the Binary Path in Settings.")
         }
-        return "Could not start the symeraseme server — no usable CLI found:\n" + refusals.joined(separator: "\n")
+        return String(format: L("Could not start the symeraseme server — no usable CLI found:\n%@"), refusals.joined(separator: "\n"))
     }
 
     /// Directories scanned by the relaxed fallback: the well-known
@@ -462,17 +467,17 @@ final class ServerManager: ObservableObject {
     /// nil when it is acceptable.
     nonisolated static func directoryRefusalReason(_ path: String) -> String? {
         var statBuf = stat()
-        guard stat(path, &statBuf) == 0 else { return "directory does not exist" }
+        guard stat(path, &statBuf) == 0 else { return L("directory does not exist") }
         let owner = statBuf.st_uid
         let mode = statBuf.st_mode
         let currentUser = getuid()
         if (mode & S_IWOTH) != 0 {
-            return "world-writable"
+            return L("world-writable")
         }
         if owner != 0 && owner != currentUser {
             return (mode & S_IWGRP) != 0
-                ? "group-writable, owner not current user"
-                : "owner is not root or the current user"
+                ? L("group-writable, owner not current user")
+                : L("owner is not root or the current user")
         }
         return nil
     }
@@ -484,7 +489,7 @@ final class ServerManager: ObservableObject {
         let candidate = URL(fileURLWithPath: directory).appendingPathComponent(binaryName).path
         guard FileManager.default.isExecutableFile(atPath: candidate) else { return nil }
         guard let reason = directoryRefusalReason(directory) else { return nil }
-        return "found \(candidate) but directory not accepted (\(reason))"
+        return String(format: L("found %@ but directory not accepted (%@)"), candidate, reason)
     }
 
 }

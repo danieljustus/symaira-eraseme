@@ -106,15 +106,15 @@ struct CalendarEntry: Codable, Identifiable, Sendable {
                 elapsed = -daysFromNow
             }
             switch elapsed {
-            case 0: return "overdue today"
-            case 1: return "1 day overdue"
-            default: return "\(elapsed) days overdue"
+            case 0: return L("overdue today")
+            case 1: return L("1 day overdue")
+            default: return String(format: L("%d days overdue"), elapsed)
             }
         }
         switch daysFromNow {
-        case 0: return "today"
-        case 1: return "in 1 day"
-        default: return "in \(daysFromNow) days"
+        case 0: return L("today")
+        case 1: return L("in 1 day")
+        default: return String(format: L("in %d days"), daysFromNow)
         }
     }
 }
