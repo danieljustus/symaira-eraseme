@@ -37,7 +37,10 @@ struct DashboardView: View {
                 }
             }
         }
-        .task { await vm.refresh() }
+        .task {
+            await vm.refresh()
+            await vm.loadBrokerNames()
+        }
         .onChange(of: serverManager.mcpReachable) { _, reachable in
             Task { await vm.reachabilityChanged(reachable) }
         }
@@ -136,11 +139,15 @@ struct DashboardView: View {
                                 Label("\(campaign.rejected.plainDigits) rejected", symairaIcon: .failure, size: 12)
                                     .foregroundStyle(BrandColors.rejected)
                             }
+                            if campaign.sendFailed > 0 {
+                                Label("\(campaign.sendFailed.plainDigits) send failed", symairaIcon: .failure, size: 12)
+                                    .foregroundStyle(BrandColors.rejected)
+                            }
                             if campaign.overdue > 0 {
                                 Label("\(campaign.overdue.plainDigits) overdue", symairaIcon: .warning, size: 12)
                                     .foregroundStyle(BrandColors.overdue)
                             }
-                            if campaign.rejected == 0 && campaign.overdue == 0 {
+                            if campaign.rejected == 0 && campaign.sendFailed == 0 && campaign.overdue == 0 {
                                 Text("—").foregroundStyle(BrandColors.textMuted)
                             }
                         }
@@ -175,7 +182,12 @@ struct DashboardView: View {
                 ]
                 LazyVGrid(columns: columns, spacing: SymairaSpacing.medium) {
                     ForEach(brokerStatus.prefix(20)) { broker in
-                        BrokerStatusCard(broker: broker)
+                        // Registry names come from the broker catalogue; the
+                        // id-derived words stay only as a fallback (#1407).
+                        BrokerStatusCard(
+                            broker: broker,
+                            displayName: vm.brokerNames[broker.brokerId]
+                                ?? RegistryFacets.displayName(broker.brokerId))
                     }
                 }
             } else {
@@ -267,12 +279,12 @@ struct DashboardTileView: View {
 
 struct BrokerStatusCard: View {
     let broker: BrokerStatus
+    /// Registry name for the broker id, or a readable fallback.
+    var displayName: String = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            // The dashboard payload carries IDs only; slug names become
-            // readable words, and raw opaque IDs stay as-is.
-            Text(RegistryFacets.displayName(broker.brokerId))
+            Text(displayName.isEmpty ? RegistryFacets.displayName(broker.brokerId) : displayName)
                 .symairaText(.bodyEmphasized)
                 .lineLimit(1)
             HStack(spacing: SymairaSpacing.small) {
@@ -282,7 +294,9 @@ struct BrokerStatusCard: View {
                         .symairaText(.caption)
                 }
                 if broker.pending > 0 {
-                    Label("\(broker.pending.plainDigits) in progress", symairaIcon: .pending, size: 12)
+                    // `pending` includes planned requests, so it is "open", not
+                    // the sent-and-unresolved "In Progress" of the tile (#1401).
+                    Label("\(broker.pending.plainDigits) open", symairaIcon: .pending, size: 12)
                         .foregroundStyle(BrandColors.pending)
                         .symairaText(.caption)
                 }

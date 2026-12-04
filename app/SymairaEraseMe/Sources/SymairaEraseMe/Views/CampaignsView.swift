@@ -65,17 +65,27 @@ struct CampaignsView: View {
             // behind a horizontal scroll. Each cell adds about 17 pt padding.
             Table(campaigns) {
                 TableColumn("ID") { Text($0.id).lineLimit(1) }
-                    .width(min: 70, ideal: 104)
+                    .width(min: 60, ideal: 92)
                 TableColumn("Kind") { Text($0.kind ?? "—") }
-                    .width(min: 50, ideal: 56)
+                    .width(min: 44, ideal: 52)
                 TableColumn("Total") { Text("\($0.total.plainDigits)").monospacedDigit() }
-                    .width(min: 44, ideal: 50)
-                TableColumn("Confirmed") { Text("\($0.confirmed.plainDigits)").foregroundStyle(BrandColors.confirmed) }
-                    .width(min: 64, ideal: 70)
-                TableColumn("Rejected") { Text("\($0.rejected.plainDigits)").foregroundStyle(BrandColors.rejected) }
-                    .width(min: 56, ideal: 60)
-                TableColumn("Overdue") { Text("\($0.overdue.plainDigits)").foregroundStyle(BrandColors.overdue) }
-                    .width(min: 56, ideal: 60)
+                    .width(min: 40, ideal: 46)
+                TableColumn("Planned") { Text("\($0.planned.plainDigits)").monospacedDigit() }
+                    .width(min: 50, ideal: 58)
+                TableColumn("In Flight") {
+                    Text("\($0.inProgress.plainDigits)").monospacedDigit()
+                }
+                .width(min: 56, ideal: 64)
+                TableColumn("Confirmed") { Text("\($0.confirmed.plainDigits)").foregroundStyle(BrandColors.confirmed).monospacedDigit() }
+                    .width(min: 62, ideal: 68)
+                TableColumn("Rejected") { Text("\($0.rejected.plainDigits)").foregroundStyle(BrandColors.rejected).monospacedDigit() }
+                    .width(min: 54, ideal: 60)
+                TableColumn("Send Failed") { Text("\($0.sendFailed.plainDigits)").foregroundStyle(BrandColors.rejected).monospacedDigit() }
+                    .width(min: 70, ideal: 78)
+                // Overdue is a deadline flag on open requests, never an
+                // exclusive status column (#1408).
+                TableColumn("Overdue Flag") { Text("\($0.overdue.plainDigits)").foregroundStyle(BrandColors.overdue).monospacedDigit() }
+                    .width(min: 74, ideal: 82)
                 TableColumn("Actions") { campaign in
                     Button("Execute") {
                         pendingExecuteId = campaign.id
@@ -84,7 +94,7 @@ struct CampaignsView: View {
                     .symairaButtonStyle(.secondary)
                     .controlSize(.small)
                 }
-                .width(min: 80, ideal: 80)
+                .width(min: 72, ideal: 80)
             }
             .frame(minHeight: 200)
         }

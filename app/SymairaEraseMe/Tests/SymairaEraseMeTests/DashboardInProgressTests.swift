@@ -51,4 +51,25 @@ final class DashboardInProgressTests: XCTestCase {
         XCTAssertEqual(vm.inProgress, 580)
         XCTAssertEqual(data.campaigns[0].inProgress, 580)
     }
+
+    /// #1408: every campaign row shows each exclusive status group, so the
+    /// visible counts add up to Total and failed sends are never hidden.
+    func testCampaignStatusGroupsAddUpToTotal() throws {
+        let json = """
+        {"campaigns":[{"id":"c","kind":"initial","total":10,"planned":0,"sent":5,
+          "awaiting_ack":0,"awaiting_response":0,"confirmed":0,"rejected":0,"overdue":5,
+          "by_status":{"AWAITING_ACK":5,"SEND_FAILED":5}}],
+         "total_requests":10,"planned":0,"sent":5,"awaiting_ack":0,"awaiting_response":0,
+         "confirmed":0,"rejected":0,"overdue":5,"broker_status":[],"recent_events":[],
+         "generated_at":"2026-12-04T00:00:00+00:00"}
+        """
+        let data = try JSONDecoder().decode(DashboardData.self, from: Data(json.utf8))
+        let campaign = try XCTUnwrap(data.campaigns.first)
+        XCTAssertEqual(campaign.inProgress, 5)
+        XCTAssertEqual(campaign.sendFailed, 5)
+        XCTAssertEqual(
+            campaign.planned + campaign.inProgress + campaign.confirmed
+                + campaign.rejected + campaign.sendFailed,
+            campaign.total)
+    }
 }

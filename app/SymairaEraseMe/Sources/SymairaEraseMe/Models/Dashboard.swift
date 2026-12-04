@@ -34,6 +34,9 @@ struct DashboardCampaign: Codable, Identifiable, Sendable {
     var inProgress: Int {
         RequestProgress.inProgress(byStatus: byStatus, fallback: sent + awaitingAck + awaitingResponse)
     }
+
+    /// Requests whose send failed; the flat counters do not carry them.
+    var sendFailed: Int { byStatus?["SEND_FAILED"] ?? 0 }
 }
 
 /// Which request statuses count as in progress: sent and still open.
