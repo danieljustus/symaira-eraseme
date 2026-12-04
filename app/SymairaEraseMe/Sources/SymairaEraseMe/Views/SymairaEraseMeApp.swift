@@ -120,20 +120,30 @@ struct ContentView: View {
             Divider().overlay(SymairaTokens.line)
             // Shared reachability remains authoritative, including external servers.
             if showsLabels {
-                SymairaStatusLabel(
-                    serverManager.mcpReachable ? "Removal engine connected" : "Removal engine offline",
-                    tone: serverManager.mcpReachable ? .positive : .critical
-                )
-                .padding(.horizontal, SymairaSpacing.small)
+                SymairaStatusLabel(engineStatus.label, tone: engineStatus.tone)
+                    .padding(.horizontal, SymairaSpacing.small)
             } else {
                 SymairaStatusDot(
-                    tone: serverManager.mcpReachable ? .positive : .critical,
-                    accessibilityLabel: serverManager.mcpReachable ? "Removal engine connected" : "Removal engine offline"
+                    tone: engineStatus.tone,
+                    accessibilityLabel: engineStatus.label
                 )
             }
         }
         .padding(SymairaSpacing.medium)
         .frame(maxHeight: .infinity)
+    }
+
+    /// Sidebar engine state: connected, rejected by the server, or offline.
+    private var engineStatus: (label: String, tone: SymairaTone) {
+        switch serverManager.mcpConnectionStatus {
+        case .connected:
+            return ("Removal engine connected", .positive)
+        case .unauthorized:
+            // The server is up but our token was rejected (#1402).
+            return ("Removal engine rejected the app", .critical)
+        case .unreachable:
+            return ("Removal engine offline", .critical)
+        }
     }
 
     @ViewBuilder

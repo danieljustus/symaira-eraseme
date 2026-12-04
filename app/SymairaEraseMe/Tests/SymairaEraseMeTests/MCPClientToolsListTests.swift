@@ -417,4 +417,33 @@ final class MCPClientToolsListTests: XCTestCase {
         let status = await pingClient.ping()
         XCTAssertEqual(status, .connected)
     }
+
+    /// #1402: a 401 is an auth rejection, never "server unreachable", and the
+    /// raw JSON-RPC body must not reach the user.
+    func testCallToolMapsUnauthorizedWithoutLeakingTheBody() async {
+        let body = #"{"jsonrpc":"2.0","error":{"code":-32000,"message":"Unauthorized"},"id":null}"#
+        let (session, cleanup) = makeMockSession { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+            let response = HTTPURLResponse(
+                url: url, statusCode: 401, httpVersion: "HTTP/1.1",
+                headerFields: ["Content-Type": "application/json"])!
+            return (response, Data(body.utf8))
+        }
+        defer { cleanup() }
+
+        let client = MCPClient(session: session)
+        do {
+            _ = try await client.callToolRaw("get_dashboard_data")
+            XCTFail("a 401 must throw")
+        } catch let error as MCPClientError {
+            let message = error.errorDescription ?? ""
+            XCTAssertTrue(message.contains("rejected the request"), message)
+            XCTAssertTrue(message.contains("token directory"), message)
+            XCTAssertFalse(message.contains("jsonrpc"), message)
+            XCTAssertFalse(message.contains("Unreachable"), message)
+            XCTAssertFalse(message.contains("Unauthorized"), message)
+        } catch {
+            XCTFail("unexpected error type: \(error)")
+        }
+    }
 }

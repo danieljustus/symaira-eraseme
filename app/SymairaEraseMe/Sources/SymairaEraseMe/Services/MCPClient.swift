@@ -308,6 +308,13 @@ actor MCPClient {
             throw MCPClientError.invalidResponse("Not an HTTP response")
         }
 
+        // A 401 means the server is up and rejected our token, not that it is
+        // unreachable. The body is a raw JSON-RPC envelope and never reaches
+        // the user (#1402).
+        if httpResponse.statusCode == 401 {
+            throw MCPClientError.unauthorized
+        }
+
         guard (200...299).contains(httpResponse.statusCode) else {
             let bodyStr = String(data: data, encoding: .utf8) ?? "no body"
             throw MCPClientError.serverUnreachable("HTTP \(httpResponse.statusCode): \(bodyStr)")

@@ -145,6 +145,8 @@ struct AnyCodable: Codable, @unchecked Sendable {
 
 enum MCPClientError: LocalizedError {
     case serverUnreachable(String)
+    /// HTTP 401: the server is running but rejected the app's token.
+    case unauthorized
     case jsonRPCError(JSONRPCError)
     case toolCallFailed(String)
     case decodingError(String)
@@ -153,6 +155,8 @@ enum MCPClientError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .serverUnreachable(let msg): return "Server unreachable: \(msg)"
+        case .unauthorized:
+            return "Server rejected the request: the Data Directory does not match the server's token directory."
         case .jsonRPCError(let err): return "JSON-RPC error \(err.code): \(err.message)"
         case .toolCallFailed(let msg): return "Tool call failed: \(msg)"
         case .decodingError(let msg): return "Decoding error: \(msg)"

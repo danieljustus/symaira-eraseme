@@ -57,6 +57,10 @@ final class ServerManager: ObservableObject {
     /// indicators can never contradict each other.
     @Published var mcpReachable = false
 
+    /// Full reachability result, so the UI can tell a rejected token from an
+    /// offline server instead of calling both "offline" (#1402).
+    @Published var mcpConnectionStatus: ConnectionStatus = .unreachable
+
     private let supervisor = DaemonSupervisor()
     private let apiKeyStore: APIKeyStore
     private let defaults: UserDefaults
@@ -169,6 +173,7 @@ final class ServerManager: ObservableObject {
     @discardableResult
     func refreshReachability() async -> ConnectionStatus {
         let status = await MCPClient.shared.ping()
+        mcpConnectionStatus = status
         mcpReachable = (status == .connected)
         return status
     }
