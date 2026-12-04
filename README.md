@@ -15,7 +15,7 @@ Symaira EraseMe helps you exercise your GDPR/CCPA right to erasure against
 data brokers. It is a local-first Rust CLI with a native SwiftUI macOS app and
 an authenticated MCP JSON-RPC interface.
 
-**Current source tree:** Rust-only CLI and native SwiftUI macOS app, version 0.23.0.
+**Current source tree:** Rust-only CLI and native SwiftUI macOS app, version 0.24.0.
 The 0.15 line is the first without Go sources and supports macOS on Apple Silicon
 and Linux (amd64/arm64) only; 0.15.1 patched the bundled SQLite
 (RUSTSEC-2026-0459), 0.16.0 added `plan delete` and a compact
@@ -223,7 +223,7 @@ make app-test
 ./app/SymairaEraseMe/build.sh
 
 # Local development packaging example only; not a release-version claim
-VERSION=0.23.0 ./scripts/package-dmg.sh
+VERSION=0.24.0 ./scripts/package-dmg.sh
 ```
 
 Use a full-history clone. Even then, squash merges and deleted feature branches
@@ -320,7 +320,7 @@ available for migration and recovery.
 
 ## Documentation
 
-- [Security policy](.github/SECURITY.md)
+- [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [MCP contract](docs/mcp-contract.md)

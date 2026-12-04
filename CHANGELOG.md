@@ -2,6 +2,59 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.24.0] - 2026-12-04
+
+### Added
+
+- German localization for the macOS app: English source text is the lookup key,
+  `Localizable.xcstrings` carries the German translations, the app bundle lists
+  `en` and `de`, and `check-strings.py` runs in CI and fails on a missing German
+  entry. Dates and text now follow the same system language (#1411).
+- Menu commands in the app: Command-1 to Command-6 select the six destinations,
+  Command-N opens New Campaign and Command-R refreshes the current page. Requests,
+  Campaigns, Manual Tasks and Brokers rows expose their actions in a context menu,
+  refresh and close controls carry tooltips, and each status bar announces its
+  count to VoiceOver (#1412).
+- The broker registry is a sortable native table with name, category, priority,
+  jurisdictions and channels; double-click or Return opens the detail sheet
+  (#1415).
+- Help → Symaira EraseMe Help opens the project documentation instead of the
+  system "help isn't available" alert (#1406).
+- Dashboard Total and Overdue tiles open Requests with the matching filter, and
+  the Campaigns page shows in flight and send-failed counts for every row
+  (#1405, #1408).
+
+### Changed
+
+- Calendar week headings read as date ranges instead of `2026-W31`, and Calendar
+  and Manual Tasks use the dashboard summary tile; the product-local `StatCard`
+  is gone (#1414).
+- Manual Tasks keeps one scroll surface with the table filling the page, lists
+  pending tasks first, uses the workbench control size for Complete and shows a
+  readable reason in the sheet (#1410).
+- Dashboard broker cards show registry names and call their pending counter
+  "open", matching the sent-and-unresolved In Progress tile (#1401, #1407).
+- The Requests table keeps explicit column budgets and hides Jurisdiction while
+  the detail panel is open; status and channel are shown as plain labels
+  (#1413).
+
+### Fixed
+
+- Request details decode the `get_events` array the server actually answers, so
+  the event history renders instead of a decoding error (#1399).
+- The Requests broker filter matches case-insensitive id fragments in both the
+  list and its count (#1404).
+- A filter without matches shows "No Matching Requests" with Clear Filters
+  instead of suggesting a new campaign (#1403).
+- Manual Tasks counts come from the unfiltered load and the notice after Mark
+  Complete stays visible (#1409).
+- A rejected MCP token is reported as such with the Settings explanation instead
+  of "Server unreachable" plus the raw JSON-RPC body, and the sidebar shows a
+  third state (#1402).
+- Campaign execution obtains a single-use consent token from the user's
+  confirmation before the live run, so Execute works from the app and still
+  fails closed without consent (#1400).
+
 ## [v0.23.0] - 2026-12-03
 
 ### Added
