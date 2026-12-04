@@ -78,12 +78,13 @@ jobs:
 
       - name: Measure line coverage and write LCOV
         shell: bash
-        # --ignore-run-fail keeps the report even when a test fails, so a red
-        # test never hides the coverage number from Codecov. The 80%/90% policy
-        # stays enforced by scripts/check-rust-coverage.sh in the PR gate.
+        # --ignore-run-fail keeps the report even when a test fails (and still
+        # runs every test), so a red test never hides the coverage number from
+        # Codecov. The 80%/90% policy stays enforced by
+        # scripts/check-rust-coverage.sh in the PR gate.
         run: |
           cargo +"$RUST_TOOLCHAIN" llvm-cov --workspace --all-features --locked \
-            --no-fail-fast --ignore-run-fail \
+            --ignore-run-fail \
             --lcov --output-path lcov.info
 
       - name: Upload coverage to Codecov
