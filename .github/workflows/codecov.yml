@@ -1,0 +1,97 @@
+name: Codecov
+
+# Coverage for the default branch. The PR fast gate (rust-ci.yml / job rust-pr)
+# only runs on pull_request, so its 80% llvm-cov report never reaches main.
+# This workflow runs the single authoritative coverage command on push to main
+# and uploads the LCOV report. Every Codecov step is non-blocking: a Codecov
+# outage or a missing app installation must never turn CI red.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  RUST_TOOLCHAIN: '1.100.1'
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  coverage:
+    name: Rust / coverage (main)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Cache Cargo registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: rust-cov-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+
+      - name: Cache cargo-llvm-cov
+        id: llvm_cov_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/erase-me-cargo-install-root
+          # Same key as rust-ci.yml so the default-branch seed from job
+          # rust-tools-cache is reused instead of rebuilding the tool.
+          key: rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-nextest-0.9.143-audit-0.22.2-deny-0.20.2-hack-0.6.45-llvm-cov-0.9.0
+
+      - name: Install cargo-llvm-cov on cache miss
+        if: steps.llvm_cov_cache.outputs.cache-hit != 'true'
+        env:
+          CARGO_INSTALL_ROOT: ${{ runner.temp }}/erase-me-cargo-install-root
+        shell: bash
+        run: cargo +"$RUST_TOOLCHAIN" install cargo-llvm-cov --version 0.9.0 --locked
+
+      - name: Add cargo-llvm-cov to PATH
+        env:
+          CARGO_INSTALL_ROOT: ${{ runner.temp }}/erase-me-cargo-install-root
+        shell: bash
+        run: echo "$CARGO_INSTALL_ROOT/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare immutable frozen producer history
+        shell: bash
+        run: python3 scripts/prepare-frozen-history.py --fetch
+
+      - name: Measure line coverage and write LCOV
+        shell: bash
+        # --ignore-run-fail keeps the report even when a test fails, so a red
+        # test never hides the coverage number from Codecov. The 80%/90% policy
+        # stays enforced by scripts/check-rust-coverage.sh in the PR gate.
+        run: |
+          cargo +"$RUST_TOOLCHAIN" llvm-cov --workspace --all-features --locked \
+            --no-fail-fast --ignore-run-fail \
+            --lcov --output-path lcov.info
+
+      - name: Upload coverage to Codecov
+        continue-on-error: true
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          use_oidc: true
+          files: lcov.info
+          disable_search: true
+          fail_ci_if_error: false
+          slug: danieljustus/symaira-eraseme
