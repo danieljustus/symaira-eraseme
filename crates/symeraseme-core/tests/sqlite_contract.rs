@@ -606,7 +606,11 @@ fn typed_repository_queries_preserve_go_filters_pagination_and_event_buckets() {
     let partial: String = broker.chars().take(broker.chars().count() - 1).collect();
     let expected_for_partial = all
         .iter()
-        .filter(|row| row.broker_id.to_lowercase().contains(&partial.to_lowercase()))
+        .filter(|row| {
+            row.broker_id
+                .to_lowercase()
+                .contains(&partial.to_lowercase())
+        })
         .count() as i64;
     assert_eq!(
         repository
