@@ -62,29 +62,6 @@ struct StatusBadge: View {
 }
 
 /// Summary stat card for the dashboard.
-struct StatCard: View {
-    let title: String
-    let value: Int
-    var subtitle: String? = nil
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            Text(title)
-                .symairaText(.sectionLabel)
-                .textCase(.uppercase)
-            Text("\(value)")
-                .font(SymairaTypography.stat)
-                .foregroundStyle(SymairaTokens.ink)
-            if let subtitle {
-                Text(subtitle)
-                    .symairaText(.caption)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .symairaCard()
-        .topoProtected(hill: true)
-    }
-}
 
 extension Label where Title == Text, Icon == SymairaIconView<Int> {
     /// Caption-sized `Label(_:symairaIcon:)` for runtime strings.

@@ -238,6 +238,23 @@ struct DashboardTileView: View {
     let tile: DashboardSummaryTile
     var action: (() -> Void)?
 
+    init(tile: DashboardSummaryTile, action: (() -> Void)? = nil) {
+        self.tile = tile
+        self.action = action
+    }
+
+    /// Summary value for pages that only need the shared tile look, not a
+    /// dashboard navigation target (#1414).
+    init(
+        title: String, value: Int, tone: SymairaTone = .neutral,
+        icon: SymairaIcon = .chart, detail: String? = nil
+    ) {
+        self.tile = DashboardSummaryTile(
+            id: title, title: title, value: value, tone: tone, icon: icon,
+            detail: detail, statusFilter: nil)
+        self.action = nil
+    }
+
     var body: some View {
         let content = VStack(alignment: .leading, spacing: SymairaSpacing.xSmall) {
             LabeledContent {

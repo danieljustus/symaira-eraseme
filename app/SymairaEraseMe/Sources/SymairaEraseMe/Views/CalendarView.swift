@@ -60,6 +60,32 @@ struct CalendarView: View {
         }
     }
 
+    /// Readable date range for an ISO week id: `2026-W31` becomes
+    /// "Jul 27 – Aug 2, 2026" in the system locale (#1414). An unparseable id
+    /// is returned unchanged.
+    nonisolated static func weekRangeLabel(_ weekID: String) -> String {
+        let parts = weekID.split(separator: "-W", maxSplits: 1)
+        guard parts.count == 2,
+              let year = Int(parts[0]),
+              let week = Int(parts[1]),
+              (1...53).contains(week) else { return weekID }
+
+        var calendar = Calendar(identifier: .iso8601)
+        calendar.timeZone = .current
+        var components = DateComponents()
+        components.yearForWeekOfYear = year
+        components.weekOfYear = week
+        components.weekday = 2  // ISO weeks start on Monday
+        guard let monday = calendar.date(from: components),
+              let sunday = calendar.date(byAdding: .day, value: 6, to: monday) else {
+            return weekID
+        }
+
+        let start = monday.formatted(.dateTime.month(.abbreviated).day())
+        let end = sunday.formatted(.dateTime.month(.abbreviated).day().year())
+        return "\(start) – \(end)"
+    }
+
     /// Short date for a marker as stored: RFC 3339 or SQLite's UTC
     /// `yyyy-MM-dd HH:mm:ss`; the raw value when neither parses.
     nonisolated static func markerDate(_ value: String) -> String {
@@ -73,15 +99,17 @@ struct CalendarView: View {
             GridItem(.flexible()),
             GridItem(.flexible()),
         ], spacing: SymairaSpacing.medium) {
-            StatCard(title: "Entries", value: totals.entries)
-            StatCard(title: "Overdue", value: totals.overdue)
-            StatCard(title: "Weeks With Actions", value: totals.weeksWithActions)
+            DashboardTileView(title: "Entries", value: totals.entries, icon: .list)
+            DashboardTileView(
+                title: "Overdue", value: totals.overdue, tone: .critical, icon: .warning)
+            DashboardTileView(
+                title: "Weeks With Actions", value: totals.weeksWithActions, icon: .calendar)
         }
     }
 
     private func weekSection(_ week: CalendarWeek, asOf: String?) -> some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            Text(week.week)
+            Text(Self.weekRangeLabel(week.week))
                 .symairaText(.subheading)
             Table(week.entries) {
                 TableColumn("Request") { Text("\($0.requestId.plainDigits)") }

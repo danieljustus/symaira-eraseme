@@ -54,8 +54,8 @@ struct ManualTasksView: View {
             GridItem(.flexible()),
             GridItem(.flexible()),
         ], spacing: SymairaSpacing.medium) {
-            StatCard(title: "Pending", value: vm.pendingTasks)
-            StatCard(title: "Completed", value: vm.completedTasks)
+            DashboardTileView(title: "Pending", value: vm.pendingTasks, tone: .warning, icon: .pending)
+            DashboardTileView(title: "Completed", value: vm.completedTasks, tone: .positive, icon: .success)
         }
     }
 
