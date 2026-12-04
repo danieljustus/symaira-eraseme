@@ -7,6 +7,7 @@
 [![License](https://img.shields.io/github/license/danieljustus/symaira-eraseme?label=License)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.100.1-orange)](https://www.rust-lang.org)
 [![Swift](https://img.shields.io/badge/swift-5.10%2B-F05138)](https://swift.org)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/danieljustus/symaira-eraseme/badge)](https://scorecard.dev/viewer/?uri=github.com/danieljustus/symaira-eraseme)
 
 ![Symaira EraseMe social preview](docs/assets/social-preview.png)
 
