@@ -8,32 +8,39 @@ struct ManualTasksView: View {
     @State private var completionNotes: String = ""
 
     var body: some View {
-        SymairaPage(title: "Manual Tasks", subtitle: "Tasks requiring human intervention") {
+        // The page does not scroll: the table fills the remaining height, so
+        // pending tasks are reachable with one scroll surface (LAYOUT-5, #1410).
+        SymairaPage(
+            title: "Manual Tasks", subtitle: "Tasks requiring human intervention",
+            scrolls: false
+        ) {
             SymairaSegmentedControl(
                 "Filter", selection: $vm.filterStatus,
                 options: [("", "All"), ("pending", "Pending"), ("completed", "Completed")])
             .frame(width: 360)
             Spacer()
-            PageRefreshButton(title: "Manual Tasks", refresh: vm.refresh)
+            PageRefreshButton(title: "Manual Tasks", refresh: { await vm.refresh() })
         } content: {
             if let success = vm.successMessage {
                 SymairaNotice(message: success, tone: .positive)
             }
-            SymairaPageState(state: vm.state.pageState, loading: "Loading tasks…", retry: { Task { await vm.refresh() } }) { tasks in
+            SymairaPageState(state: vm.state.pageState, loading: "Loading tasks…", retry: { Task { await vm.refresh() } }) { _ in
                 // Counts only make sense for loaded data; failures start where every page's content starts.
-                summaryCards
-                if tasks.isEmpty {
-                    SymairaPageEmpty(
-                        icon: .checklist,
-                        title: "No Manual Tasks",
-                        message: "No matching tasks. Broker web forms and verification steps are handled here manually."
-                    )
-                } else {
-                    tasksTable
+                VStack(spacing: SymairaSpacing.medium) {
+                    summaryCards
+                    if vm.tasks.isEmpty {
+                        SymairaPageEmpty(
+                            icon: .checklist,
+                            title: "No Manual Tasks",
+                            message: "No matching tasks. Broker web forms and verification steps are handled here manually."
+                        )
+                    } else {
+                        tasksTable
+                    }
                 }
             }
         }
-        .task(id: vm.filterStatus) { await vm.refresh() }
+        .task { await vm.refresh() }
         // Presenting by item hands the selected task to the sheet; a separate
         // boolean let the first presentation render before the task was set
         // (#1314).
@@ -54,18 +61,25 @@ struct ManualTasksView: View {
 
     private var tasksTable: some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
+            // Explicit widths keep the rows inside the card at the default
+            // window size (#1410).
             Table(vm.tasks) {
                 TableColumn("ID") { Text("\($0.taskId.plainDigits)") }
+                    .width(min: 40, ideal: 48)
                 TableColumn("Broker") { Text($0.brokerName) }
-                TableColumn("Reason") { Text($0.reason.replacingOccurrences(of: "_", with: " ").capitalized) }
+                    .width(min: 100, ideal: 150)
+                TableColumn("Reason") { Text($0.reasonDisplay) }
+                    .width(min: 96, ideal: 120)
                 TableColumn("Status") {
-                    StatusBadge(status: $0.status)
+                    StatusBadge(status: $0.status, compact: true)
                 }
+                .width(min: 100, ideal: 110)
                 TableColumn("Created") {
                     if let date = $0.createdDate {
                         Text(date.formatted(.dateTime.month().day()))
                     }
                 }
+                .width(min: 60, ideal: 72)
                 TableColumn("Actions") { task in
                     if task.status == "pending" {
                         Button("Complete") {
@@ -73,14 +87,14 @@ struct ManualTasksView: View {
                             selectedTask = task
                         }
                         .symairaButtonStyle(.secondary)
-                        .controlSize(.small)
                     } else {
                         Text("Done")
                             .symairaText(.caption)
                     }
                 }
+                .width(min: 88, ideal: 96)
             }
-            .frame(minHeight: 150)
+            .frame(maxHeight: .infinity)
         }
         .symairaCard()
     }
@@ -93,7 +107,7 @@ struct ManualTasksView: View {
                         Text(task.brokerName).symairaText(.callout)
                     }
                     LabeledContent("Reason") {
-                        Text(task.reason).symairaText(.callout)
+                        Text(task.reasonDisplay).symairaText(.callout)
                     }
                     LabeledContent("Form") {
                         Link(task.formUrl, destination: URL(string: task.formUrl) ?? URL(string: "about:blank")!)

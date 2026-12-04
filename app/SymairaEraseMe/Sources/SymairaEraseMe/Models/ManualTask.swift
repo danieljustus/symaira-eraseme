@@ -35,6 +35,11 @@ struct ManualTask: Codable, Identifiable, Sendable {
     }
 
     var createdDate: Date? { BackendDate.parse(createdAt) }
+
+    /// Plain-language reason ("generic_error" reads as "Generic Error").
+    var reasonDisplay: String {
+        reason.replacingOccurrences(of: "_", with: " ").capitalized
+    }
 }
 
 /// Response from `manual_tasks_list`.
