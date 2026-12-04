@@ -329,9 +329,12 @@ To add support for a new agent:
   `.build/checkouts/symaira-corekit` at a pin that ships them). Review a UI
   change with `python3 <symaira-corekit>/scripts/gui-review.py
   app/SymairaEraseMe/Sources/SymairaEraseMe` plus the manual checklist in
-  GUIDELINES.md section 13. Pages and sheets use the shared AppKit
-  scaffolds `SymairaPage`, `SymairaPageState`, `SymairaPageEmpty` and
-  `SymairaSheetScaffold` (AppKit 0.18+); do not re-add local copies. Only
+  GUIDELINES.md section 13. Pages use the shared scaffolds `SymairaPage`,
+  `SymairaPageState` and `SymairaPageEmpty`; sheets and Settings are native:
+  `.sheet { NavigationStack { Form { Section { … } } } }` with
+  `ToolbarItem(placement: .cancellationAction/.confirmationAction)` and
+  `Form { … }.formStyle(.grouped)` for their rows (GUIDELINES FORM-1,
+  ACTION-5). Do not re-add local copies of the shared scaffolds. Only
   EraseMe glue stays in `Theme/Glassmorphism.swift`: `PageRefreshButton`
   (AppKit's page has no refresh control) and the `ViewState.pageState` bridge.
 - `ServerManager` launches the bundled or development `symeraseme mcp` Rust
