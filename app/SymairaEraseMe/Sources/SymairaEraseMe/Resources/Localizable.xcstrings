@@ -1811,6 +1811,16 @@
         }
       }
     },
+    "The server did not return a consent token.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat kein Zustimmungs-Token zurückgegeben."
+          }
+        }
+      }
+    },
     "This will send opt-out requests for campaign \"%@\". Are you sure you want to proceed?": {
       "localizations": {
         "de": {
