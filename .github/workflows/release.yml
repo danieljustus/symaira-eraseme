@@ -6,7 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   release-archives:
+    permissions:
+      contents: write
     if: github.event_name == 'push'
     name: Release / Rust CLI archives and native stores
     # Publish only the same-run archives that passed native copied-store tests.
@@ -114,6 +116,8 @@ jobs:
             --jq '.isDraft == true and .isPrerelease == true' | grep -Fx true
 
   release-gui:
+    permissions:
+      contents: write
     name: Release / macOS GUI DMG
     needs: release-cli
     if: ${{ github.event_name == 'push' && needs.release-cli.result == 'success' }}
