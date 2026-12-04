@@ -29,11 +29,24 @@ struct RequestsView: View {
             } content: {
                 SymairaPageState(state: vm.state.pageState, loading: "Loading requests…", retry: { Task { await vm.refresh() } }) { requests in
                     if requests.isEmpty {
-                        SymairaPageEmpty(
-                            icon: .mail,
-                            title: "No Requests",
-                            message: "Create a campaign to generate removal requests."
-                        )
+                        if vm.hasActiveFilters {
+                            // A filter without matches must not look like an
+                            // empty database (#1403).
+                            SymairaPageEmpty(
+                                icon: .search,
+                                title: "No Matching Requests",
+                                message: "No request matches these filters."
+                            ) {
+                                Button("Clear Filters") { vm.clearFilters() }
+                                    .symairaButtonStyle(.secondary)
+                            }
+                        } else {
+                            SymairaPageEmpty(
+                                icon: .mail,
+                                title: "No Requests",
+                                message: "Create a campaign to generate removal requests."
+                            )
+                        }
                     } else {
                         requestsTable
                         pagination
@@ -64,7 +77,7 @@ struct RequestsView: View {
     @ViewBuilder private var filters: some View {
         TextField("Campaign", text: $vm.filterCampaignId)
             .textFieldStyle(.symaira)
-        let statusOptions: [(value: String, label: String)] = [("", "Status")]
+        let statusOptions: [(value: String, label: String)] = [("", "All Statuses")]
             + Self.statusFilters.map { ($0, StatusBadge.vocabulary[$0]?.label ?? $0) }
         Picker("Status", selection: $vm.filterStatus) {
             ForEach(statusOptions.indices, id: \.self) { index in
@@ -80,20 +93,50 @@ struct RequestsView: View {
     }
 
     private var requestsTable: some View {
-        Table(vm.requests, selection: $selection) {
-            TableColumn("ID") { Text("\($0.id.plainDigits)") }
-                .width(min: 40, ideal: 50)
-            TableColumn("Broker") { Text($0.brokerId) }
-            TableColumn("Channel") { Text($0.channel) }
-            // The column fits the widest compact pill; a pill never truncates.
-            TableColumn("Status") { StatusBadge(status: $0.statusDisplay, compact: true) }
-                .width(min: StatusBadge.compactColumnWidth, ideal: StatusBadge.compactColumnWidth)
-            TableColumn("Jurisdiction") { Text($0.jurisdiction) }
-            TableColumn("Deadline") { request in
-                if let date = request.deadlineDate {
-                    Text(date.formatted(.dateTime.month().day()))
-                } else {
-                    Text("—").foregroundStyle(BrandColors.textMuted)
+        // The detail panel narrows the card to about 520 pt, so Jurisdiction is
+        // only shown while the table has the full width; every column keeps an
+        // explicit budget instead of clipping (#1413). Conditional columns need
+        // macOS 14.4, so the two shapes are spelled out.
+        Group {
+            if selection == nil {
+                Table(vm.requests, selection: $selection) {
+                    TableColumn("ID") { Text("\($0.id.plainDigits)") }
+                        .width(min: 36, ideal: 44, max: 60)
+                    TableColumn("Broker") { Text($0.brokerId) }
+                        .width(min: 80, ideal: 140)
+                    TableColumn("Channel") { Text($0.channelDisplay) }
+                        .width(min: 64, ideal: 80)
+                    TableColumn("Status") { StatusBadge(status: $0.statusDisplay, compact: true) }
+                        .width(min: StatusBadge.compactColumnWidth, ideal: StatusBadge.compactColumnWidth)
+                    TableColumn("Jurisdiction") { Text($0.jurisdiction) }
+                        .width(min: 80, ideal: 110)
+                    TableColumn("Deadline") { request in
+                        if let date = request.deadlineDate {
+                            Text(date.formatted(.dateTime.month().day()))
+                        } else {
+                            Text("—").foregroundStyle(BrandColors.textMuted)
+                        }
+                    }
+                    .width(min: 60, ideal: 80)
+                }
+            } else {
+                Table(vm.requests, selection: $selection) {
+                    TableColumn("ID") { Text("\($0.id.plainDigits)") }
+                        .width(min: 36, ideal: 44, max: 60)
+                    TableColumn("Broker") { Text($0.brokerId) }
+                        .width(min: 72, ideal: 120)
+                    TableColumn("Channel") { Text($0.channelDisplay) }
+                        .width(min: 60, ideal: 76)
+                    TableColumn("Status") { StatusBadge(status: $0.statusDisplay, compact: true) }
+                        .width(min: StatusBadge.compactColumnWidth, ideal: StatusBadge.compactColumnWidth)
+                    TableColumn("Deadline") { request in
+                        if let date = request.deadlineDate {
+                            Text(date.formatted(.dateTime.month().day()))
+                        } else {
+                            Text("—").foregroundStyle(BrandColors.textMuted)
+                        }
+                    }
+                    .width(min: 60, ideal: 80)
                 }
             }
         }
@@ -134,9 +177,11 @@ struct RequestsView: View {
 
             Group {
                 detailRow("Broker", request.brokerId)
-                detailRow("Channel", request.channel)
+                detailRow("Channel", request.channelDisplay)
                 detailRow("Jurisdiction", request.jurisdiction)
-                detailRow("Status", request.statusDisplay)
+                SymairaFormRow("Status") {
+                    StatusBadge(status: request.statusDisplay)
+                }
                 if let deadline = request.deadlineAt {
                     detailRow("Deadline", deadline.formattedDate)
                 }

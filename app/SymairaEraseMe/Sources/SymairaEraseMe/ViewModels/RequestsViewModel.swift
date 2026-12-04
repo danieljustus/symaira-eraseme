@@ -31,6 +31,18 @@ final class RequestsViewModel: ObservableObject {
     var hasPrevious: Bool { page > 1 }
     var hasNext: Bool { page < totalPages }
 
+    /// Whether any filter narrows the list, so the empty state can say that no
+    /// request matches the filters instead of suggesting a new campaign (#1403).
+    var hasActiveFilters: Bool {
+        !filterCampaignId.isEmpty || !filterStatus.isEmpty || !filterBrokerId.isEmpty
+    }
+
+    func clearFilters() {
+        filterCampaignId = ""
+        filterStatus = ""
+        filterBrokerId = ""
+    }
+
     func refresh() async {
         state = .loading
 
