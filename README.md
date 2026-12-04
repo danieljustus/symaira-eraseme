@@ -10,6 +10,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/danieljustus/symaira-eraseme/badge)](https://scorecard.dev/viewer/?uri=github.com/danieljustus/symaira-eraseme)
 [![Downloads](https://img.shields.io/github/downloads/danieljustus/symaira-eraseme/total)](https://github.com/danieljustus/symaira-eraseme/releases)
 [![Dependency status](https://deps.rs/repo/github/danieljustus/symaira-eraseme/status.svg)](https://deps.rs/repo/github/danieljustus/symaira-eraseme)
+[![codecov](https://codecov.io/gh/danieljustus/symaira-eraseme/graph/badge.svg)](https://codecov.io/gh/danieljustus/symaira-eraseme)
 
 ![Symaira EraseMe social preview](docs/assets/social-preview.png)
 
