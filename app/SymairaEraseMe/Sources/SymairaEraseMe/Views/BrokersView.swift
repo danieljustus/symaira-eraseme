@@ -4,6 +4,7 @@ import SymairaTheme
 /// Brokers view — browse and filter the broker registry.
 struct BrokersView: View {
     @StateObject private var vm = BrokersViewModel()
+    @ObservedObject private var commands = AppCommandCenter.shared
     @State private var sortOrder = [KeyPathComparator(\Broker.name)]
     @State private var selection: Broker.ID?
 
@@ -29,6 +30,9 @@ struct BrokersView: View {
         }
         // Filters apply on change, like every other page; no separate Apply step.
         .task(id: "\(vm.filterJurisdiction)|\(vm.filterPriority)|\(vm.filterCategory)") { await vm.refresh() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
         .sheet(item: $vm.selectedBroker) { broker in
             brokerDetailSheet(broker)
         }

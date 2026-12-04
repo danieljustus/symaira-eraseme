@@ -5,6 +5,7 @@ import SymairaTheme
 /// action or deadline within the selected horizon.
 struct CalendarView: View {
     @StateObject private var vm = CalendarViewModel()
+    @ObservedObject private var commands = AppCommandCenter.shared
 
     var body: some View {
         SymairaPage(title: "Calendar", subtitle: "Upcoming deadlines and next actions") {
@@ -31,6 +32,9 @@ struct CalendarView: View {
             }
         }
         .task(id: vm.weeks) { await vm.refresh() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
     }
 
     // The three label helpers below are pure string mappings, so they are

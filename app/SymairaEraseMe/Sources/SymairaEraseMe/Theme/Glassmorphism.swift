@@ -90,7 +90,8 @@ struct PageRefreshButton: View {
             SymairaIconView(.refresh)
         }
         .symairaButtonStyle(.secondary)
-        .keyboardShortcut("r", modifiers: .command)
+        // ⌘R lives on the Refresh menu command now (#1412).
+        .help("Refresh \(title.lowercased())")
         .accessibilityLabel("Refresh \(title.lowercased())")
         .topoProtected()
     }

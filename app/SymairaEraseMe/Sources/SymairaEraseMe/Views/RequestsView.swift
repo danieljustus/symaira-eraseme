@@ -4,6 +4,7 @@ import SymairaTheme
 /// Requests view — paginated list with filters and event detail.
 struct RequestsView: View {
     @StateObject private var vm: RequestsViewModel
+    @ObservedObject private var commands = AppCommandCenter.shared
     @State private var selection: RemovalRequest.ID?
     private let onFilterApplied: () -> Void
 
@@ -72,6 +73,9 @@ struct RequestsView: View {
             Task { await vm.loadEvents(for: request) }
         }
         .onAppear { onFilterApplied() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
     }
 
     @ViewBuilder private var filters: some View {
@@ -140,8 +144,29 @@ struct RequestsView: View {
                 }
             }
         }
+        // Rows expose their actions on right-click; double-click opens the
+        // details (POINTER-2, ACTION-9, #1412).
+        .contextMenu(forSelectionType: RemovalRequest.ID.self) { ids in
+            if let request = selectedRequest(in: ids) {
+                Button("Show Details") { openDetails(request) }
+                Button("Filter by Broker") { vm.filterBrokerId = request.brokerId }
+                Button("Filter by Campaign") { vm.filterCampaignId = request.campaignId }
+            }
+        } primaryAction: { ids in
+            if let request = selectedRequest(in: ids) { openDetails(request) }
+        }
         .frame(maxHeight: .infinity)
         .symairaCard()
+    }
+
+    private func selectedRequest(in ids: Set<RemovalRequest.ID>) -> RemovalRequest? {
+        guard let id = ids.first else { return nil }
+        return vm.requests.first { $0.id == id }
+    }
+
+    private func openDetails(_ request: RemovalRequest) {
+        selection = request.id
+        Task { await vm.loadEvents(for: request) }
     }
 
     private var pagination: some View {
@@ -172,6 +197,7 @@ struct RequestsView: View {
                         .foregroundStyle(BrandColors.textMuted)
                 }
                 .buttonStyle(.plain)
+                .help("Close request details")
                 .accessibilityLabel("Close request details")
             }
 

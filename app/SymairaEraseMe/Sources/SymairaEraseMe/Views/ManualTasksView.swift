@@ -4,6 +4,8 @@ import SymairaTheme
 /// Manual tasks view — list and complete tasks requiring human intervention.
 struct ManualTasksView: View {
     @StateObject private var vm = ManualTasksViewModel()
+    @ObservedObject private var commands = AppCommandCenter.shared
+    @State private var selectedRow: ManualTask.ID?
     @State private var selectedTask: ManualTask?
     @State private var completionNotes: String = ""
 
@@ -41,6 +43,9 @@ struct ManualTasksView: View {
             }
         }
         .task { await vm.refresh() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
         // Presenting by item hands the selected task to the sheet; a separate
         // boolean let the first presentation render before the task was set
         // (#1314).
@@ -63,7 +68,7 @@ struct ManualTasksView: View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
             // Explicit widths keep the rows inside the card at the default
             // window size (#1410).
-            Table(vm.tasks) {
+            Table(vm.tasks, selection: $selectedRow) {
                 TableColumn("ID") { Text("\($0.taskId.plainDigits)") }
                     .width(min: 40, ideal: 48)
                 TableColumn("Broker") { Text($0.brokerName) }
@@ -94,9 +99,29 @@ struct ManualTasksView: View {
                 }
                 .width(min: 88, ideal: 96)
             }
+            // Complete is also reachable from the row's context menu
+            // (POINTER-2, #1412).
+            .contextMenu(forSelectionType: ManualTask.ID.self) { ids in
+                if let task = task(in: ids), task.status == "pending" {
+                    Button("Complete") {
+                        completionNotes = ""
+                        selectedTask = task
+                    }
+                }
+            } primaryAction: { ids in
+                if let task = task(in: ids), task.status == "pending" {
+                    completionNotes = ""
+                    selectedTask = task
+                }
+            }
             .frame(maxHeight: .infinity)
         }
         .symairaCard()
+    }
+
+    private func task(in ids: Set<ManualTask.ID>) -> ManualTask? {
+        guard let id = ids.first else { return nil }
+        return vm.tasks.first { $0.taskId == id }
     }
 
     private func completeSheet(_ task: ManualTask) -> some View {

@@ -6,6 +6,7 @@ import Charts
 struct DashboardView: View {
     @EnvironmentObject private var serverManager: ServerManager
     @StateObject private var vm = DashboardViewModel()
+    @ObservedObject private var commands = AppCommandCenter.shared
     /// Product-owned navigation: a tile can open Requests with a status filter.
     private var openStatus: ((String) -> Void)?
 
@@ -87,6 +88,9 @@ struct DashboardView: View {
                     y: .value("Status", item.label)
                 )
                 .foregroundStyle(BrandColors.color(for: item.status))
+                // VoiceOver reads "<status>, <count>" (#1412).
+                .accessibilityLabel(item.label)
+                .accessibilityValue(item.count.plainDigits)
                 .annotation(position: .trailing, alignment: .leading, spacing: 4) {
                     Text(item.count.plainDigits)
                         .symairaText(.caption)

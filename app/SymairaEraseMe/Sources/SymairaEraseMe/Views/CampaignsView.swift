@@ -4,6 +4,8 @@ import SymairaTheme
 /// Campaigns management view — list, create, and execute campaigns.
 struct CampaignsView: View {
     @StateObject private var vm = CampaignsViewModel()
+    @ObservedObject private var commands = AppCommandCenter.shared
+    @State private var selection: DashboardCampaign.ID?
     @State private var showCreateSheet = false
     @State private var showExecuteAlert = false
     @State private var pendingExecuteId: String?
@@ -38,6 +40,12 @@ struct CampaignsView: View {
             }
         }
         .task { await vm.refresh() }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
+        .onChange(of: commands.newCampaignToken) { _, _ in
+            showCreateSheet = true
+        }
         .sheet(isPresented: $showCreateSheet) {
             createSheet
         }
@@ -63,7 +71,7 @@ struct CampaignsView: View {
             // Explicit widths: with the default column width the seven columns
             // overflowed the card at the default window size and hid Execute
             // behind a horizontal scroll. Each cell adds about 17 pt padding.
-            Table(campaigns) {
+            Table(campaigns, selection: $selection) {
                 TableColumn("ID") { Text($0.id).lineLimit(1) }
                     .width(min: 60, ideal: 92)
                 TableColumn("Kind") { Text($0.kind ?? "—") }
@@ -95,6 +103,21 @@ struct CampaignsView: View {
                     .controlSize(.small)
                 }
                 .width(min: 72, ideal: 80)
+            }
+            // Execute keeps its confirmation alert; the context menu only
+            // opens the same path (POINTER-2, ACTION-9, #1412).
+            .contextMenu(forSelectionType: DashboardCampaign.ID.self) { ids in
+                if let id = ids.first {
+                    Button("Execute") {
+                        pendingExecuteId = id
+                        showExecuteAlert = true
+                    }
+                }
+            } primaryAction: { ids in
+                if let id = ids.first {
+                    pendingExecuteId = id
+                    showExecuteAlert = true
+                }
             }
             .frame(minHeight: 200)
         }
