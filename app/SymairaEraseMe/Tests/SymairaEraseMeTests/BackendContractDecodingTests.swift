@@ -134,4 +134,31 @@ final class BackendContractDecodingTests: XCTestCase {
         XCTAssertTrue(calendar.weeks.isEmpty)
         XCTAssertEqual(calendar.totals.weeksWithActions, 0)
     }
+
+    /// #1399: `get_events` answers the Go-marshalled `[]Event` array with
+    /// PascalCase keys. This replays the captured server response, so a
+    /// server-side rename fails here instead of in the request detail.
+    func testGetEventsBareArrayDecodes() throws {
+        let url = Self.repoRoot.appendingPathComponent(
+            "tests/fixtures/mcp-contract/mcp-003-store/seeded-cases.json")
+        let fixture = try JSONDecoder().decode(StoreCases.self, from: Data(contentsOf: url))
+        let cases = try fixture.cases
+            .filter { $0.name.hasPrefix("get_events") }
+            .map { item in try (item.name, XCTUnwrap(toolPayload(XCTUnwrap(item.response)))) }
+        XCTAssertFalse(cases.isEmpty, "the fixture must capture a get_events response")
+
+        for (name, payload) in cases {
+            let events = try RequestEvent.decodeList(from: payload)
+            if events.isEmpty {
+                XCTAssertEqual(String(decoding: payload, as: UTF8.self), "null", name)
+                continue
+            }
+            let first = try XCTUnwrap(events.first)
+            XCTAssertGreaterThan(first.eventId, 0, name)
+            XCTAssertGreaterThan(first.requestId, 0, name)
+            XCTAssertFalse(first.eventType.isEmpty, name)
+            XCTAssertNotNil(first.occurredDate, name)
+            XCTAssertFalse(first.source.isEmpty, name)
+        }
+    }
 }

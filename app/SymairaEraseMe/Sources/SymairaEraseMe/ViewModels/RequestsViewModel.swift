@@ -69,11 +69,13 @@ final class RequestsViewModel: ObservableObject {
         requestEvents = []
 
         do {
-            let response: EventListResponse = try await MCPClient.shared.callTool("get_events", arguments: [
-                "request_id": request.id
-            ])
-            requestEvents = response.events
-            eventsState = .loaded(response.events)
+            // `get_events` answers a bare PascalCase array; the wrapper form is
+            // still accepted (#1399).
+            let data = try await MCPClient.shared.callToolJSONText(
+                "get_events", arguments: ["request_id": request.id])
+            let events = try RequestEvent.decodeList(from: data)
+            requestEvents = events
+            eventsState = .loaded(events)
         } catch {
             eventsState = .failed(error.localizedDescription)
         }

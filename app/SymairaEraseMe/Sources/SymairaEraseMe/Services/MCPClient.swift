@@ -139,6 +139,18 @@ actor MCPClient {
         return dict
     }
 
+    /// Calls a tool and returns its inner payload text as UTF-8 data.
+    /// `get_events` answers a bare JSON array (Go marshals `[]Event` directly),
+    /// which cannot pass the keyed `MCPCallResult` envelope decoder (#1399).
+    func callToolJSONText(_ name: String, arguments: ToolArguments = [:]) async throws -> Data {
+        let params: [String: Any] = ["name": name, "arguments": arguments]
+        let text = try await callContentText(method: "tools/call", params: params)
+        guard let data = text.data(using: .utf8) else {
+            throw MCPClientError.invalidResponse("Could not encode text as UTF-8")
+        }
+        return data
+    }
+
     /// Check if the MCP server is reachable.
     /// Uses its own lightweight JSON-RPC parser for the tools/list response shape.
     /// Distinguishes an auth rejection (401) from a transport failure so the
@@ -200,11 +212,15 @@ actor MCPClient {
     // MARK: - Internal
 
     private func call(method: String, params: [String: Any]) async throws -> MCPCallResult {
-        let data = try await postJSONRPC(method: method, params: params)
-        return try decodeCallResponse(data)
+        let text = try await callContentText(method: method, params: params)
+        return try decodeCallResult(text)
     }
 
-    private func decodeCallResponse(_ data: Data) throws -> MCPCallResult {
+    /// Decodes the JSON-RPC envelope and checks it for transport-level errors,
+    /// returning the inner tool payload text unchanged.
+    private func callContentText(method: String, params: [String: Any]) async throws -> String {
+        let data = try await postJSONRPC(method: method, params: params)
+
         guard let rpcResponse = try? decoder.decode(JSONRPCResponse.self, from: data) else {
             throw MCPClientError.invalidResponse("Could not decode JSON-RPC response")
         }
@@ -223,8 +239,13 @@ actor MCPClient {
             throw MCPClientError.invalidResponse("Missing or non-text content in result")
         }
 
+        return content.text
+    }
+
+    /// Decodes `CliResult.to_json()` from the inner tool payload text.
+    private func decodeCallResult(_ text: String) throws -> MCPCallResult {
         // Parse the inner JSON string (CliResult.to_json())
-        guard let textData = content.text.data(using: .utf8) else {
+        guard let textData = text.data(using: .utf8) else {
             throw MCPClientError.invalidResponse("Could not encode text as UTF-8")
         }
 
