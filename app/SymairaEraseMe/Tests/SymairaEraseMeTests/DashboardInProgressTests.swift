@@ -38,9 +38,9 @@ final class DashboardInProgressTests: XCTestCase {
     /// Tables show the short pill; the chart, tooltip and VoiceOver keep the
     /// plain-language label from #1340.
     func testTablesUseTheCompactLabelOnlyWhereOneExists() {
-        XCTAssertEqual(StatusBadge.label(for: "AWAITING_ACK", compact: true), "Awaiting Receipt")
-        XCTAssertEqual(StatusBadge.label(for: "awaiting_ack", compact: false), "Awaiting confirmation of receipt")
-        XCTAssertEqual(StatusBadge.label(for: "ACK", compact: true), "Acknowledged")
+        XCTAssertEqual(StatusBadge.label(for: "AWAITING_ACK", compact: true), L("Awaiting Receipt"))
+        XCTAssertEqual(StatusBadge.label(for: "awaiting_ack", compact: false), L("Awaiting confirmation of receipt"))
+        XCTAssertEqual(StatusBadge.label(for: "ACK", compact: true), L("Acknowledged"))
         XCTAssertEqual(StatusBadge.label(for: "FUTURE_STATE", compact: true), "FUTURE_STATE")
     }
 

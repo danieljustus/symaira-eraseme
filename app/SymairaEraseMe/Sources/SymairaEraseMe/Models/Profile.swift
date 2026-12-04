@@ -61,10 +61,15 @@ struct PlanCreateResponse: Codable, Sendable {
     /// repeated plan, how many brokers were already in the campaign.
     var summary: String {
         if let message { return message }
-        guard let planned else { return "Campaign created" }
-        let base = "Planned \(planned) request\(planned == 1 ? "" : "s")"
+        guard let planned else { return L("Campaign created") }
+        let base = planned == 1
+            ? String(format: L("Planned %d request"), planned)
+            : String(format: L("Planned %d requests"), planned)
         guard let skipped, skipped > 0 else { return base }
-        return "\(base); \(skipped) broker\(skipped == 1 ? " was" : "s were") already in the campaign"
+        let tail = skipped == 1
+            ? String(format: L("%d broker was already in the campaign"), skipped)
+            : String(format: L("%d brokers were already in the campaign"), skipped)
+        return "\(base); \(tail)"
     }
 }
 

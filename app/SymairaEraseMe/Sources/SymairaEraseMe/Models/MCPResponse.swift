@@ -154,13 +154,18 @@ enum MCPClientError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .serverUnreachable(let msg): return "Server unreachable: \(msg)"
+        case .serverUnreachable(let msg):
+            return String(format: L("Server unreachable: %@"), msg)
         case .unauthorized:
-            return "Server rejected the request: the Data Directory does not match the server's token directory."
-        case .jsonRPCError(let err): return "JSON-RPC error \(err.code): \(err.message)"
-        case .toolCallFailed(let msg): return "Tool call failed: \(msg)"
-        case .decodingError(let msg): return "Decoding error: \(msg)"
-        case .invalidResponse(let msg): return "Invalid response: \(msg)"
+            return L("Server rejected the request: the Data Directory does not match the server's token directory.")
+        case .jsonRPCError(let err):
+            return String(format: L("JSON-RPC error %d: %@"), err.code, err.message)
+        case .toolCallFailed(let msg):
+            return String(format: L("Tool call failed: %@"), msg)
+        case .decodingError(let msg):
+            return String(format: L("Decoding error: %@"), msg)
+        case .invalidResponse(let msg):
+            return String(format: L("Invalid response: %@"), msg)
         }
     }
 }

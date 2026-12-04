@@ -47,8 +47,8 @@ struct RemovalRequest: Codable, Identifiable, Sendable {
     /// Plain-language channel name; an unknown code falls back to its words.
     var channelDisplay: String {
         switch channel.lowercased() {
-        case "email": return "Email"
-        case "web_form": return "Web form"
+        case "email": return L("Email")
+        case "web_form": return L("Web form")
         default: return channel.replacingOccurrences(of: "_", with: " ").capitalized
         }
     }

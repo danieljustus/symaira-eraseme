@@ -16,18 +16,19 @@ struct DashboardView: View {
 
     var body: some View {
         SymairaPage(
-            title: "Dashboard",
-            subtitle: vm.data.map { "Generated \($0.generatedAt.formattedDate)" } ?? "Overview of your removal requests"
+            title: L("Dashboard"),
+            subtitle: vm.data.map { String(format: L("Generated %@"), $0.generatedAt.formattedDate) }
+                ?? L("Overview of your removal requests")
         ) {
             Spacer()
-            PageRefreshButton(title: "Dashboard", refresh: vm.refresh)
+            PageRefreshButton(title: L("Dashboard"), refresh: vm.refresh)
         } content: {
             SymairaPageState(state: vm.state.pageState, loading: "Loading dashboard…", retry: { Task { await vm.refresh() } }) { data in
                 if data.totalRequests == 0 {
                     SymairaPageEmpty(
                         icon: .chart,
-                        title: "No Data Yet",
-                        message: "Create a campaign to start removing your data from brokers."
+                        title: L("No Data Yet"),
+                        message: L("Create a campaign to start removing your data from brokers.")
                     )
                 } else {
                     summaryCards
@@ -69,13 +70,13 @@ struct DashboardView: View {
     private var statusBreakdownChart: some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
             HStack {
-                Text("Status Breakdown")
+                Text(L("Status Breakdown"))
                     .symairaText(.subheading)
                 Spacer()
                 // Overdue is a deadline flag, never a status bar in this chart.
                 if vm.overdue > 0 {
                     SymairaBadge(
-                        "\(vm.overdue.plainDigits) overdue",
+                        String(format: L("%d overdue"), vm.overdue),
                         tone: .critical, icon: .warning
                     )
                 }
@@ -114,7 +115,7 @@ struct DashboardView: View {
 
     private var campaignsSection: some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            Text("Campaigns")
+            Text(L("Campaigns"))
                 .symairaText(.subheading)
 
             if let campaigns = vm.data?.campaigns, !campaigns.isEmpty {
@@ -122,33 +123,33 @@ struct DashboardView: View {
                 // at the minimum window width (#1341). Counts are merged and
                 // every figure keeps its text label.
                 Table(campaigns) {
-                    TableColumn("Campaign") { Text($0.id).lineLimit(1) }
+                    TableColumn(L("Campaign")) { Text($0.id).lineLimit(1) }
                         .width(min: 80, ideal: 110)
-                    TableColumn("Total") { Text("\($0.total.plainDigits)").monospacedDigit() }
+                    TableColumn(L("Total")) { Text("\($0.total.plainDigits)").monospacedDigit() }
                         .width(min: 50, ideal: 60, max: 80)
-                    TableColumn("In Flight") {
+                    TableColumn(L("In Flight")) {
                         Text("\($0.inProgress.plainDigits)")
                             .monospacedDigit()
                     }
                     .width(min: 60, ideal: 70, max: 90)
-                    TableColumn("Confirmed") {
+                    TableColumn(L("Confirmed")) {
                         Text("\($0.confirmed.plainDigits)")
                             .foregroundStyle(BrandColors.confirmed)
                             .monospacedDigit()
                     }
                     .width(min: 70, ideal: 80, max: 100)
-                    TableColumn("Needs Attention") { campaign in
+                    TableColumn(L("Needs Attention")) { campaign in
                         HStack(spacing: SymairaSpacing.xSmall) {
                             if campaign.rejected > 0 {
-                                Label("\(campaign.rejected.plainDigits) rejected", symairaIcon: .failure, size: 12)
+                                Label(String(format: L("%d rejected"), campaign.rejected), symairaIcon: .failure, size: 12)
                                     .foregroundStyle(BrandColors.rejected)
                             }
                             if campaign.sendFailed > 0 {
-                                Label("\(campaign.sendFailed.plainDigits) send failed", symairaIcon: .failure, size: 12)
+                                Label(String(format: L("%d send failed"), campaign.sendFailed), symairaIcon: .failure, size: 12)
                                     .foregroundStyle(BrandColors.rejected)
                             }
                             if campaign.overdue > 0 {
-                                Label("\(campaign.overdue.plainDigits) overdue", symairaIcon: .warning, size: 12)
+                                Label(String(format: L("%d overdue"), campaign.overdue), symairaIcon: .warning, size: 12)
                                     .foregroundStyle(BrandColors.overdue)
                             }
                             if campaign.rejected == 0 && campaign.sendFailed == 0 && campaign.overdue == 0 {
@@ -164,7 +165,7 @@ struct DashboardView: View {
                 // Same sizing as the calendar's week tables.
                 .frame(minHeight: 60, idealHeight: CGFloat(min(campaigns.count, 8)) * 24 + 36)
             } else {
-                Text("No campaigns yet")
+                Text(L("No campaigns yet"))
                     .foregroundStyle(BrandColors.textMuted)
                     .padding(.vertical, 8)
             }
@@ -177,7 +178,7 @@ struct DashboardView: View {
 
     private var brokerGrid: some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            Text("Broker Status")
+            Text(L("Broker Status"))
                 .symairaText(.subheading)
 
             if let brokerStatus = vm.data?.brokerStatus, !brokerStatus.isEmpty {
@@ -195,7 +196,7 @@ struct DashboardView: View {
                     }
                 }
             } else {
-                Text("No broker data")
+                Text(L("No broker data"))
                     .foregroundStyle(BrandColors.textMuted)
                     .padding(.vertical, 8)
             }
@@ -208,7 +209,7 @@ struct DashboardView: View {
 
     private var recentEvents: some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            Text("Recent Events")
+            Text(L("Recent Events"))
                 .symairaText(.subheading)
 
             if let events = vm.data?.recentEvents, !events.isEmpty {
@@ -224,7 +225,7 @@ struct DashboardView: View {
                     }
                 }
             } else {
-                Text("No recent events")
+                Text(L("No recent events"))
                     .foregroundStyle(BrandColors.textMuted)
                     .padding(.vertical, 8)
             }
@@ -289,11 +290,11 @@ struct DashboardTileView: View {
         if let action {
             Button(action: action) { content }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(tile.title): \(tile.value.plainDigits). Show \(tile.title.lowercased()) requests")
+                .accessibilityLabel(String(format: L("%@: %d. Show %@ requests"), tile.title, tile.value, tile.title.lowercased()))
         } else {
             content
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(tile.title): \(tile.value.plainDigits)")
+                .accessibilityLabel(String(format: L("%@: %d"), tile.title, tile.value))
         }
     }
 }
@@ -310,29 +311,29 @@ struct BrokerStatusCard: View {
                 .lineLimit(1)
             HStack(spacing: SymairaSpacing.small) {
                 if broker.confirmed > 0 {
-                    Label("\(broker.confirmed.plainDigits) confirmed", symairaIcon: .success, size: 12)
+                    Label(String(format: L("%d confirmed"), broker.confirmed), symairaIcon: .success, size: 12)
                         .foregroundStyle(BrandColors.confirmed)
                         .symairaText(.caption)
                 }
                 if broker.pending > 0 {
                     // `pending` includes planned requests, so it is "open", not
                     // the sent-and-unresolved "In Progress" of the tile (#1401).
-                    Label("\(broker.pending.plainDigits) open", symairaIcon: .pending, size: 12)
+                    Label(String(format: L("%d open"), broker.pending), symairaIcon: .pending, size: 12)
                         .foregroundStyle(BrandColors.pending)
                         .symairaText(.caption)
                 }
                 if broker.overdue > 0 {
-                    Label("\(broker.overdue.plainDigits) overdue", symairaIcon: .warning, size: 12)
+                    Label(String(format: L("%d overdue"), broker.overdue), symairaIcon: .warning, size: 12)
                         .foregroundStyle(BrandColors.overdue)
                         .symairaText(.caption)
                 }
                 if broker.rejected > 0 {
-                    Label("\(broker.rejected.plainDigits) rejected", symairaIcon: .failure, size: 12)
+                    Label(String(format: L("%d rejected"), broker.rejected), symairaIcon: .failure, size: 12)
                         .foregroundStyle(BrandColors.rejected)
                         .symairaText(.caption)
                 }
             }
-            Text("\(broker.total.plainDigits) total")
+            Text(String(format: L("%d total"), broker.total))
                 .symairaText(.caption)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

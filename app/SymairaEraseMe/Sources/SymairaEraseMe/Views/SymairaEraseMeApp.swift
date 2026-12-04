@@ -29,17 +29,17 @@ struct SymairaEraseMeApp: App {
                     get: { AppCommandCenter.shared.destination },
                     set: { AppCommandCenter.shared.destination = $0 }))
             CommandGroup(replacing: .newItem) {
-                Button("New Campaign") { AppCommandCenter.shared.newCampaign() }
+                Button(L("New Campaign")) { AppCommandCenter.shared.newCampaign() }
                     .keyboardShortcut("n", modifiers: .command)
             }
             CommandGroup(after: .toolbar) {
-                Button("Refresh") { AppCommandCenter.shared.refresh() }
+                Button(L("Refresh")) { AppCommandCenter.shared.refresh() }
                     .keyboardShortcut("r", modifiers: .command)
             }
             // Replace the dead system help item with the project documentation
             // (#1406).
             CommandGroup(replacing: .help) {
-                Button("Symaira EraseMe Help") {
+                Button(L("Symaira EraseMe Help")) {
                     guard let url = URL(
                         string: "https://github.com/danieljustus/symaira-eraseme#readme")
                     else { return }
@@ -86,7 +86,7 @@ struct ContentView: View {
 
         /// Accessibility name surfaced as the sidebar button's label so
         /// VoiceOver users can distinguish the product destinations.
-        var accessibilityName: String { rawValue }
+        var accessibilityName: String { L(rawValue) }
 
         var icon: SymairaIcon {
             switch self {
@@ -131,7 +131,7 @@ struct ContentView: View {
                     .frame(width: 32, height: 36)
                     .accessibilityHidden(true)
                 if showsLabels {
-                    Text("EraseMe")
+                    Text(L("EraseMe"))
                         .symairaText(.heading)
                 }
             }
@@ -175,12 +175,12 @@ struct ContentView: View {
     private var engineStatus: (label: String, tone: SymairaTone) {
         switch serverManager.mcpConnectionStatus {
         case .connected:
-            return ("Removal engine connected", .positive)
+            return (L("Removal engine connected"), .positive)
         case .unauthorized:
             // The server is up but our token was rejected (#1402).
-            return ("Removal engine rejected the app", .critical)
+            return (L("Removal engine rejected the app"), .critical)
         case .unreachable:
-            return ("Removal engine offline", .critical)
+            return (L("Removal engine offline"), .critical)
         }
     }
 

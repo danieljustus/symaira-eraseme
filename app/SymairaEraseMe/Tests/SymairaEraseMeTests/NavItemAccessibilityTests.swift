@@ -14,7 +14,7 @@ final class NavItemAccessibilityTests: XCTestCase {
                 "NavItem \(item.rawValue) must expose a non-empty accessibility name"
             )
             XCTAssertEqual(
-                item.accessibilityName, item.rawValue,
+                item.accessibilityName, L(item.rawValue),
                 "accessibilityName for \(item.rawValue) must match the visible label"
             )
         }
@@ -22,12 +22,12 @@ final class NavItemAccessibilityTests: XCTestCase {
 
     func testSidebarContainsSixDestinationsWithoutDuplicateSettings() {
         let expected = Set([
-            "Dashboard",
-            "Campaigns",
-            "Requests",
-            "Brokers",
-            "Calendar",
-            "Manual Tasks",
+            L("Dashboard"),
+            L("Campaigns"),
+            L("Requests"),
+            L("Brokers"),
+            L("Calendar"),
+            L("Manual Tasks"),
         ])
         let actual = Set(ContentView.NavItem.sidebarItems.map(\.accessibilityName))
 
@@ -39,7 +39,7 @@ final class NavItemAccessibilityTests: XCTestCase {
             ContentView.NavItem.sidebarItems.count, 6,
             "Settings belongs in its own native window, not the sidebar"
         )
-        XCTAssertFalse(actual.contains("Settings"))
+        XCTAssertFalse(actual.contains(L("Settings")))
         XCTAssertEqual(ContentView.NavItem.allCases.count, 6)
     }
 

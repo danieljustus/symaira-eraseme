@@ -13,15 +13,15 @@ struct ManualTasksView: View {
         // The page does not scroll: the table fills the remaining height, so
         // pending tasks are reachable with one scroll surface (LAYOUT-5, #1410).
         SymairaPage(
-            title: "Manual Tasks", subtitle: "Tasks requiring human intervention",
+            title: L("Manual Tasks"), subtitle: L("Tasks requiring human intervention"),
             scrolls: false
         ) {
             SymairaSegmentedControl(
                 "Filter", selection: $vm.filterStatus,
-                options: [("", "All"), ("pending", "Pending"), ("completed", "Completed")])
+                options: [("", L("All")), ("pending", L("Pending")), ("completed", L("Completed"))])
             .frame(width: 360)
             Spacer()
-            PageRefreshButton(title: "Manual Tasks", refresh: { await vm.refresh() })
+            PageRefreshButton(title: L("Manual Tasks"), refresh: { await vm.refresh() })
         } content: {
             if let success = vm.successMessage {
                 SymairaNotice(message: success, tone: .positive)
@@ -33,8 +33,8 @@ struct ManualTasksView: View {
                     if vm.tasks.isEmpty {
                         SymairaPageEmpty(
                             icon: .checklist,
-                            title: "No Manual Tasks",
-                            message: "No matching tasks. Broker web forms and verification steps are handled here manually."
+                            title: L("No Manual Tasks"),
+                            message: L("No matching tasks. Broker web forms and verification steps are handled here manually.")
                         )
                     } else {
                         tasksTable
@@ -59,8 +59,8 @@ struct ManualTasksView: View {
             GridItem(.flexible()),
             GridItem(.flexible()),
         ], spacing: SymairaSpacing.medium) {
-            DashboardTileView(title: "Pending", value: vm.pendingTasks, tone: .warning, icon: .pending)
-            DashboardTileView(title: "Completed", value: vm.completedTasks, tone: .positive, icon: .success)
+            DashboardTileView(title: L("Pending"), value: vm.pendingTasks, tone: .warning, icon: .pending)
+            DashboardTileView(title: L("Completed"), value: vm.completedTasks, tone: .positive, icon: .success)
         }
     }
 
@@ -69,31 +69,31 @@ struct ManualTasksView: View {
             // Explicit widths keep the rows inside the card at the default
             // window size (#1410).
             Table(vm.tasks, selection: $selectedRow) {
-                TableColumn("ID") { Text("\($0.taskId.plainDigits)") }
+                TableColumn(L("ID")) { Text("\($0.taskId.plainDigits)") }
                     .width(min: 40, ideal: 48)
-                TableColumn("Broker") { Text($0.brokerName) }
+                TableColumn(L("Broker")) { Text($0.brokerName) }
                     .width(min: 100, ideal: 150)
-                TableColumn("Reason") { Text($0.reasonDisplay) }
+                TableColumn(L("Reason")) { Text($0.reasonDisplay) }
                     .width(min: 96, ideal: 120)
-                TableColumn("Status") {
+                TableColumn(L("Status")) {
                     StatusBadge(status: $0.status, compact: true)
                 }
                 .width(min: 100, ideal: 110)
-                TableColumn("Created") {
+                TableColumn(L("Created")) {
                     if let date = $0.createdDate {
                         Text(date.formatted(.dateTime.month().day()))
                     }
                 }
                 .width(min: 60, ideal: 72)
-                TableColumn("Actions") { task in
+                TableColumn(L("Actions")) { task in
                     if task.status == "pending" {
-                        Button("Complete") {
+                        Button(L("Complete")) {
                             completionNotes = ""
                             selectedTask = task
                         }
                         .symairaButtonStyle(.secondary)
                     } else {
-                        Text("Done")
+                        Text(L("Done"))
                             .symairaText(.caption)
                     }
                 }
@@ -103,7 +103,7 @@ struct ManualTasksView: View {
             // (POINTER-2, #1412).
             .contextMenu(forSelectionType: ManualTask.ID.self) { ids in
                 if let task = task(in: ids), task.status == "pending" {
-                    Button("Complete") {
+                    Button(L("Complete")) {
                         completionNotes = ""
                         selectedTask = task
                     }
@@ -127,14 +127,14 @@ struct ManualTasksView: View {
     private func completeSheet(_ task: ManualTask) -> some View {
         NavigationStack {
             Form {
-                Section("Task Details") {
-                    LabeledContent("Broker") {
+                Section(L("Task Details")) {
+                    LabeledContent(L("Broker")) {
                         Text(task.brokerName).symairaText(.callout)
                     }
-                    LabeledContent("Reason") {
+                    LabeledContent(L("Reason")) {
                         Text(task.reasonDisplay).symairaText(.callout)
                     }
-                    LabeledContent("Form") {
+                    LabeledContent(L("Form")) {
                         Link(task.formUrl, destination: URL(string: task.formUrl) ?? URL(string: "about:blank")!)
                             .symairaText(.caption)
                             .lineLimit(1)
@@ -144,25 +144,25 @@ struct ManualTasksView: View {
                             .symairaText(.secondary)
                     }
                 }
-                Section("Completion Notes") {
-                    TextField("Completion Notes", text: $completionNotes, prompt: Text("Optional"), axis: .vertical)
+                Section(L("Completion Notes")) {
+                    TextField(L("Completion Notes"), text: $completionNotes, prompt: Text(L("Optional")), axis: .vertical)
                         .labelsHidden()
                         .lineLimit(3...6)
-                        .accessibilityLabel("Completion Notes")
+                        .accessibilityLabel(L("Completion Notes"))
                 }
             }
             .formStyle(.grouped)
             .symairaControlTier(.workbench)
-            .navigationTitle("Complete Task")
+            .navigationTitle(L("Complete Task"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { selectedTask = nil }
+                    Button(L("Cancel")) { selectedTask = nil }
                         .symairaButtonStyle(.secondary)
                         .symairaToolbarItem()
                         .accessibilityIdentifier("symaira.sheet.dismiss")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Mark Complete") {
+                    Button(L("Mark Complete")) {
                         Task {
                             await vm.completeTask(task, notes: completionNotes)
                             selectedTask = nil

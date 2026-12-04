@@ -437,8 +437,9 @@ final class MCPClientToolsListTests: XCTestCase {
             XCTFail("a 401 must throw")
         } catch let error as MCPClientError {
             let message = error.errorDescription ?? ""
-            XCTAssertTrue(message.contains("rejected the request"), message)
-            XCTAssertTrue(message.contains("token directory"), message)
+            XCTAssertEqual(
+                message,
+                L("Server rejected the request: the Data Directory does not match the server's token directory."))
             XCTAssertFalse(message.contains("jsonrpc"), message)
             XCTAssertFalse(message.contains("Unreachable"), message)
             XCTAssertFalse(message.contains("Unauthorized"), message)

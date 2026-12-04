@@ -31,7 +31,7 @@ final class DashboardViewModelIssue1340Tests: XCTestCase {
         let breakdown = vm.statusBreakdown
         XCTAssertEqual(breakdown.map(\.status), ["PLANNED", "AWAITING_ACK", "SEND_FAILED"])
         XCTAssertEqual(breakdown.map(\.label), [
-            "Planned", "Awaiting confirmation of receipt", "Send Failed",
+            L("Planned"), L("Awaiting confirmation of receipt"), L("Send Failed"),
         ])
         XCTAssertEqual(breakdown.reduce(0) { $0 + $1.count }, 14)
         XCTAssertFalse(breakdown.contains { $0.status == "OVERDUE" },
@@ -57,10 +57,10 @@ final class DashboardViewModelIssue1340Tests: XCTestCase {
             "total", "inProgress", "confirmed", "rejected", "sendFailed", "overdue",
         ])
         let failed = try XCTUnwrap(vm.summaryTiles.first { $0.id == "sendFailed" })
-        XCTAssertEqual(failed.title, "Send Failed")
+        XCTAssertEqual(failed.title, L("Send Failed"))
         XCTAssertEqual(failed.value, 5)
         XCTAssertEqual(failed.statusFilter, "SEND_FAILED")
-        XCTAssertEqual(failed.detail, "needs attention")
+        XCTAssertEqual(failed.detail, L("needs attention"))
         let overdue = try XCTUnwrap(vm.summaryTiles.first { $0.id == "overdue" })
         XCTAssertTrue(overdue.isAttention)
         XCTAssertEqual(overdue.value, 5)
@@ -104,7 +104,7 @@ final class DashboardViewModelIssue1340Tests: XCTestCase {
         XCTAssertEqual(utc.component(.minute, from: second), 0)
         XCTAssertTrue(decoded[0].isSendFailure)
         XCTAssertFalse(decoded[1].isSendFailure)
-        XCTAssertEqual(decoded[0].displayLabel, "Send Failed")
+        XCTAssertEqual(decoded[0].displayLabel, L("Send Failed"))
     }
 
     func testRequestEventParsesBothTimestampForms() throws {

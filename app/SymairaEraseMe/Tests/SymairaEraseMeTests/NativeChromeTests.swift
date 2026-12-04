@@ -107,13 +107,13 @@ final class NativeChromeTests: XCTestCase {
                 // `SymairaPage` marks its title as a header; macOS may report it as heading or static text.
                 let role = text(node, "accessibilityRole")
                 return (role == NSAccessibility.Role.staticText.rawValue || role == "AXHeading")
-                    && (text(node, "accessibilityValue") ?? text(node, "accessibilityLabel")) == item.rawValue
+                    && (text(node, "accessibilityValue") ?? text(node, "accessibilityLabel")) == L(item.rawValue)
                     && $0.accessibilityFrame().minX > visible.minX + 200
             }
-            XCTAssertFalse(headings.isEmpty, "Missing heading \(item.rawValue)")
+            XCTAssertFalse(headings.isEmpty, "Missing heading \(L(item.rawValue))")
             // Every page shares one header: the refresh button sits at the same height everywhere.
             let refresh = nodes.compactMap { $0 as? NSAccessibilityElementProtocol }.first {
-                text($0 as! NSObject, "accessibilityLabel") == "Refresh \(item.rawValue.lowercased())"
+                text($0 as! NSObject, "accessibilityLabel") == String(format: L("Refresh %@"), L(item.rawValue))
             }
             let refreshY = try XCTUnwrap(refresh, "Missing refresh on \(item.rawValue)").accessibilityFrame().midY
             // Every page starts its content zone at the same height: the failure state proves it here.

@@ -81,6 +81,13 @@ jobs:
           test ! -e "$app/Contents/MacOS/symeraseme-go"
           printf 'SYMERASEME_RUST_TEST_APP_BUNDLE=%s\n' "$app" >> "$GITHUB_ENV"
           printf 'SYMERASEME_RUST_TEST_BINARY=%s\n' "$GITHUB_WORKSPACE/target/release/symeraseme-rust" >> "$GITHUB_ENV"
+      - name: Check String Catalog coverage
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 app/SymairaEraseMe/.build/checkouts/symaira-corekit/swift/scripts/check-strings.py \
+            app/SymairaEraseMe/Sources/SymairaEraseMe \
+            app/SymairaEraseMe/Sources/SymairaEraseMe/Resources/Localizable.xcstrings
       - name: Full Swift suite including actual bundled discovery, auth and shutdown
         shell: bash
         run: |

@@ -32,7 +32,9 @@ final class SettingsViewModel: ObservableObject {
             // One wording for the toolbar, the pages and Settings (#1402).
             lastCheckError = MCPClientError.unauthorized.errorDescription
         case .unreachable:
-            lastCheckError = "Server not reachable at \(MCPClient.configuredHost):\(MCPClient.configuredPort)"
+            lastCheckError = String(
+                format: L("Server not reachable at %@:%d"),
+                MCPClient.configuredHost, MCPClient.configuredPort)
         }
     }
 }

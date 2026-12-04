@@ -54,8 +54,8 @@ struct Broker: Codable, Identifiable, Sendable {
     var channelSummary: String {
         (optOut ?? []).map { channel in
             switch channel.type.lowercased() {
-            case "email": return "Email"
-            case "web_form": return "Web form"
+            case "email": return L("Email")
+            case "web_form": return L("Web form")
             default: return channel.type.replacingOccurrences(of: "_", with: " ").capitalized
             }
         }.joined(separator: ", ")

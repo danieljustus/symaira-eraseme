@@ -137,23 +137,23 @@ final class DashboardViewModel: ObservableObject {
     var summaryTiles: [DashboardSummaryTile] {
         [
             DashboardSummaryTile(
-                id: "total", title: "Total", value: totalRequests, tone: .neutral,
-                icon: .chart, detail: "requests", statusFilter: ""),
+                id: "total", title: L("Total"), value: totalRequests, tone: .neutral,
+                icon: .chart, detail: L("requests"), statusFilter: ""),
             DashboardSummaryTile(
-                id: "inProgress", title: "In Progress", value: inProgress, tone: .warning,
+                id: "inProgress", title: L("In Progress"), value: inProgress, tone: .warning,
                 icon: .pending, detail: nil, statusFilter: nil),
             DashboardSummaryTile(
-                id: "confirmed", title: "Confirmed", value: confirmed, tone: .positive,
+                id: "confirmed", title: L("Confirmed"), value: confirmed, tone: .positive,
                 icon: .success, detail: nil, statusFilter: "CONFIRMED"),
             DashboardSummaryTile(
-                id: "rejected", title: "Rejected", value: rejected, tone: .critical,
+                id: "rejected", title: L("Rejected"), value: rejected, tone: .critical,
                 icon: .failure, detail: nil, statusFilter: "REJECTED_FINAL"),
             DashboardSummaryTile(
-                id: "sendFailed", title: "Send Failed", value: failedSends, tone: .critical,
-                icon: .failure, detail: "needs attention", statusFilter: "SEND_FAILED"),
+                id: "sendFailed", title: L("Send Failed"), value: failedSends, tone: .critical,
+                icon: .failure, detail: L("needs attention"), statusFilter: "SEND_FAILED"),
             DashboardSummaryTile(
-                id: "overdue", title: "Overdue", value: overdue, tone: .critical,
-                icon: .warning, detail: "needs attention", statusFilter: "OVERDUE"),
+                id: "overdue", title: L("Overdue"), value: overdue, tone: .critical,
+                icon: .warning, detail: L("needs attention"), statusFilter: "OVERDUE"),
         ]
     }
 }
