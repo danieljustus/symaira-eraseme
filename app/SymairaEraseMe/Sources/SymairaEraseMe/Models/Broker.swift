@@ -24,6 +24,42 @@ struct Broker: Codable, Identifiable, Sendable {
         case optOut = "opt_out"
         case verification, disabled, notes
     }
+
+    /// Sort helper: missing categories sort before present ones only by their
+    /// empty key; the table sorts on the visible text (#1415).
+    var categorySortKey: String { categoryDisplay }
+    var jurisdictionsSortKey: String { jurisdictionSummary }
+    var channelsSortKey: String { channelSummary }
+
+    /// Severity rank for the Priority column: high, medium, low, none.
+    var priorityRank: Int {
+        switch priority?.lowercased() {
+        case "high": return 0
+        case "medium": return 1
+        case "low": return 2
+        default: return 3
+        }
+    }
+
+    /// "people-search" reads as "People Search".
+    var categoryDisplay: String {
+        (category ?? "").replacingOccurrences(of: "-", with: " ").capitalized
+    }
+
+    var jurisdictionSummary: String {
+        (jurisdictions ?? []).joined(separator: ", ")
+    }
+
+    /// "Email, Web form" for the table; unknown channel codes keep their words.
+    var channelSummary: String {
+        (optOut ?? []).map { channel in
+            switch channel.type.lowercased() {
+            case "email": return "Email"
+            case "web_form": return "Web form"
+            default: return channel.type.replacingOccurrences(of: "_", with: " ").capitalized
+            }
+        }.joined(separator: ", ")
+    }
 }
 
 /// Opt-out channel for a broker.

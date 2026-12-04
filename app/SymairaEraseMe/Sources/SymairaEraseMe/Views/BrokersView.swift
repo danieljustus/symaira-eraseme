@@ -4,9 +4,13 @@ import SymairaTheme
 /// Brokers view — browse and filter the broker registry.
 struct BrokersView: View {
     @StateObject private var vm = BrokersViewModel()
+    @State private var sortOrder = [KeyPathComparator(\Broker.name)]
+    @State private var selection: Broker.ID?
 
     var body: some View {
-        SymairaPage(title: "Brokers", subtitle: vm.subtitle) {
+        // The registry has 1,273 rows, so the table scrolls and the page does
+        // not (LAYOUT-4, LAYOUT-5, #1415).
+        SymairaPage(title: "Brokers", subtitle: vm.subtitle, scrolls: false) {
             filterFields
             Spacer(minLength: 0)
             PageRefreshButton(title: "Brokers", refresh: vm.refresh)
@@ -19,7 +23,7 @@ struct BrokersView: View {
                         message: "Adjust filters or check the broker registry."
                     )
                 } else {
-                    brokerGrid
+                    brokerTable
                 }
             }
         }
@@ -69,22 +73,59 @@ struct BrokersView: View {
         .accessibilityLabel(title)
     }
 
-    private var brokerGrid: some View {
-        let columns = [
-            GridItem(.adaptive(minimum: 220, maximum: 320), spacing: SymairaSpacing.medium)
-        ]
-
-        return LazyVGrid(columns: columns, spacing: SymairaSpacing.medium) {
-            ForEach(vm.filteredBrokers) { broker in
-                Button {
-                    vm.selectedBroker = broker
-                } label: {
-                    BrokerCard(broker: broker)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Details for \(broker.name)")
+    private var brokerTable: some View {
+        let brokers = vm.filteredBrokers.sorted(using: sortOrder)
+        return Table(brokers, selection: $selection, sortOrder: $sortOrder) {
+            TableColumn("Name", value: \.name) { broker in
+                Text(broker.name)
             }
+            .width(min: 140, ideal: 210)
+            TableColumn("Category", value: \.categorySortKey) { broker in
+                Text(broker.categoryDisplay)
+            }
+            .width(min: 90, ideal: 130)
+            // Sorted by severity, not alphabetically.
+            TableColumn("Priority", value: \.priorityRank) { broker in
+                if let priority = broker.priority {
+                    SymairaBadge(
+                        priority.capitalized,
+                        tone: priority == "high" ? .critical : .warning)
+                } else {
+                    Text("—").foregroundStyle(BrandColors.textMuted)
+                }
+            }
+            .width(min: 70, ideal: 84)
+            TableColumn("Jurisdictions", value: \.jurisdictionsSortKey) { broker in
+                Text(broker.jurisdictionSummary)
+            }
+            .width(min: 90, ideal: 130)
+            TableColumn("Channels", value: \.channelsSortKey) { broker in
+                Text(broker.channelSummary)
+            }
+            .width(min: 90, ideal: 130)
         }
+        .contextMenu(forSelectionType: Broker.ID.self) { ids in
+            if let broker = broker(for: ids) {
+                Button("Show Details") { vm.selectedBroker = broker }
+            }
+        } primaryAction: { ids in
+            // Double-click opens the same detail sheet as before.
+            if let broker = broker(for: ids) { vm.selectedBroker = broker }
+        }
+        .onKeyPress(.return) {
+            if let broker = broker(for: selection.map { [$0] } ?? []) {
+                vm.selectedBroker = broker
+                return .handled
+            }
+            return .ignored
+        }
+        .frame(maxHeight: .infinity)
+        .symairaCard()
+    }
+
+    private func broker(for ids: Set<Broker.ID>) -> Broker? {
+        guard let id = ids.first else { return nil }
+        return vm.filteredBrokers.first { $0.brokerId == id }
     }
 
     private func brokerDetailSheet(_ broker: Broker) -> some View {
@@ -169,49 +210,5 @@ struct BrokersView: View {
                 .symairaText(.callout)
                 .textSelection(.enabled)
         }
-    }
-}
-
-struct BrokerCard: View {
-    let broker: Broker
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(broker.name)
-                    .symairaText(.bodyEmphasized)
-                    .lineLimit(1)
-                Spacer()
-                if let priority = broker.priority {
-                    SymairaBadge(priority.capitalized, tone: priority == "high" ? .critical : .warning)
-                }
-            }
-
-            if let category = broker.category {
-                Text(category.replacingOccurrences(of: "-", with: " ").capitalized)
-                    .symairaText(.caption, respectsForeground: false)
-                    .foregroundStyle(BrandColors.textSecondary)
-            }
-
-            if let jurisdictions = broker.jurisdictions, !jurisdictions.isEmpty {
-                HStack(spacing: 4) {
-                    ForEach(jurisdictions, id: \.self) { jur in
-                        SymairaBadge(jur)
-                    }
-                }
-            }
-
-            if let channels = broker.optOut {
-                HStack(spacing: SymairaSpacing.small) {
-                    ForEach(channels, id: \.type) { ch in
-                        Label(ch.type, symairaIcon: ch.type == "email" ? .mail : .link, size: 12)
-                            .symairaText(.caption)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .symairaCard(padding: SymairaSpacing.medium)
-        .contentShape(Rectangle())
     }
 }
