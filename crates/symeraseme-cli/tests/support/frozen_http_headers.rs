@@ -13,26 +13,26 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const RECORDS: &[(&str, &str, &str, &[u8])] = &[
     (
         "darwin/arm64",
-        "ca2932aca9dffaceda4aeaf2b70b60e82a92dc18",
-        "bfb2e4343fbba19b2fe728a383ef654b83eeca1525afccc92f96d15633e6630e",
+        "fb48b22b640c120037f8cf688f5ec49f91dee910",
+        "030f679684770c401e2061f0260277da36ba7768ab9da10fed43739e55af1faa",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-84dc536c/http-headers/darwin-arm64/headers.json"
+            "../../../../tests/fixtures/go-frozen/refresh-f10876af/http-headers/darwin-arm64/headers.json"
         ),
     ),
     (
         "linux/amd64",
-        "ca2932aca9dffaceda4aeaf2b70b60e82a92dc18",
-        "41802762247c094adf32d3c7d37324295883a1cd5e1ebb33809290d492c53ad6",
+        "fb48b22b640c120037f8cf688f5ec49f91dee910",
+        "b890dfba201602acf567dc13f410acc966a8c3b0cb5c5ef47c6cc8116c105135",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-84dc536c/http-headers/linux-amd64/headers.json"
+            "../../../../tests/fixtures/go-frozen/refresh-f10876af/http-headers/linux-amd64/headers.json"
         ),
     ),
     (
         "linux/arm64",
-        "ca2932aca9dffaceda4aeaf2b70b60e82a92dc18",
-        "94bf5fb67133c015275be2084990d23445bff87dd5bc0b44e77245610bd1cd20",
+        "fb48b22b640c120037f8cf688f5ec49f91dee910",
+        "ffc9c3ed7380abbf54b24cf004cbed61f1508ecea851ba462de0909f85cfe9b3",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-84dc536c/http-headers/linux-arm64/headers.json"
+            "../../../../tests/fixtures/go-frozen/refresh-f10876af/http-headers/linux-arm64/headers.json"
         ),
     ),
 ];

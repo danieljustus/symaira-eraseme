@@ -273,6 +273,21 @@ for Windows after #1281.
   import report). The import report accepted only the documented volatile
   categories for all 48 records.
 
+- `refresh-f10876af` captures candidate `f10876af26a435b08c553cbdb360a6af43cacf2f`
+  (rustls 0.23.48 with the aws-lc-rs provider, #1420, and serde_json 1.0.157
+  for RUSTSEC-2026-0649/0650, #1422) at snapshot
+  `fb48b22b640c120037f8cf688f5ec49f91dee910` (tag
+  `frozen-go-captures/dependency-refresh-f10876af`), run `47807540603`;
+  artifacts `16056382052` (macOS arm64,
+  `sha256:96d9c0c43f97119a05a664239ea39eec75a9bdfd3c6353f9a1c3cdff625d119d`),
+  `16052814867` (Linux amd64,
+  `sha256:f8f5b48500b39b7471eb4e54b36e2ed29553a297a16b3c84aab9eb0fc226ce5c`)
+  and `16054516469` (Linux arm64,
+  `sha256:59dfab63b20c82dce822b06bf51bcc2cfcbe0dc28bc084d5f5ed4f0d8599352a`)
+  match their GitHub API digests. It is the first snapshot of the 1.100.1
+  capture toolchain generation (#1423). The import report accepted only the
+  documented volatile categories for all 48 records.
+
 ## Capture toolchain generation (#1423)
 
 The capture snapshot keeps the predecessor's build toolchain (`cargo +1.98.0`
