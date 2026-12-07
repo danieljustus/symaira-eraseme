@@ -422,6 +422,34 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/dmg/*.dmg
 
+      - name: Install Cosign
+        # v2.4.3 writes the separate .sig/.pem files the in-app updater fetches.
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v2.4.3
+
+      - name: Sign the final checksums.txt for the in-app updater
+        # The macOS app verifies this keyless signature before it trusts any
+        # line of checksums.txt. Its certificate identity is this file
+        # (release.yml) at the release tag; do not rename the workflow.
+        # checksums.txt is final here: the GUI job already added the DMG line,
+        # and the release is still a draft, so the files can be attached.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@${{ github.ref }}
+        run: |
+          set -euo pipefail
+          SUMS="$RUNNER_TEMP/cosign-checksums"
+          mkdir -p "$SUMS"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$SUMS"
+          grep -q -- '-macos\.dmg$' "$SUMS/checksums.txt"
+          BASE="$SUMS/symeraseme_${RELEASE_TAG#v}_checksums.txt"
+          cosign sign-blob --yes --output-signature "$BASE.sig" --output-certificate "$BASE.pem" "$SUMS/checksums.txt"
+          cosign verify-blob --certificate "$BASE.pem" --signature "$BASE.sig" \
+            --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$SUMS/checksums.txt"
+          gh release upload "$RELEASE_TAG" "$BASE.sig" "$BASE.pem" --repo "$GITHUB_REPOSITORY" --clobber
+
       - name: Publish complete immutable prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -441,6 +469,8 @@ jobs:
                       for system, arch in [('darwin', 'arm64'), ('linux', 'amd64'), ('linux', 'arm64')]}
           expected = archives | {name + suffix for name in archives for suffix in ('.cdx.json', '.rust-audit.json')}
           expected |= {'checksums.txt', 'sbom-checksums.txt', f'Symaira-EraseMe-{version}-macos.dmg'}
+          # Keyless cosign signature of checksums.txt for the in-app updater.
+          expected |= {f'symeraseme_{version}_checksums.txt.{suffix}' for suffix in ('sig', 'pem')}
           if release['tag_name'] != tag or release['draft'] is not True or release['prerelease'] is not True:
               raise SystemExit('Expected the exact draft prerelease')
           assets = release['assets']

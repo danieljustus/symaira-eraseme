@@ -21,6 +21,11 @@ class ImmutableReleasePublication(unittest.TestCase):
         marker = '      - name: Publish complete immutable prerelease\n'
         self.assertEqual(workflow.count(marker), 1)
         self.assertGreater(workflow.index(marker), workflow.index('subject-path: ${{ runner.temp }}/dmg/*.dmg'))
+        # The in-app updater's checksums.txt signature must be attached while
+        # the release is still a draft; immutable releases reject later uploads.
+        signing = '      - name: Sign the final checksums.txt for the in-app updater\n'
+        self.assertEqual(workflow.count(signing), 1)
+        self.assertLess(workflow.index(signing), workflow.index(marker))
         step = workflow.split(marker, 1)[1]
         script = '\n'.join(line[10:] if line else '' for line in step.split('        run: |\n', 1)[1].splitlines())
         self.assertIn('bash scripts/verify-release-source.sh', script)
@@ -43,7 +48,8 @@ class ImmutableReleasePublication(unittest.TestCase):
                             for system, arch, extension, _ in TARGETS]
                 dmg = 'Symaira-EraseMe-0.14.1-macos.dmg'
                 sidecars = [name + suffix for name in archives for suffix in ('.cdx.json', '.rust-audit.json')]
-                for name in archives + [dmg] + sidecars:
+                cosign = [f'symeraseme_0.14.1_checksums.txt.{suffix}' for suffix in ('sig', 'pem')]
+                for name in archives + [dmg] + sidecars + cosign:
                     (assets / name).write_bytes(b'labelled synthetic asset for workflow control test\n')
                 for manifest, names in [('checksums.txt', archives + [dmg]), ('sbom-checksums.txt', sidecars)]:
                     (assets / manifest).write_text(''.join(

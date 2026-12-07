@@ -19,13 +19,17 @@ let package = Package(
                 .product(name: "SymairaTheme", package: "symaira-corekit"),
                 .product(name: "SymairaToolKit", package: "symaira-corekit"),
                 .product(name: "SymairaDaemonKit", package: "symaira-corekit"),
+                .product(name: "SymairaUpdateCheck", package: "symaira-corekit"),
             ],
             path: "Sources/SymairaEraseMe",
             resources: [.process("Resources")]
         ),
         .testTarget(
             name: "SymairaEraseMeTests",
-            dependencies: ["SymairaEraseMe"],
+            dependencies: [
+                "SymairaEraseMe",
+                .product(name: "SymairaUpdateCheck", package: "symaira-corekit"),
+            ],
             path: "Tests/SymairaEraseMeTests"
         ),
     ]

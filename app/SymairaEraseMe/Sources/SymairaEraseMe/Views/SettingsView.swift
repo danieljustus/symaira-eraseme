@@ -1,11 +1,13 @@
 import SwiftUI
 import SymairaTheme
+import SymairaUpdateCheck
 
 /// Settings view — server management, connection, and configuration.
 struct SettingsView: View {
     @EnvironmentObject var serverManager: ServerManager
     @StateObject private var vm: SettingsViewModel
     @AppStorage("symeraseme_appearance") private var appearance: SymairaAppearance = .system
+    @ObservedObject private var updates = AppUpdateModel.shared
 
     init(serverManager: ServerManager) {
         _vm = StateObject(wrappedValue: SettingsViewModel(serverManager: serverManager))
@@ -24,6 +26,7 @@ struct SettingsView: View {
                 serverSection
                 connectionSection
                 configurationSection
+                updatesSection
                 aboutSection
             }
             .formStyle(.grouped)
@@ -170,6 +173,79 @@ struct SettingsView: View {
             if let error = serverManager.apiKeyStorageError {
                 SymairaNotice(message: error, tone: .critical) { serverManager.apiKeyStorageError = nil }
             }
+        }
+    }
+
+    // MARK: - Updates
+
+    private var updatesSection: some View {
+        Section(L("Updates")) {
+            LabeledContent(L("Version")) {
+                Text(updates.currentVersion ?? L("Development build"))
+                    .symairaText(.monoSmall)
+            }
+
+            Toggle(
+                L("Check on Launch"),
+                isOn: Binding(get: { updates.autoCheckEnabled }, set: { updates.autoCheckEnabled = $0 })
+            )
+            .disabled(updates.currentVersion == nil)
+
+            HStack(spacing: SymairaSpacing.medium) {
+                Text(updateStatusText)
+                    .symairaText(.secondary)
+                if updates.isChecking || updates.isInstalling {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .accessibilityLabel(updates.isInstalling ? L("Installing update") : L("Checking for updates"))
+                }
+                Spacer(minLength: SymairaSpacing.medium)
+                Button(L("Check Now")) {
+                    Task { await updates.checkForUpdates() }
+                }
+                .symairaButtonStyle(.secondary)
+                .disabled(updates.currentVersion == nil || updates.isChecking || updates.isInstalling)
+            }
+
+            if case .available(let release) = updates.status {
+                HStack(spacing: SymairaSpacing.medium) {
+                    if updates.selfUpdateSupported {
+                        Button(L("Install and Relaunch")) {
+                            Task { await updates.install(release) }
+                        }
+                        .symairaButtonStyle(.primary)
+                        .disabled(updates.isInstalling)
+                    }
+                    Button(L("Skip This Version")) { updates.skip(release) }
+                        .symairaButtonStyle(.secondary)
+                        .disabled(updates.isInstalling)
+                    if let url = URL(string: release.htmlURL) {
+                        Link(L("Release Notes"), destination: url)
+                    }
+                }
+                if !updates.selfUpdateSupported {
+                    Text(updates.selfUpdateBlockedNote)
+                        .symairaText(.caption)
+                }
+            }
+
+            if let error = updates.installError {
+                SymairaNotice(message: error, tone: .critical) { updates.dismissInstallError() }
+            }
+        }
+    }
+
+    private var updateStatusText: String {
+        guard updates.currentVersion != nil else { return L("Update checks are off in development builds.") }
+        if updates.isInstalling { return L("Downloading and verifying the update…") }
+        switch updates.status {
+        case .unknown: return L("Not checked yet.")
+        case .upToDate: return L("You have the latest version.")
+        case .available(let release): return String(format: L("Version %@ is available."), release.tagName)
+        case .skipped(let release): return String(format: L("Version %@ is skipped."), release.tagName)
+        case .installing: return L("Downloading and verifying the update…")
+        case .readyToRelaunch: return L("The update is installed.")
+        case .error(let message): return String(format: L("The update check failed: %@"), message)
         }
     }
 

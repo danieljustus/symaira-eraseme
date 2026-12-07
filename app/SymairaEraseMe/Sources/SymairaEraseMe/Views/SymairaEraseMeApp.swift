@@ -14,6 +14,8 @@ struct SymairaEraseMeApp: App {
                 .frame(minWidth: 900, minHeight: 600)
                 .onAppear { appearance.apply() }
                 .task { await serverManager.autoStartIfNeeded() }
+                // Off by default; runs only after "Check on Launch" was switched on.
+                .task { await AppUpdateModel.shared.checkOnLaunchIfEnabled() }
                 .onChange(of: appearance) { _, value in value.apply() }
         }
         .symairaWorkspaceWindow()

@@ -471,12 +471,42 @@
         }
       }
     },
+    "Check Now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt prüfen"
+          }
+        }
+      }
+    },
+    "Check on Launch": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Start prüfen"
+          }
+        }
+      }
+    },
     "Checking connection": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Verbindung wird geprüft"
+          }
+        }
+      }
+    },
+    "Checking for updates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche nach Updates"
           }
         }
       }
@@ -861,12 +891,32 @@
         }
       }
     },
+    "Development build": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entwicklungsversion"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Erledigt"
+          }
+        }
+      }
+    },
+    "Downloading and verifying the update…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update wird geladen und geprüft …"
           }
         }
       }
@@ -1057,6 +1107,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Innerer Inhalt: %@"
+          }
+        }
+      }
+    },
+    "Install and Relaunch": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installieren und neu starten"
+          }
+        }
+      }
+    },
+    "Installing update": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update wird installiert"
           }
         }
       }
@@ -1491,6 +1561,16 @@
         }
       }
     },
+    "Not checked yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht geprüft."
+          }
+        }
+      }
+    },
     "Not connected": {
       "localizations": {
         "de": {
@@ -1721,6 +1801,16 @@
         }
       }
     },
+    "Release Notes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versionshinweise"
+          }
+        }
+      }
+    },
     "Reminder": {
       "localizations": {
         "de": {
@@ -1931,6 +2021,16 @@
         }
       }
     },
+    "Skip This Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Version überspringen"
+          }
+        }
+      }
+    },
     "Source: %@": {
       "localizations": {
         "de": {
@@ -2061,6 +2161,66 @@
         }
       }
     },
+    "The update check failed: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Update-Prüfung ist fehlgeschlagen: %@"
+          }
+        }
+      }
+    },
+    "The update is installed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Update ist installiert."
+          }
+        }
+      }
+    },
+    "The update was not installed: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Update wurde nicht installiert: %@"
+          }
+        }
+      }
+    },
+    "This copy cannot replace itself. Download the new version from the release page.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Kopie kann sich nicht selbst ersetzen. Lade die neue Version von der Release-Seite."
+          }
+        }
+      }
+    },
+    "This copy is managed by Homebrew. Update it with brew upgrade.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Kopie wird von Homebrew verwaltet. Aktualisiere sie mit brew upgrade."
+          }
+        }
+      }
+    },
+    "This release has no app download. Install it from the release page.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Release enthält keinen App-Download. Installiere es von der Release-Seite."
+          }
+        }
+      }
+    },
     "This will send opt-out requests for campaign \"%@\". Are you sure you want to proceed?": {
       "localizations": {
         "de": {
@@ -2101,6 +2261,56 @@
         }
       }
     },
+    "Update checks are off in development builds.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Entwicklungsversionen wird nicht nach Updates gesucht."
+          }
+        }
+      }
+    },
+    "Updates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        }
+      }
+    },
+    "Version %@ is available.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@ ist verfügbar."
+          }
+        }
+      }
+    },
+    "Version %@ is skipped.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@ wird übersprungen."
+          }
+        }
+      }
+    },
     "Web form": {
       "localizations": {
         "de": {
@@ -2127,6 +2337,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wochen mit Aktionen"
+          }
+        }
+      }
+    },
+    "You have the latest version.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast die neueste Version."
           }
         }
       }
