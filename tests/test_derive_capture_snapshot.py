@@ -65,6 +65,28 @@ class CaptureSnapshotDerivation(unittest.TestCase):
                     finally:
                         git('worktree', 'remove', '--force', str(scratch))
 
+    def test_newer_rust_version_retargets_only_the_capture_toolchain(self):
+        # refresh-84dc536c builds with `cargo +1.98.0`; candidate f10876af
+        # declares rust-version 1.100 and pins 1.100.1 (#1423). The 1.98-era
+        # pair above keeps its toolchain unchanged.
+        tag = 'frozen-go-captures/dependency-refresh-84dc536c'
+        candidate = 'f10876af26a435b08c553cbdb360a6af43cacf2f'
+        old_candidate = DERIVE.predecessor_candidate(ROOT, tag)
+        self.assertEqual(DERIVE.capture_toolchains(ROOT, tag, candidate),
+                         (b'1.98.0', b'1.100.1', b'1.100.1'))
+        self.assertEqual(DERIVE.capture_toolchains(ROOT, TAG, CANDIDATE),
+                         (b'1.98.0', b'1.98.0', b'1.98.0 1.98.1'))
+        workflow = DERIVE.workflow_for(ROOT, tag, old_candidate, candidate)
+        self.assertIn(b'rustup toolchain install 1.100.1 --profile minimal', workflow)
+        self.assertNotIn(b'1.98.0', workflow)
+        self.assertEqual(workflow.count(b'+1.100.1'), 3)
+        script = DERIVE.script_for(ROOT, tag, candidate)
+        predecessor_script = git('show', tag + ':' + DERIVE.CAPTURE_SCRIPT)
+        self.assertEqual(script, predecessor_script.replace(b"'+1.98.0'", b"'+1.100.1'"))
+        self.assertNotEqual(script, predecessor_script)
+        self.assertEqual(DERIVE.script_for(ROOT, TAG, CANDIDATE),
+                         git('show', TAG + ':' + DERIVE.CAPTURE_SCRIPT))
+
     def test_ported_predecessor_is_accepted(self):
         # refresh-8dc0b7bb is the first #1335 snapshot: its producers carry the
         # ported comparator bytes, so it must be accepted as a predecessor.

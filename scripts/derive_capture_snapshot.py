@@ -6,7 +6,9 @@ the caller's checkout and the current branch are never modified. The derived
 tree is the candidate tree plus (a) the retired Go producer files of the
 predecessor snapshot, byte-identical to 22615ae, (b) the predecessor capture
 workflow with only its candidate constant replaced, (c) the predecessor capture
-script unchanged, (d) the single #1330 product-version override and, once
+script unchanged, both retargeted to the candidate's pinned toolchain only when
+the candidate's rust-version exceeds the predecessor's build toolchain (#1423),
+(d) the single #1330 product-version override and, once
 chrono has left the candidate's Cargo.lock, (e) the #1335 comparator override:
 the reviewed chrono-to-time edits in `scripts/capture_overrides.json` applied to
 three retired comparators. Nothing else may differ. Creating the local tag is opt-in; pushing and dispatching
@@ -55,6 +57,19 @@ WORKFLOW_RETIRED_OVERRIDE = (
     b"                  original = original.replace(old, new)\n"
     b"              assert (root / name).read_bytes() == original, 'retired input altered: ' + name\n")
 CANDIDATE_CONSTANT = re.compile(rb"candidate = '([0-9a-f]{40})'")
+# Capture toolchain generation. The snapshot keeps the predecessor's build
+# toolchain (`cargo +X`) while it satisfies the candidate's `rust-version`;
+# once the candidate requires a newer compiler, it builds with the
+# candidate's pinned channel instead. The install line always carries the
+# build toolchain plus the one the native host agent is compiled with (#1334).
+TOOLCHAIN_FILE = 'rust-toolchain.toml'
+NATIVE_HOST_AGENT = 'crates/symeraseme-cli/tests/support/native_host_agent.rs'
+INSTALL_LINE = re.compile(rb'rustup toolchain install ([0-9. ]+?) --profile minimal')
+WORKFLOW_BUILD = re.compile(rb'(?:cargo \+|\'cargo\', \'\+)([0-9]+\.[0-9]+\.[0-9]+)')
+SCRIPT_BUILD = re.compile(rb"'\+([0-9]+\.[0-9]+\.[0-9]+)'")
+CHANNEL = re.compile(rb'^channel = "([0-9]+\.[0-9]+\.[0-9]+)"$', re.M)
+RUST_VERSION = re.compile(rb'^rust-version = "([0-9]+(?:\.[0-9]+){1,2})"$', re.M)
+AGENT_TOOLCHAIN = re.compile(rb'"\+([0-9]+\.[0-9]+\.[0-9]+)"')
 SHA = re.compile(r'^[0-9a-f]{40}$')
 
 
@@ -146,20 +161,71 @@ def replace_once(data, old, new, label):
     return result
 
 
+def version_tuple(raw):
+    parts = tuple(int(part) for part in raw.decode('ascii').split('.'))
+    return parts + (0,) * (3 - len(parts))
+
+
+def single_match(pattern, data, label):
+    found = set(pattern.findall(data))
+    if len(found) != 1:
+        raise DerivationError(label + ': expected one toolchain, found ' + repr(sorted(found)))
+    return found.pop()
+
+
+def capture_toolchains(repo, predecessor, candidate, env=None):
+    """Return (old_build, new_build, install) for the snapshot workflow."""
+    workflow = blob_at(repo, predecessor, WORKFLOW, env=env)
+    old_build = single_match(WORKFLOW_BUILD, workflow, WORKFLOW + ' build')
+    required = single_match(RUST_VERSION, blob_at(repo, candidate, 'Cargo.toml', env=env),
+                            'candidate Cargo.toml rust-version')
+    new_build = old_build
+    if version_tuple(old_build) < version_tuple(required):
+        new_build = single_match(CHANNEL, blob_at(repo, candidate, TOOLCHAIN_FILE, env=env),
+                                 'candidate ' + TOOLCHAIN_FILE)
+        if version_tuple(new_build) < version_tuple(required):
+            raise DerivationError('candidate channel does not satisfy its rust-version')
+    agent = single_match(AGENT_TOOLCHAIN, blob_at(repo, candidate, NATIVE_HOST_AGENT, env=env),
+                         'candidate native host agent')
+    install = b' '.join([new_build] + ([agent] if agent != new_build else []))
+    return old_build, new_build, install
+
+
 def workflow_for(repo, predecessor, old_candidate, candidate, env=None):
     original = blob_at(repo, predecessor, WORKFLOW, env=env)
-    if b'#1330' not in original or b'rustup toolchain install 1.98.0 1.100.1' not in original:
+    installs = INSTALL_LINE.findall(original)
+    if b'#1330' not in original or len(installs) != 1:
         raise DerivationError('predecessor workflow lacks the #1330/#1334 generation '
                               'required for a current capture snapshot')
     old = ('candidate = ' + repr(old_candidate)).encode('ascii')
     new = ('candidate = ' + repr(candidate)).encode('ascii')
     workflow = replace_once(original, old, new, WORKFLOW)
+    old_build, new_build, install = capture_toolchains(repo, predecessor, candidate, env=env)
+    if install != installs[0]:
+        workflow = replace_once(workflow, b'rustup toolchain install ' + installs[0],
+                                b'rustup toolchain install ' + install, WORKFLOW)
+    if new_build != old_build:
+        workflow = workflow.replace(b'cargo +' + old_build, b'cargo +' + new_build)
+        workflow = workflow.replace(b"'cargo', '+" + old_build, b"'cargo', '+" + new_build)
+        if WORKFLOW_BUILD.findall(workflow) and set(WORKFLOW_BUILD.findall(workflow)) != {new_build}:
+            raise DerivationError(WORKFLOW + ': build toolchain not fully retargeted')
     if comparator_overrides(repo, candidate, env=env) and b'#1335' not in workflow:
         workflow = replace_once(workflow, WORKFLOW_ANCHOR,
                                 WORKFLOW_OVERRIDE_LOAD + WORKFLOW_ANCHOR, WORKFLOW)
         workflow = replace_once(workflow, WORKFLOW_RETIRED_CHECK,
                                 WORKFLOW_RETIRED_OVERRIDE, WORKFLOW)
     return workflow
+
+
+def script_for(repo, predecessor, candidate, env=None):
+    """The predecessor capture script, retargeted only to a newer build toolchain."""
+    original = blob_at(repo, predecessor, CAPTURE_SCRIPT, env=env)
+    old_build, new_build, _ = capture_toolchains(repo, predecessor, candidate, env=env)
+    if new_build == old_build:
+        return original
+    if single_match(SCRIPT_BUILD, original, CAPTURE_SCRIPT) != old_build:
+        raise DerivationError(CAPTURE_SCRIPT + ': build toolchain differs from the workflow')
+    return original.replace(b"'+" + old_build + b"'", b"'+" + new_build + b"'")
 
 
 def comparator_overrides(repo, candidate, env=None):
@@ -293,8 +359,9 @@ def derive(repo, scratch, candidate, predecessor):
         git(scratch, 'update-index', '--add', '--cacheinfo',
             '100644,' + workflow_oid + ',' + WORKFLOW, env=env)
 
-        script_oid = blob_oid(repo, predecessor, CAPTURE_SCRIPT, env=env)
-        if blob_oid(repo, RETIREMENT, CAPTURE_SCRIPT, env=env) != script_oid:
+        script_oid = hash_blob(repo, script_for(repo, predecessor, candidate, env=env), env=env)
+        if blob_oid(repo, RETIREMENT, CAPTURE_SCRIPT, env=env) != blob_oid(
+                repo, predecessor, CAPTURE_SCRIPT, env=env):
             # The capture script deliberately comes from the predecessor snapshot,
             # not from the older retirement tree. Restore its mode from the tag.
             script_mode = tree_entries(repo, predecessor, env=env)[CAPTURE_SCRIPT][0]
@@ -339,8 +406,11 @@ def verify_tree(repo, tree, candidate, predecessor, old_candidate, producers):
                                                           old_candidate, candidate)):
         raise DerivationError('capture workflow is not the predecessor workflow with '
                               'only the candidate constant changed')
-    if result[CAPTURE_SCRIPT][1] != predecessor_tree[CAPTURE_SCRIPT][1]:
-        raise DerivationError('capture script differs from the predecessor snapshot')
+    if result[CAPTURE_SCRIPT][1] != hash_blob(repo, script_for(repo, predecessor, candidate)):
+        raise DerivationError('capture script is not the predecessor script with only '
+                              'the build toolchain retargeted')
+    if result[CAPTURE_SCRIPT][0] != predecessor_tree[CAPTURE_SCRIPT][0]:
+        raise DerivationError('capture script mode differs from the predecessor snapshot')
     if result[PROTOCOL][1] != hash_blob(repo, protocol_for(repo, candidate)):
         raise DerivationError('product override is not the single documented literal')
     for path in PROTECTED:

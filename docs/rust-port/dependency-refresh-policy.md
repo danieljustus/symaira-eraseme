@@ -273,6 +273,21 @@ for Windows after #1281.
   import report). The import report accepted only the documented volatile
   categories for all 48 records.
 
+## Capture toolchain generation (#1423)
+
+The capture snapshot keeps the predecessor's build toolchain (`cargo +1.98.0`
+through `refresh-84dc536c`) while it satisfies the candidate's `rust-version`.
+Since the Rust 1.100.1 pin the candidate declares `rust-version = "1.100"`, so
+1.98.0 can no longer build it. `scripts/derive_capture_snapshot.py` then
+retargets exactly the build toolchain to the candidate's `rust-toolchain.toml`
+channel: the workflow's `cargo +<toolchain>` commands, its install line (the
+build toolchain plus the native host agent's `+<toolchain>`, #1334) and the
+capture script's single `'+<toolchain>'` argument. Nothing else in either file
+changes; Go 1.26.6 observations, the strict `Cargo.lock` binding and every
+import check are unchanged. A predecessor whose toolchain still satisfies the
+candidate derives byte-identically, as the replayed `refresh-a8eda4f7` →
+`refresh-5f5b27a2` pair shows.
+
 ## Automated refresh preparation (#1345)
 
 The mechanical preparation is scripted; no binding is relaxed. Both scripts
