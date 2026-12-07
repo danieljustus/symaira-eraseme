@@ -299,6 +299,18 @@ for Windows after #1281.
   `sha256:df9667f4c7c59a1380a6e1454c94381f138f484406ac78239f1a008d08504e2a`)
   match their GitHub API digests. The import report accepted only the
   documented volatile categories for all 48 records.
+- `refresh-cbb18d50` captures candidate `cbb18d50085e2e6f6011681c5fe44cffa102f425`
+  (hyper 1.13.1 and rcgen 0.14.12, Dependabot #1428) at snapshot
+  `0ae903afd4e23ecac34f4af4dac5bcffc43b6813` (tag
+  `frozen-go-captures/dependency-refresh-cbb18d50`), run `47929788939`;
+  artifacts `16110085519` (macOS arm64,
+  `sha256:756671de52be9a089909027ca34a0e78febca898abc14e677308a243154a2f57`),
+  `16109446742` (Linux amd64,
+  `sha256:42a81027971176d2c4f95c5fd091bd7457cf72f3974f83b613fb60704676acce`)
+  and `16110355290` (Linux arm64,
+  `sha256:8fc5b111d7fe687472541dab66ed27cf55b5de1e36c1fbd5c2d5e379bf202bd2`)
+  match their GitHub API digests. The import report accepted only the
+  documented volatile categories for all 48 records.
 
 ## Capture toolchain generation (#1423)
 

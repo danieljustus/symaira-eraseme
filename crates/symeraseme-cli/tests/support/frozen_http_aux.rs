@@ -25,190 +25,190 @@ pub(crate) const RECORDS: &[(&str, &str, &str, &str, &[u8])] = &[
     (
         "linux/arm64",
         "live_http_disconnect_cancels_and_reaps_host_agent_like_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "4d7e5d4d0c70f2f43b3db82e029321c7b83f519253a397b7a228b0ef0f5fe554",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "1e03c9a6634990ff1ebaf8fd792807de74d91546f2aba5e70c4cd59189df29ab",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/live_http_disconnect_cancels_and_reaps_host_agent_like_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/live_http_disconnect_cancels_and_reaps_host_agent_like_go.json"
         ),
     ),
     (
         "linux/arm64",
         "live_http_disconnect_cancels_provider_request_like_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "12aca887d863e81a36e3c8054773c5f3dfd67b2911d07ca6eb69f357f24266b1",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "b7f3dc4050390f5d220ba19ba11838ac08a1ed1c283f412c7eda53117eb94a39",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/live_http_disconnect_cancels_provider_request_like_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/live_http_disconnect_cancels_provider_request_like_go.json"
         ),
     ),
     (
         "linux/arm64",
         "native_bind_failures_match_checked_out_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "23d82617564418db8b7dfddb00219a06e5e6a08f8fb43b80cd7cb231c757e695",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "78aedefd2bed9c11f7d7e94001a12cf11c4dba7e55d47f087b95c70e178a6eaf",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/native_bind_failures_match_checked_out_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/native_bind_failures_match_checked_out_go.json"
         ),
     ),
     (
         "linux/arm64",
         "obs_text_origin_rejection_matches_go_and_rust_processes",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "119b3e74117f5432ebd6eb77ad1701588cac60a6561f314ea6385162406dc157",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "1094088794a9098801f40c2277055bf5cf9506e7ee162534e7afaee41d66a109",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/obs_text_origin_rejection_matches_go_and_rust_processes.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/obs_text_origin_rejection_matches_go_and_rust_processes.json"
         ),
     ),
     (
         "linux/arm64",
         "occupied_bind_error_matches_go_for_ipv4_and_ipv6",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "6537a3afa85d892025e845f6db8eeb58f9af33c8775f045b8bb348b0860585a3",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "2c996fde03f82914a6e1d152f3229296447ef9fb228a0c0c0942b0ca59f27b50",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/occupied_bind_error_matches_go_for_ipv4_and_ipv6.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/occupied_bind_error_matches_go_for_ipv4_and_ipv6.json"
         ),
     ),
     (
         "linux/arm64",
         "startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "f9b956868d48b2765654de92aa9897cec329a0e410902e4e8b78d7e55af91adb",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "ec3aa41d3e28e9d15a76e966f2740cc24f6922b7405d4958740b3ff74baa6048",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness.json"
         ),
     ),
     (
         "linux/arm64",
         "unavailable_local_address_error_matches_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "7ba3667f0782413acb0b6d64a6d9c556efcd6c260c0fffcb8e869cda8f394c14",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "1ed42fb3acb370d24fc5edc46730815233ab87944f85bdeb9b8f343b0df4b239",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-arm64/unavailable_local_address_error_matches_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-arm64/unavailable_local_address_error_matches_go.json"
         ),
     ),
     (
         "linux/amd64",
         "live_http_disconnect_cancels_and_reaps_host_agent_like_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "e5fd76cae278eaa3304560dc80e58dedc14be89052cbd510c85755d878f49c4f",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "3983579beb180e8583a2a9c8be2bd625dde3f0b16dfe21c46a2bf770495e3f4d",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/live_http_disconnect_cancels_and_reaps_host_agent_like_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/live_http_disconnect_cancels_and_reaps_host_agent_like_go.json"
         ),
     ),
     (
         "linux/amd64",
         "live_http_disconnect_cancels_provider_request_like_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "ee6f38e0e7e7571021bed1c6ffd294477898d643921f56d220e1f5dadfd6d194",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "cf745ad89eee79b98f5c454601ca3fa52ebdecabd61aa54975a57414bf1bb7d6",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/live_http_disconnect_cancels_provider_request_like_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/live_http_disconnect_cancels_provider_request_like_go.json"
         ),
     ),
     (
         "linux/amd64",
         "native_bind_failures_match_checked_out_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "3737290cae4eca437f6607ada1a56c0ae5a1fa072beb7711e6951bf2b0505d23",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "c9afe016e023851b65cf79e7ef8304c9a86b41847970761fa0b31718e4ef26ab",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/native_bind_failures_match_checked_out_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/native_bind_failures_match_checked_out_go.json"
         ),
     ),
     (
         "linux/amd64",
         "obs_text_origin_rejection_matches_go_and_rust_processes",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "7bd48b7196d64f7f94f1bd22ddac4e274d5fb598d1dc1d061dcaa22269fbb305",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "71834d96ac4b92d9fe2a7031c64265f111b7b710a6b7486474898fce6bccbf8f",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/obs_text_origin_rejection_matches_go_and_rust_processes.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/obs_text_origin_rejection_matches_go_and_rust_processes.json"
         ),
     ),
     (
         "linux/amd64",
         "occupied_bind_error_matches_go_for_ipv4_and_ipv6",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "4d0c12a60155723499a9dbc8c28ac6be3e0677aeb4b63a1bd8368282c16907b0",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "9629ed6111058d213be74c3ec5403c46f36b1aba917abc4a8ea66cf7906f7ae1",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/occupied_bind_error_matches_go_for_ipv4_and_ipv6.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/occupied_bind_error_matches_go_for_ipv4_and_ipv6.json"
         ),
     ),
     (
         "linux/amd64",
         "startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "659080d41b78a03ce9e1a86a4d21b3e9f9dea06affe88d4f1093dba53092c9ba",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "2d4da2df17fd1976dc4193f19c4d88ab326f38c493897930c63aa6720da67100",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness.json"
         ),
     ),
     (
         "linux/amd64",
         "unavailable_local_address_error_matches_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "81abd2a933d3fc2687eee3f440d8e0adbc6072fc01a51d546bd69fc0fabfcd71",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "2e6c5acacaeddb166f9403332d9bd0aa6dc197e32bebaa51c7f765d80b978f11",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/linux-amd64/unavailable_local_address_error_matches_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/linux-amd64/unavailable_local_address_error_matches_go.json"
         ),
     ),
     (
         "darwin/arm64",
         "live_http_disconnect_cancels_and_reaps_host_agent_like_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "cdd676e2dfd0582c11d2ba513fb2f00e78d5c7ab0d6da4e836588ba98c5810bb",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "5cbd71f33327aef75977447e4fb4ff6805ad50a44e5dbaa74fdcec39a2d3529d",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/live_http_disconnect_cancels_and_reaps_host_agent_like_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/live_http_disconnect_cancels_and_reaps_host_agent_like_go.json"
         ),
     ),
     (
         "darwin/arm64",
         "live_http_disconnect_cancels_provider_request_like_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "765b1d8fe03a9a37028c28ab27d03cfa1c7213f1b84a5110234c1f0989298fa1",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "0d32cbd4e51fcaf175eb08fb67b45fa975b6448fb153d1b60f2d1534b9da8e0c",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/live_http_disconnect_cancels_provider_request_like_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/live_http_disconnect_cancels_provider_request_like_go.json"
         ),
     ),
     (
         "darwin/arm64",
         "native_bind_failures_match_checked_out_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "99569a9263c21e24af7867c23ae596e8a6f598d51849af215b174bb873c5bada",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "9b4872ffb7931e4e40f88b5deb9432ee7fda48892690bb5d73af00a91375db3b",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/native_bind_failures_match_checked_out_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/native_bind_failures_match_checked_out_go.json"
         ),
     ),
     (
         "darwin/arm64",
         "obs_text_origin_rejection_matches_go_and_rust_processes",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "d57406dbe8bd50f32d68dd43d395f1828273cf1dde9eb91a31ba5d982cbbbaea",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "817f450037b8b602c4d8640258488e57a110beb593afefcefa6239ca2ec03314",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/obs_text_origin_rejection_matches_go_and_rust_processes.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/obs_text_origin_rejection_matches_go_and_rust_processes.json"
         ),
     ),
     (
         "darwin/arm64",
         "occupied_bind_error_matches_go_for_ipv4_and_ipv6",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "d1e4ab1a9e317a9edf72e4e5a4d7084d50d12997b371889a273315c0929c2a7a",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "25ebe4b3a92743b69471aec081c4692953d4740cbcc4e4707eac898f37eb4599",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/occupied_bind_error_matches_go_for_ipv4_and_ipv6.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/occupied_bind_error_matches_go_for_ipv4_and_ipv6.json"
         ),
     ),
     (
         "darwin/arm64",
         "startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "ae6f16abf3f0a7ec855f90cf1e62e70d98eaa56f6afee0acd83a61917005811d",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "8e20a56dae7f7e4a698aa13e658ae273cab666272bef7b2ef8a6050e596a3c0b",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/startup_handoff_reselects_a_stolen_candidate_and_rejects_stale_readiness.json"
         ),
     ),
     (
         "darwin/arm64",
         "unavailable_local_address_error_matches_go",
-        "16c49f3ecae7ecb233265be77eeb376449c6f930",
-        "f920a2ec565dcefec7197830aa6950f0cbc34bb74bff07aae71d829295afd747",
+        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
+        "14e8614abea292db410df1fe374bfdd357f85ab4bd75b0a63b6f7e70da04ca25",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-aux/darwin-arm64/unavailable_local_address_error_matches_go.json"
+            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/http-aux/darwin-arm64/unavailable_local_address_error_matches_go.json"
         ),
     ),
 ];
