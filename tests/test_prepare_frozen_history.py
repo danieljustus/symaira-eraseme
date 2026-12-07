@@ -43,9 +43,10 @@ class FrozenHistoryPreparation(unittest.TestCase):
             'e0a4c294542b09f53ef8e8b7cd1585c574a8c365',
             'f5d1c740e71727e855fd34aee645d673c96a07ab',
             '4bfe4efc11bd7e45c83707463302ba95f0d1da77',
+            'ca2932aca9dffaceda4aeaf2b70b60e82a92dc18',
         }
         self.assertEqual(set(HISTORY.REVISIONS), required | set(stdio) | historical)
-        self.assertEqual(len(HISTORY.REVISIONS), 18)
+        self.assertEqual(len(HISTORY.REVISIONS), 19)
         self.assertEqual(len(HISTORY.REVISIONS), len(set(HISTORY.REVISIONS)))
         for revision in HISTORY.REVISIONS:
             self.assertRegex(revision, r'^[0-9a-f]{40}$')
