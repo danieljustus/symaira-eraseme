@@ -287,6 +287,18 @@ for Windows after #1281.
   match their GitHub API digests. It is the first snapshot of the 1.100.1
   capture toolchain generation (#1423). The import report accepted only the
   documented volatile categories for all 48 records.
+- `refresh-98bbc187` captures candidate `98bbc1870e89f0a1bb3313ea1caf50d013984e1a`
+  (CoreKit crates v0.31.0 and rcgen 0.14.11) at snapshot
+  `16c49f3ecae7ecb233265be77eeb376449c6f930` (tag
+  `frozen-go-captures/dependency-refresh-98bbc187`), run `47882380677`;
+  artifacts `16097181137` (macOS arm64,
+  `sha256:d121779d77eacf3c5b84d70d945bc8833f157c57861009fc03c2af494621af97`),
+  `16089305354` (Linux amd64,
+  `sha256:80de26571c9aace46088277ce7c0cb4681a08f3ed1ec261b6361c3990a60a34e`)
+  and `16086859714` (Linux arm64,
+  `sha256:df9667f4c7c59a1380a6e1454c94381f138f484406ac78239f1a008d08504e2a`)
+  match their GitHub API digests. The import report accepted only the
+  documented volatile categories for all 48 records.
 
 ## Capture toolchain generation (#1423)
 

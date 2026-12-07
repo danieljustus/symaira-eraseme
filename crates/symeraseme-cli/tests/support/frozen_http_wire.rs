@@ -13,26 +13,26 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const RECORDS: &[(&str, &str, &str, &[u8])] = &[
     (
         "darwin/arm64",
-        "fb48b22b640c120037f8cf688f5ec49f91dee910",
-        "55827666819b57e2257192d7e7a5a64c943acf1a9640e176106e4b5260313c29",
+        "16c49f3ecae7ecb233265be77eeb376449c6f930",
+        "7b3380225481e6850c1ba407c0e1e37a3692b0a485234891863221c81707d68d",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-f10876af/http-wire/darwin-arm64/wire.json"
+            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-wire/darwin-arm64/wire.json"
         ),
     ),
     (
         "linux/amd64",
-        "fb48b22b640c120037f8cf688f5ec49f91dee910",
-        "011e5cc531b118f4cffc762c270a2d15544347110192816ee292b3ced3bc432a",
+        "16c49f3ecae7ecb233265be77eeb376449c6f930",
+        "6a4b42d0b9716394b5583463066997559901928210438abfea61a44bab34d860",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-f10876af/http-wire/linux-amd64/wire.json"
+            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-wire/linux-amd64/wire.json"
         ),
     ),
     (
         "linux/arm64",
-        "fb48b22b640c120037f8cf688f5ec49f91dee910",
-        "78dee8bf19935a28ca42d8bc5e72d746ceef7705c60ec0d51fca4857a1e71253",
+        "16c49f3ecae7ecb233265be77eeb376449c6f930",
+        "0da85ba491c59afb0aed29934370cfbbac5479410182ad74db4075069dc30eae",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-f10876af/http-wire/linux-arm64/wire.json"
+            "../../../../tests/fixtures/go-frozen/refresh-98bbc187/http-wire/linux-arm64/wire.json"
         ),
     ),
 ];
