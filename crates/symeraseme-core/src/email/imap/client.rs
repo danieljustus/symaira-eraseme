@@ -121,7 +121,7 @@ fn make_tls_config(root_store: Option<RootCertStore>) -> Result<ClientConfig, St
     };
     // The provider is named explicitly: relying on rustls' process-level
     // auto-detection makes the build's feature unification load-bearing.
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .map_err(|e| format!("{}: TLS configuration failed: {}", ERR_IMAP, e))?

@@ -69,7 +69,7 @@ fn tls_material() -> (Arc<ServerConfig>, RootCertStore) {
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(
         certified.signing_key.serialize_der(),
     ));
-    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let config = ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .expect("protocol versions")
@@ -368,7 +368,7 @@ fn the_default_platform_root_store_trusts_a_configured_platform_root() {
         let key_path = std::env::var("SYMERASEME_IMAP_TEST_KEY").expect("server key path");
         let cert = CertificateDer::from_pem_file(cert_path).expect("server cert parses");
         let key = PrivateKeyDer::from_pem_file(key_path).expect("server key parses");
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
         let config = ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("protocol versions")

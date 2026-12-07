@@ -388,7 +388,7 @@ fn serve(cert: &Path, key: &Path) -> (String, thread::JoinHandle<Vec<u8>>) {
 fn server_config(cert: &Path, key: &Path) -> ServerConfig {
     let cert = CertificateDer::from_pem_file(cert).unwrap();
     let key = PrivateKeyDer::from_pem_file(key).unwrap();
-    ServerConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+    ServerConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()
         .with_no_client_auth()
