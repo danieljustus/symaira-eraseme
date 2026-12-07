@@ -54,11 +54,12 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.19.0'
+          node-version: '24.23.0'
       - name: Build pinned official conformance CLI
         working-directory: official-conformance
         shell: bash
         run: |
+          echo "Node.js runtime: $(node --version)"
           npm ci --ignore-scripts --no-audit --no-fund
           npm run build
       - name: Build actual Rust product
