@@ -2,6 +2,35 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.25.0] - 2026-12-08
+
+### Added
+
+- App updates from Settings: the Updates section shows the installed version,
+  an opt-in Check on Launch toggle (off by default) and Check Now. For a newer
+  release it offers Install and Relaunch, Skip This Version and the release
+  notes. Installing downloads the release DMG, verifies the keyless cosign
+  signature of `checksums.txt` and the DMG's SHA-256 against it, then replaces
+  the app in `/Applications` and relaunches. A Homebrew-managed copy is never
+  replaced in place and shows a `brew upgrade` hint instead (#1419).
+
+### Changed
+
+- IMAP and SMTP connections use the aws-lc-rs rustls provider with
+  post-quantum key exchange preferred, and rustls is updated to 0.23.48. No new
+  crate enters the build; certificates are unchanged (#1420).
+- The macOS app and the Rust crates use Symaira CoreKit 0.31.0, which passes
+  `verify-blob` to the cosign CLI so the update signature check works.
+- hyper is updated to 1.13.1 and rcgen to 0.14.12.
+
+### Security
+
+- serde_json is updated to 1.0.157 for RUSTSEC-2026-0650 (stack overflow when
+  parsing a `Value` from untrusted input) and RUSTSEC-2026-0649 (a `RawValue`
+  deserialized from a map skipped JSON validation) (#1422).
+- MCP HTTP conformance in CI runs on Node.js 24.23.0, which includes the
+  November 2026 security release of the 24.x line (#1421).
+
 ## [v0.24.0] - 2026-12-04
 
 ### Added
