@@ -14,55 +14,55 @@ const RECORDS: &[(&str, &str, &str, &str, &[u8])] = &[
     (
         "darwin/arm64",
         "campaign",
-        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
-        "817ec3f066a900d5dba112953a90d6ec3063409713e4c29161cd94df8aa0356f",
+        "c116cabf4a41c71cd28048dd940f9ac422073ecf",
+        "844ed876e86b4485119b02594b5a50aafec01352db082c29d10aa0ca9be6766d",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/smtp/darwin-arm64/campaign.json"
+            "../../../../tests/fixtures/go-frozen/refresh-41043aff/smtp/darwin-arm64/campaign.json"
         ),
     ),
     (
         "darwin/arm64",
         "transport",
-        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
-        "bd70197a193f908075844e216da6e259e417908569a2647b13757b81d8d270de",
+        "c116cabf4a41c71cd28048dd940f9ac422073ecf",
+        "674882632e07395bde1188ad43c3ee8961b2708fbbcc4ce98fefccafc098186a",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/smtp/darwin-arm64/transport.json"
+            "../../../../tests/fixtures/go-frozen/refresh-41043aff/smtp/darwin-arm64/transport.json"
         ),
     ),
     (
         "linux/amd64",
         "campaign",
-        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
-        "fc1dfb31bd3cb5c22802e8391b5a7504635c3978e1c05850c886ed3967ae8b43",
+        "c116cabf4a41c71cd28048dd940f9ac422073ecf",
+        "d7c8cc4d8b74c25dc969b438d740f267c76bd182c550d350cd43f6e6df215730",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/smtp/linux-amd64/campaign.json"
+            "../../../../tests/fixtures/go-frozen/refresh-41043aff/smtp/linux-amd64/campaign.json"
         ),
     ),
     (
         "linux/amd64",
         "transport",
-        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
-        "b89382d61f8b985dcbb9b5d1ebb70b5c4b584bc2def4a2e6ee7209e6c61c7eb4",
+        "c116cabf4a41c71cd28048dd940f9ac422073ecf",
+        "4a5b1d8bdec8edb646cd618500cbdf1c7a2370efd24ee4563abe21640202a4cb",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/smtp/linux-amd64/transport.json"
+            "../../../../tests/fixtures/go-frozen/refresh-41043aff/smtp/linux-amd64/transport.json"
         ),
     ),
     (
         "linux/arm64",
         "campaign",
-        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
-        "1bc6f21b70a4be79133aed28db71660207e49b840fd57ea20237f2da3dc29747",
+        "c116cabf4a41c71cd28048dd940f9ac422073ecf",
+        "d65c98d6527170f98731975cf04c3de3d0ef5f46665ac2d46109a634150e0f94",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/smtp/linux-arm64/campaign.json"
+            "../../../../tests/fixtures/go-frozen/refresh-41043aff/smtp/linux-arm64/campaign.json"
         ),
     ),
     (
         "linux/arm64",
         "transport",
-        "0ae903afd4e23ecac34f4af4dac5bcffc43b6813",
-        "d73369140cb386315bd2cd975838cd453e5b68a6579c6c1fd7c7942148b24d7e",
+        "c116cabf4a41c71cd28048dd940f9ac422073ecf",
+        "8497c90528f8d2d533fcf9cfeccd4be31c23c3232fb85c91c0fec193210fce56",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-cbb18d50/smtp/linux-arm64/transport.json"
+            "../../../../tests/fixtures/go-frozen/refresh-41043aff/smtp/linux-arm64/transport.json"
         ),
     ),
 ];
