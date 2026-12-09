@@ -311,6 +311,22 @@ for Windows after #1281.
   `sha256:8fc5b111d7fe687472541dab66ed27cf55b5de1e36c1fbd5c2d5e379bf202bd2`)
   match their GitHub API digests. The import report accepted only the
   documented volatile categories for all 48 records.
+- `refresh-41043aff` captures candidate `41043aff737720d66daebc819d736a7b8e63e922`
+  (CoreKit crates v0.31.2 and serde 1.0.230 for the withdrawn 1.0.229) at
+  snapshot `c116cabf4a41c71cd28048dd940f9ac422073ecf` (tag
+  `frozen-go-captures/dependency-refresh-41043aff`), run `48295014273`;
+  artifacts `16280676148` (macOS arm64,
+  `sha256:8b8e445e148529bdbf899e7767c9811c88c31f3d0b1b63d766b33a56d6197856`),
+  `16280250279` (Linux amd64,
+  `sha256:c1bbe29c5be501e1d150f4fc4eec83c76102c428ccea33f259a8d1f1cc5a9197`)
+  and `16280585980` (Linux arm64,
+  `sha256:6cfbffde127300fae3508e89a9c0244318cb71cdf7ac35020a411772cd747add`)
+  match their GitHub API digests. The import report accepted only the
+  documented volatile categories for all 48 records; the independent review
+  found zero residual differences after masking source revision (including the
+  embedded Go pseudo-version and `vcs.*`), the `Cargo.lock` digest, temporary
+  build paths, HTTP `Date` headers and their raw-response bytes, ephemeral SMTP
+  ports and their stdin bytes, elapsed times and the five-provider map order.
 
 ## Capture toolchain generation (#1423)
 
