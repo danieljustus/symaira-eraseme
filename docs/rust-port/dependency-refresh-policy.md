@@ -411,3 +411,9 @@ merge, publish a release or change an assertion.
    integrated candidate. Tests replay both tools against the genuine
    `refresh-a8eda4f7` → `refresh-5f5b27a2` pair and assert that the committed
    fixture and reader bytes are reproduced exactly.
+4. The importer does not touch `scripts/prepare-frozen-history.py`. In the
+   same commit, append the new snapshot SHA to its `REVISIONS`, move the
+   predecessor snapshot into the `historical` set of
+   `tests/test_prepare_frozen_history.py` and raise the expected revision
+   count by one. Otherwise a fresh CI checkout cannot fetch the snapshot the
+   readers now pin, and that test fails.
