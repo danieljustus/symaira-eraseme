@@ -124,8 +124,8 @@ jobs:
       - name: Audit dependencies
         shell: bash
         run: |
-          cargo +"$RUST_TOOLCHAIN" audit --file Cargo.lock
-          cargo +"$RUST_TOOLCHAIN" audit --file fuzz/Cargo.lock
+          cargo +"$RUST_TOOLCHAIN" audit --deny yanked --file Cargo.lock
+          cargo +"$RUST_TOOLCHAIN" audit --deny yanked --file fuzz/Cargo.lock
 
       - name: Enforce dependency policy
         shell: bash

@@ -174,8 +174,8 @@ jobs:
           cargo +1.100.1 install cargo-audit --version 0.22.2 --locked
       - name: Audit Rust dependencies
         run: |
-          cargo +1.100.1 audit --file Cargo.lock
-          cargo +1.100.1 audit --file fuzz/Cargo.lock
+          cargo +1.100.1 audit --deny yanked --file Cargo.lock
+          cargo +1.100.1 audit --deny yanked --file fuzz/Cargo.lock
 
   secrets-scan:
     name: secrets-scan
