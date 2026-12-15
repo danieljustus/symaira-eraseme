@@ -327,6 +327,20 @@ for Windows after #1281.
   embedded Go pseudo-version and `vcs.*`), the `Cargo.lock` digest, temporary
   build paths, HTTP `Date` headers and their raw-response bytes, ephemeral SMTP
   ports and their stdin bytes, elapsed times and the five-provider map order.
+- `refresh-2c4e0ca8` captures candidate `2c4e0ca8cf4692640db09b3b82e2038662ecb6c6`
+  (CoreKit crates v0.31.3 from Dependabot #1439, the cargo minor-patch group
+  from #1442 and pin-project-lite 0.2.19 for the yanked 0.2.17, #1432) at
+  snapshot `b3c3b01e94e3beec53213adc78c02dc6afae0f42` (tag
+  `frozen-go-captures/dependency-refresh-2c4e0ca8`), run `49648369716`; the
+  macOS job of attempt 1 was not acquired by a hosted runner and attempt 2
+  captured it. Artifacts `16935057111` (macOS arm64,
+  `sha256:69b85a8994920e18997f910229ab660f3f7492b8a7e421794d5a9578c26b9398`),
+  `16930839995` (Linux amd64,
+  `sha256:7f8ec6a8fb3dabd372ac5804aca6c089f4c4cb57d3daafa69d3a2d1e3f953006`)
+  and `16930622896` (Linux arm64,
+  `sha256:57827a03be0454480cbb88eb134be27f65ae77caf67c97e764fdfd338ad06059`)
+  match their GitHub API digests. The import report accepted only the
+  documented volatile categories for all 48 records.
 
 ## Capture toolchain generation (#1423)
 
