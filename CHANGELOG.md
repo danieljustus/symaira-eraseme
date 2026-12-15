@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.25.1] - 2026-12-16
+
+### Changed
+
+- The macOS app and the Rust crates use Symaira CoreKit 0.31.3 (#1433, #1437,
+  #1439).
+- rustls is updated to 0.23.49, hyper-util to 0.1.22, tar to 0.4.47 and rand
+  to 0.10.5 (#1442).
+- CI fails when a lockfile pins a yanked crate: `cargo audit` runs with
+  `--deny yanked` (#1432).
+
+### Fixed
+
+- serde is updated to 1.0.230 and pin-project-lite to 0.2.19; serde 1.0.229
+  and pin-project-lite 0.2.17 were yanked from crates.io (#1431, #1432).
+
+### Security
+
+- MCP HTTP conformance in CI runs on Node.js 24.24.0, the December 2026
+  security release of the 24.x line (#1436).
+
 ## [v0.25.0] - 2026-12-08
 
 ### Added
