@@ -151,13 +151,13 @@ fn validate_site(site: &SiteDefinition) -> Result<(), String> {
             site.id
         ));
     }
-    if let Some(marker) = &site.missing_marker {
-        if marker.is_empty() || marker.len() > 256 {
-            return Err(format!(
-                "site {:?} missing_marker must be 1 to 256 bytes",
-                site.id
-            ));
-        }
+    if let Some(marker) = &site.missing_marker
+        && (marker.is_empty() || marker.len() > 256)
+    {
+        return Err(format!(
+            "site {:?} missing_marker must be 1 to 256 bytes",
+            site.id
+        ));
     }
     if site.timeout_ms == 0 || site.timeout_ms > 30_000 {
         return Err(format!(

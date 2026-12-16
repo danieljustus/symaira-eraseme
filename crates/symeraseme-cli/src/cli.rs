@@ -3257,8 +3257,9 @@ mod tests {
     fn actual_clap_tree_matches_frozen_inventory() {
         let command = clap_surface();
         // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297),
-        // `manual-tasks send` (#1375) and `requests record-sent` (#1392).
-        assert_eq!(count_commands(&command), 51 + 3 + 29);
+        // `manual-tasks send` (#1375), `requests record-sent` (#1392) and the
+        // opt-in `footprint scan` (#1460).
+        assert_eq!(count_commands(&command), 51 + 4 + 29);
         assert_eq!(command.get_subcommands().count(), 33);
         let serve = command
             .get_subcommands()

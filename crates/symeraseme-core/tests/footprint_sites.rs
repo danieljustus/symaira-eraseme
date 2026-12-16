@@ -81,7 +81,7 @@ fn recorded_responses_reproduce_hits_and_misses_for_every_curated_site() {
         let name = site["site"].as_str().unwrap();
         for request in site["requests"].as_array().unwrap() {
             let username = request["username"].as_str().unwrap().to_owned();
-            let outcome = scan_with_transport(&[username.clone()], &recorded).unwrap();
+            let outcome = scan_with_transport(std::slice::from_ref(&username), &recorded).unwrap();
             let result = outcome
                 .results
                 .iter()
@@ -150,7 +150,7 @@ fn scan_concurrency_is_bounded_to_four() {
     assert_eq!(outcome.hits.len(), 0);
     assert_eq!(outcome.results.len(), 16);
     let max = transport.maximum.load(Ordering::SeqCst);
-    assert!(max >= 2 && max <= 4, "observed concurrency {max}");
+    assert!((2..=4).contains(&max), "observed concurrency {max}");
 }
 
 #[test]
