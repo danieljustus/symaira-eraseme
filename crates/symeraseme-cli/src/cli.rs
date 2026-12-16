@@ -1,5 +1,8 @@
 //! Clap-compatible command surface, Cobra-compatible help, and handlers.
 
+mod footprint;
+mod monitor;
+
 use crate::command_surface::{self, CommandSpec, FlagSpec};
 use crate::mcp::handler::{ContractHandler, ToolHandler};
 use crate::text_render;
@@ -58,7 +61,7 @@ pub enum Outcome {
 /// and Cobra format help and parse errors differently.
 pub fn clap_surface() -> clap::Command {
     let specs = command_surface::all();
-    debug_assert_eq!(crate::commands::all_groups().len(), 31);
+    debug_assert_eq!(crate::commands::all_groups().len(), 33);
     build_command(&specs, &[])
 }
 
@@ -152,6 +155,8 @@ fn clap_arg(flag: &FlagSpec, path: &str, _shorthand: Option<char>) -> clap::Arg 
             .default_missing_value("true")
             .num_args(0..=1)
             .require_equals(true);
+    } else if flag.kind == "true|false" {
+        arg = arg.value_parser(["true", "false"]);
     } else {
         arg = arg.allow_hyphen_values(true);
     }
@@ -304,6 +309,9 @@ fn parse(specs: &[CommandSpec], args: &[String]) -> Result<Parsed, String> {
                         .cloned()
                         .ok_or_else(|| format!("flag needs an argument: --{name}\n"))?
                 };
+                if flag.kind == "true|false" && value != "true" && value != "false" {
+                    return Err(format!("invalid argument '{value}' for '--{name}'\n"));
+                }
                 if path == ["poll-inbox"]
                     && matches!(name, "port" | "since" | "since-days")
                     && let Err(error) = value.parse::<i64>()
@@ -705,6 +713,29 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
         "run-web-form" => run_web_form_command(parsed),
         "auto-confirm" => auto_confirm_command(parsed),
         "migrate" => migrate_command(parsed),
+        "footprint overview" => footprint::overview(parsed),
+        "footprint profiles list" => footprint::profiles_list(parsed),
+        "footprint profiles add" => footprint::profiles_add(parsed),
+        "footprint profiles confirm" => footprint::profiles_confirm(parsed),
+        "footprint profiles dismiss" => footprint::profiles_dismiss(parsed),
+        "footprint timeline" => footprint::timeline(parsed),
+        "footprint score" => footprint::score(parsed),
+        "footprint plan" => footprint::plan(parsed),
+        "footprint report" => footprint::report(parsed),
+        "footprint import google-takeout" => footprint::import_google_takeout(parsed),
+        "monitor assets list" => monitor::assets_list(parsed),
+        "monitor assets add" => monitor::assets_add(parsed),
+        "monitor assets remove" => monitor::assets_remove(parsed),
+        "monitor assets enable" => monitor::assets_enable(parsed),
+        "monitor assets disable" => monitor::assets_disable(parsed),
+        "monitor assets set-primary" => monitor::assets_set_primary(parsed),
+        "monitor settings" => monitor::settings(parsed),
+        "monitor check" => monitor::check(parsed),
+        "monitor alerts list" => monitor::alerts_list(parsed),
+        "monitor alerts show" => monitor::alerts_show(parsed),
+        "monitor alerts resolve" => monitor::alerts_resolve(parsed),
+        "monitor alerts reopen" => monitor::alerts_reopen(parsed),
+        "monitor alerts fix" => monitor::alerts_fix(parsed),
         _ => deferred(&path),
     }
 }
@@ -2343,8 +2374,84 @@ fn plan_tick(parsed: &Parsed) -> Outcome {
         } else {
             deadlines::apply_tick(store, &actions, now)
         };
+        let configured = match symeraseme_core::monitor::configured(store) {
+            Ok(configured) => configured,
+            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        };
+        if !configured {
+            if format == "json" {
+                return match tick_actions_json(&actions, dry_run, &applied) {
+                    Ok(bytes) => Outcome::Stdout(bytes),
+                    Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
+                };
+            }
+            let mut text = format!("tick complete: {} action(s)\n", actions.len());
+            for outcome in &applied {
+                text.push_str(&tick_outcome_line(outcome));
+            }
+            return Outcome::Stdout(text.into_bytes());
+        }
+        let emails = match monitor::profile_emails() {
+            Ok(emails) => emails,
+            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        };
+        let monitor = match symeraseme_core::monitor::Monitor::open(store, &emails) {
+            Ok(monitor) => monitor,
+            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        };
+        let settings = match monitor.settings() {
+            Ok(settings) => settings,
+            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        };
+        let now_unix = now.unix_timestamp();
+        let mut check_result = match monitor.check(now_unix, dry_run, true) {
+            Ok(result) => result,
+            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        };
+        let mut monthly = None;
+        if settings.monthly && !dry_run {
+            let alerts = match monitor.alerts("", "date") {
+                Ok(payload) => payload["alerts"].as_array().cloned().unwrap_or_default(),
+                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+            };
+            let result = match symeraseme_core::footprint::execute(
+                store,
+                "monthly",
+                &json!({}),
+                &alerts,
+                now_unix,
+            ) {
+                Ok(result) => result,
+                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+            };
+            if result["changed"].as_bool().unwrap_or(false)
+                && let Err(error) = monitor.notify(&format!("footprint:{now_unix}"), "footprint")
+            {
+                return Outcome::Stderr(format!("{error}\n").into_bytes());
+            }
+            monthly = Some(result);
+        }
+        let sent = if dry_run {
+            0
+        } else {
+            match monitor::deliver_pending_notifications(store, &monitor, parsed, now_unix, &emails)
+            {
+                Ok(sent) => sent,
+                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+            }
+        };
+        if let Some(object) = check_result.as_object_mut() {
+            object.insert("notifications_sent".to_owned(), json!(sent));
+        }
         if format == "json" {
-            return match tick_actions_json(&actions, dry_run, &applied) {
+            let mut payload = tick_actions_value(&actions, dry_run, &applied);
+            if let Some(object) = payload.as_object_mut() {
+                object.insert("monitoring".to_owned(), check_result);
+                if let Some(monthly) = monthly {
+                    object.insert("footprint".to_owned(), monthly);
+                }
+            }
+            return match json_line(&payload) {
                 Ok(bytes) => Outcome::Stdout(bytes),
                 Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
             };
@@ -2352,6 +2459,26 @@ fn plan_tick(parsed: &Parsed) -> Outcome {
         let mut text = format!("tick complete: {} action(s)\n", actions.len());
         for outcome in &applied {
             text.push_str(&tick_outcome_line(outcome));
+        }
+        text.push_str(&monitor::render_check(&check_result));
+        text.push('\n');
+        if let Some(monthly) = monthly {
+            if monthly["baseline"].as_bool().unwrap_or(false) {
+                text.push_str("footprint monthly: baseline captured\n");
+            } else if monthly["changed"].as_bool().unwrap_or(false) {
+                text.push_str(&format!(
+                    "footprint monthly: {} new profile(s), score change {:+}\n",
+                    monthly["new_profiles"]
+                        .as_array()
+                        .map(Vec::len)
+                        .unwrap_or(0),
+                    monthly["score_change"].as_i64().unwrap_or(0)
+                ));
+            } else if monthly["skipped"].as_bool().unwrap_or(false) {
+                text.push_str("footprint monthly: interval not elapsed\n");
+            } else {
+                text.push_str("footprint monthly: no changes\n");
+            }
         }
         Outcome::Stdout(text.into_bytes())
     })
@@ -2372,11 +2499,7 @@ fn tick_outcome_line(outcome: &TickOutcome) -> String {
     }
 }
 
-fn tick_actions_json(
-    actions: &[TickAction],
-    dry_run: bool,
-    applied: &[TickOutcome],
-) -> Result<Vec<u8>, serde_json::Error> {
+fn tick_actions_value(actions: &[TickAction], dry_run: bool, applied: &[TickOutcome]) -> Value {
     // Go's outer map sorts keys, while Action is a struct and retains its
     // declared capitalized field order. Its Payload is a sorted Go map.
     let actions = if actions.is_empty() {
@@ -2402,17 +2525,32 @@ fn tick_actions_json(
         )
     };
     if applied.is_empty() {
-        return json_line(&json!({"actions": actions, "dry_run": dry_run, "success": true}));
+        return json!({"actions": actions, "dry_run": dry_run, "success": true});
     }
-    json_line(&json!({
+    json!({
         "actions": actions,
         "applied": applied,
         "dry_run": dry_run,
         "success": true,
-    }))
+    })
+}
+
+fn tick_actions_json(
+    actions: &[TickAction],
+    dry_run: bool,
+    applied: &[TickOutcome],
+) -> Result<Vec<u8>, serde_json::Error> {
+    json_line(&tick_actions_value(actions, dry_run, applied))
 }
 
 fn output_format(parsed: &Parsed) -> Result<&str, Outcome> {
+    if parsed
+        .flags
+        .get("json")
+        .is_some_and(|value| value == "true")
+    {
+        return Ok("json");
+    }
     let format = parsed
         .flags
         .get("output")
@@ -3119,8 +3257,8 @@ mod tests {
         let command = clap_surface();
         // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297),
         // `manual-tasks send` (#1375) and `requests record-sent` (#1392).
-        assert_eq!(count_commands(&command), 51 + 3);
-        assert_eq!(command.get_subcommands().count(), 31);
+        assert_eq!(count_commands(&command), 51 + 3 + 29);
+        assert_eq!(command.get_subcommands().count(), 33);
         let serve = command
             .get_subcommands()
             .find(|child| child.get_name() == "serve")

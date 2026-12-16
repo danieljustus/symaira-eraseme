@@ -35,7 +35,7 @@ pub fn is_repeatable_flag(path: &str, name: &str) -> bool {
 }
 
 pub fn all() -> Vec<CommandSpec> {
-    vec![
+    let mut specs = vec![
         CommandSpec {
             path: "",
             use_line: "symeraseme",
@@ -1436,6 +1436,463 @@ pub fn all() -> Vec<CommandSpec> {
                 usage: "print the versionkit handshake payload (JSON)",
             }],
         },
+    ];
+    specs.extend(extra_specs());
+    specs.sort_by_key(|spec| spec.path);
+    specs
+}
+
+const FOOTPRINT_HELP: &str = "Build a local, offline digital footprint inventory from profiles, breach alerts, locations and activities. Nothing is discovered or looked up online, and no language model is called unless a local summary is explicitly requested.";
+
+macro_rules! flag {
+    ($name:literal, $kind:literal, $default:literal, $usage:literal) => {
+        FlagSpec {
+            name: $name,
+            kind: $kind,
+            default: $default,
+            usage: $usage,
+        }
+    };
+}
+
+macro_rules! json_flag {
+    () => {
+        flag!("json", "bool", "false", "print JSON output")
+    };
+}
+
+macro_rules! command {
+    ($path:literal, $use_line:literal, $short:literal, $long:expr, $positionals:expr, $flags:expr) => {
+        CommandSpec {
+            path: $path,
+            use_line: $use_line,
+            short: $short,
+            long: $long,
+            hidden: false,
+            args_required: false,
+            positionals: $positionals,
+            flags: $flags,
+        }
+    };
+}
+
+fn extra_specs() -> Vec<CommandSpec> {
+    vec![
+        command!(
+            "footprint",
+            "footprint",
+            "Local digital footprint commands",
+            FOOTPRINT_HELP,
+            &[],
+            &[]
+        ),
+        command!(
+            "footprint overview",
+            "overview",
+            "Show the redacted footprint overview",
+            "Return the local footprint score, summary, top risks, profiles, timeline, locations and plan. The overview is always redacted and never calls a language model.",
+            &[],
+            &[json_flag!()]
+        ),
+        command!(
+            "footprint profiles",
+            "profiles",
+            "footprint profile commands",
+            "Manage explicitly recorded footprint profiles. Profiles are local review results, not automatic online discovery.",
+            &[],
+            &[]
+        ),
+        command!(
+            "footprint profiles list",
+            "list",
+            "List footprint profiles",
+            "",
+            &[],
+            &[
+                flag!("state", "string", "", "filter by profile state"),
+                flag!(
+                    "include-dismissed",
+                    "bool",
+                    "false",
+                    "include dismissed profiles"
+                ),
+                flag!("detail", "bool", "false", "include full profile detail"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint profiles add",
+            "add [PLATFORM] [USERNAME]",
+            "Add a footprint profile",
+            "Record a profile explicitly entered or confirmed by the user. Optional flags include --category, --source, --state, --url, --id, --public-name, --public-photo-url, --display-name, --public-profile-url, location coordinates, and JSON activity entries.",
+            &["PLATFORM", "USERNAME"],
+            &[
+                flag!("platform", "string", "", "profile platform"),
+                flag!("category", "string", "", "profile category"),
+                flag!("username", "string", "", "profile username"),
+                flag!("url", "string", "", "profile URL"),
+                flag!("source", "string", "user", "profile source"),
+                flag!("state", "string", "likely_account", "profile state"),
+                flag!("id", "string", "", "stable profile id"),
+                flag!("public-name", "string", "", "public display name"),
+                flag!("public-photo-url", "string", "", "public photo URL"),
+                flag!("display-name", "string", "", "display name"),
+                flag!("public-profile-url", "string", "", "public profile URL"),
+                flag!("latitude", "string", "", "location latitude"),
+                flag!("longitude", "string", "", "location longitude"),
+                flag!("precision", "string", "city", "location precision"),
+                flag!("label", "string", "", "location label"),
+                flag!("location-json", "string", "", "location JSON object"),
+                flag!(
+                    "activity-json",
+                    "string",
+                    "",
+                    "JSON array of profile activities"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint profiles confirm",
+            "confirm PROFILE_ID",
+            "Confirm a footprint profile",
+            "",
+            &["PROFILE_ID"],
+            &[flag!("id", "string", "", "profile id"), json_flag!()]
+        ),
+        command!(
+            "footprint profiles dismiss",
+            "dismiss PROFILE_ID",
+            "Dismiss a footprint profile",
+            "",
+            &["PROFILE_ID"],
+            &[flag!("id", "string", "", "profile id"), json_flag!()]
+        ),
+        command!(
+            "footprint timeline",
+            "timeline",
+            "List footprint timeline events",
+            "",
+            &[],
+            &[
+                flag!("type", "string", "", "filter by timeline event type"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint score",
+            "score",
+            "Score the local footprint inventory",
+            "Score local profiles and monitoring alerts. The summary is deterministic by default; --summary enables the optional local-only summary model and still falls back to the template on failure.",
+            &[],
+            &[
+                flag!(
+                    "summary",
+                    "bool",
+                    "false",
+                    "allow the opt-in local summary model"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint plan",
+            "plan",
+            "Build the local footprint action plan",
+            "",
+            &[],
+            &[
+                flag!(
+                    "create-tasks",
+                    "bool",
+                    "false",
+                    "create local manual plan tasks"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint report",
+            "report",
+            "Generate the offline footprint report",
+            "Generate the self-contained HTML report with every section and no secret values. --redact masks email addresses and usernames. --output writes the HTML to a local file.",
+            &[],
+            &[
+                flag!(
+                    "output",
+                    "string",
+                    "",
+                    "write the HTML report to a local file"
+                ),
+                flag!(
+                    "redact",
+                    "bool",
+                    "false",
+                    "mask email addresses and usernames"
+                ),
+                flag!(
+                    "summary",
+                    "bool",
+                    "false",
+                    "allow the opt-in local summary model"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint import",
+            "import",
+            "footprint import commands",
+            "Import footprint data through the core importer.",
+            &[],
+            &[]
+        ),
+        command!(
+            "footprint import google-takeout",
+            "google-takeout PATH",
+            "Import profiles from a Google Takeout export",
+            "Import a Google Takeout export from the given local path. The path is passed to the core import action without parsing in the CLI.",
+            &["PATH"],
+            &[
+                flag!("path", "string", "", "Google Takeout export path"),
+                json_flag!()
+            ]
+        ),
+        command!(
+            "monitor",
+            "monitor",
+            "Local monitoring commands",
+            "Privacy notice: enabling monitoring sends each enabled email address to XposedOrNot (https://xposedornot.com/api_doc) for breach lookups. If the optional SYMERASEME_HIBP_KEY_REF API key reference is configured, the complete addresses are also sent to Have I Been Pwned. Individual addresses are only sent after they are enabled. Phone numbers, payment cards and credentials are not looked up by this channel.\n\nMonitoring is off by default. Enabling requires a separate --confirm acknowledgement.",
+            &[],
+            &[]
+        ),
+        command!(
+            "monitor assets",
+            "assets",
+            "monitor asset commands",
+            "",
+            &[],
+            &[]
+        ),
+        command!(
+            "monitor assets list",
+            "list",
+            "List monitored email addresses and usernames",
+            "",
+            &[],
+            &[json_flag!()]
+        ),
+        command!(
+            "monitor assets add",
+            "add [EMAIL_OR_USERNAME]",
+            "Add a monitored email address or username",
+            "",
+            &["EMAIL_OR_USERNAME"],
+            &[
+                flag!("value", "string", "", "email address or username"),
+                flag!("kind", "string", "email", "asset kind: email or username"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor assets remove",
+            "remove ASSET_ID",
+            "Remove a monitored asset",
+            "",
+            &["ASSET_ID"],
+            &[
+                flag!("id", "string", "", "asset id"),
+                flag!("confirm", "bool", "false", "explicitly confirm the change"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor assets enable",
+            "enable ASSET_ID",
+            "Enable breach lookups for one asset",
+            "Privacy notice: enabling monitoring sends each enabled email address to XposedOrNot (https://xposedornot.com/api_doc) for breach lookups. If the optional SYMERASEME_HIBP_KEY_REF API key reference is configured, the complete addresses are also sent to Have I Been Pwned. Individual addresses are only sent after they are enabled. Phone numbers, payment cards and credentials are not looked up by this channel.\n\nEnabling one asset sends only that complete address after an explicit --confirm acknowledgement.",
+            &["ASSET_ID"],
+            &[
+                flag!("id", "string", "", "asset id or address"),
+                flag!(
+                    "confirm",
+                    "bool",
+                    "false",
+                    "confirm the privacy notice for this address"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor assets disable",
+            "disable ASSET_ID",
+            "Disable breach lookups for one asset",
+            "",
+            &["ASSET_ID"],
+            &[
+                flag!("id", "string", "", "asset id or address"),
+                flag!("confirm", "bool", "false", "explicitly confirm the change"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor assets set-primary",
+            "set-primary ASSET_ID",
+            "Set the primary email asset",
+            "",
+            &["ASSET_ID"],
+            &[
+                flag!("id", "string", "", "asset id or address"),
+                flag!("confirm", "bool", "false", "explicitly confirm the change"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor settings",
+            "settings",
+            "Update monitoring channel and schedule settings",
+            "Privacy notice: enabling monitoring sends each enabled email address to XposedOrNot (https://xposedornot.com/api_doc) for breach lookups. If the optional SYMERASEME_HIBP_KEY_REF API key reference is configured, the complete addresses are also sent to Have I Been Pwned. Individual addresses are only sent after they are enabled. Phone numbers, payment cards and credentials are not looked up by this channel.\n\nEvery update requires --confirm. Use --enabled true|false for breach lookups, and --email-notifications, --mac-notifications or --monthly to toggle local notification channels and the monthly footprint re-scan.",
+            &[],
+            &[
+                flag!(
+                    "enabled",
+                    "true|false",
+                    "false",
+                    "enable or disable monitoring lookups"
+                ),
+                flag!(
+                    "email-notifications",
+                    "true|false",
+                    "false",
+                    "enable email notifications"
+                ),
+                flag!(
+                    "mac-notifications",
+                    "true|false",
+                    "false",
+                    "enable local macOS notifications"
+                ),
+                flag!(
+                    "monthly",
+                    "true|false",
+                    "false",
+                    "enable the monthly footprint re-scan"
+                ),
+                flag!(
+                    "confirm",
+                    "bool",
+                    "false",
+                    "confirm the settings and privacy notice"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor check",
+            "check",
+            "Run planned breach lookups or a dry run",
+            "Privacy notice: enabling monitoring sends each enabled email address to XposedOrNot (https://xposedornot.com/api_doc) for breach lookups. If the optional SYMERASEME_HIBP_KEY_REF API key reference is configured, the complete addresses are also sent to Have I Been Pwned. Individual addresses are only sent after they are enabled. Phone numbers, payment cards and credentials are not looked up by this channel.\n\n--dry-run lists the planned checks without any lookup or notification delivery. A live check needs the execute consent token when an email notification is pending.",
+            &[],
+            &[
+                flag!(
+                    "dry-run",
+                    "bool",
+                    "false",
+                    "list planned checks without lookups"
+                ),
+                flag!(
+                    "scheduled",
+                    "bool",
+                    "false",
+                    "apply the daily scheduled interval"
+                ),
+                flag!("consent", "string", "", "execute consent token"),
+                flag!(
+                    "consent-file",
+                    "string",
+                    "",
+                    "file containing an execute consent token"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor alerts",
+            "alerts",
+            "monitor alert commands",
+            "",
+            &[],
+            &[]
+        ),
+        command!(
+            "monitor alerts list",
+            "list",
+            "List monitoring alerts",
+            "",
+            &[],
+            &[
+                flag!(
+                    "state",
+                    "string",
+                    "",
+                    "filter by state: unresolved or resolved"
+                ),
+                flag!("sort", "string", "date", "sort order: date or risk"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor alerts show",
+            "show ALERT_ID",
+            "Show one monitoring alert with steps and history",
+            "",
+            &["ALERT_ID"],
+            &[flag!("id", "string", "", "alert id"), json_flag!()]
+        ),
+        command!(
+            "monitor alerts resolve",
+            "resolve ALERT_ID",
+            "Resolve a monitoring alert",
+            "",
+            &["ALERT_ID"],
+            &[
+                flag!("id", "string", "", "alert id"),
+                flag!("note", "string", "", "resolution note"),
+                flag!("confirm", "bool", "false", "explicitly confirm the change"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor alerts reopen",
+            "reopen ALERT_ID",
+            "Reopen a resolved monitoring alert",
+            "",
+            &["ALERT_ID"],
+            &[
+                flag!("id", "string", "", "alert id"),
+                flag!("note", "string", "", "reopen note"),
+                flag!("confirm", "bool", "false", "explicitly confirm the change"),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "monitor alerts fix",
+            "fix ALERT_ID",
+            "Show alert guidance or create local fix tasks",
+            "Without --create-tasks the alert guidance is shown without writing tasks. With --create-tasks the guidance steps become local privacy-review manual tasks.",
+            &["ALERT_ID"],
+            &[
+                flag!("id", "string", "", "alert id"),
+                flag!(
+                    "create-tasks",
+                    "bool",
+                    "false",
+                    "create local manual tasks from the steps"
+                ),
+                flag!("confirm", "bool", "false", "explicitly confirm the change"),
+                json_flag!(),
+            ]
+        ),
     ]
 }
 

@@ -18,7 +18,7 @@ mod text_render;
 use std::io::Write;
 
 fn main() {
-    debug_assert_eq!(commands::all_groups().len(), 31);
+    debug_assert_eq!(commands::all_groups().len(), 33);
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     // The stdio server needs the process pipes, so its outcome is produced
     // before the common report path.

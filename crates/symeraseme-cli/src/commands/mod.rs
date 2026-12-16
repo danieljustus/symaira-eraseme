@@ -8,6 +8,7 @@ pub mod completion;
 pub mod config;
 pub mod dashboard;
 pub mod events;
+pub mod footprint;
 pub mod generate_dashboard;
 pub mod generate_rebuttal;
 pub mod generate_report;
@@ -18,6 +19,7 @@ pub mod init_profile;
 pub mod manual_tasks;
 pub mod mcp;
 pub mod migrate;
+pub mod monitor;
 pub mod plan;
 pub mod poll_inbox;
 pub mod registry;
@@ -42,6 +44,7 @@ pub fn all_groups() -> &'static [&'static str] {
         config::COMMAND_GROUP,
         dashboard::COMMAND_GROUP,
         events::COMMAND_GROUP,
+        footprint::COMMAND_GROUP,
         generate_dashboard::COMMAND_GROUP,
         generate_rebuttal::COMMAND_GROUP,
         generate_report::COMMAND_GROUP,
@@ -52,6 +55,7 @@ pub fn all_groups() -> &'static [&'static str] {
         manual_tasks::COMMAND_GROUP,
         mcp::COMMAND_GROUP,
         migrate::COMMAND_GROUP,
+        monitor::COMMAND_GROUP,
         plan::COMMAND_GROUP,
         poll_inbox::COMMAND_GROUP,
         registry::COMMAND_GROUP,
