@@ -32,6 +32,9 @@ mod post_cutover_1391;
 // #1392: the added `requests record-sent` row and `plan create --broker` row.
 #[path = "support/post_cutover_1392.rs"]
 mod post_cutover_1392;
+// Post-cutover addition: the `footprint` and `monitor` root help rows.
+#[path = "support/post_cutover_monitoring.rs"]
+mod post_cutover_monitoring;
 
 #[path = "support/frozen_review_oracle.rs"]
 mod frozen_review_oracle;
@@ -998,6 +1001,11 @@ fn frozen_command_surface_matches_phase_two_contract() {
                 .filter(|_| id != "operate-help")
                 .collect::<Vec<_>>();
             post_cutover_1295::help_descriptions(&expected_stdout, &command)
+        } else {
+            expected_stdout
+        };
+        let expected_stdout = if matches!(id, "help-root" | "operate-help") {
+            post_cutover_monitoring::root_help(&expected_stdout)
         } else {
             expected_stdout
         };
