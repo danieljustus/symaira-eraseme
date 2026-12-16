@@ -284,12 +284,10 @@ fn footprint_commands_work_offline_and_import_reaches_core() {
 
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let locked = sandbox.cwd.join("locked-report-dir");
-        fs::create_dir(&locked).expect("locked dir");
-        let preserved = locked.join("report.html");
+        // A max-length target name makes the sibling temporary file exceed
+        // NAME_MAX deterministically, including when tests run as root in CI.
+        let preserved = sandbox.cwd.join("r".repeat(250));
         fs::write(&preserved, "sentinel").expect("preserved report");
-        fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).expect("lock dir");
         let failed_write = run(
             &sandbox,
             &[
@@ -299,7 +297,6 @@ fn footprint_commands_work_offline_and_import_reaches_core() {
                 preserved.to_str().expect("preserved path"),
             ],
         );
-        let _ = fs::set_permissions(&locked, fs::Permissions::from_mode(0o700));
         assert!(
             !failed_write.status.success(),
             "unwritable output must fail"
