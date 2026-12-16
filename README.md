@@ -59,11 +59,22 @@ Some broker-specific web flows still require manual review.
 - Explicit web-form previews and durable manual fallback tasks; browser execution
   is an injected boundary and is not a compile-time dependency.
 - Shared Rust LLM provider layer for reply classification and rebuttal generation.
-- Local MCP HTTP JSON-RPC server with 27 catalogued tools and Bearer-token auth.
+- Local MCP HTTP JSON-RPC server with 35 catalogued tools and Bearer-token auth.
 - Due reminders sent by email over SMTP (`manual-tasks send`), threaded to the
   original request and gated by a consent token.
+- Opt-in breach monitoring (`monitor assets`, `monitor settings`, `monitor check`,
+  `monitor alerts`): enabled profile or added addresses are checked through
+  XposedOrNot and optional user-keyed HIBP, with alerts, remediation tasks and
+  persisted notification settings. MCP tools never perform a lookup or write
+  without explicit confirmation.
+- Offline digital footprint (`footprint overview|profiles|timeline|score|plan|report`)
+  with deterministic scoring, an action plan, a redacted HTML report, monthly
+  re-check settings and local import of published Google Maps reviews from a
+  Takeout export. No automated account discovery or session-cookie lookup.
 - AES-256-GCM encrypted identity profile, standard Fernet encrypted database at rest, and explicit destructive-operation consent.
-- Native SwiftUI dashboard for macOS. Rust-only release DMGs bundle the Rust CLI/MCP server.
+- Native SwiftUI dashboard, breach alerts, monitored assets, monitoring settings
+  and footprint page for macOS, including opt-in local notifications. Rust-only
+  release DMGs bundle the Rust CLI/MCP server.
 
 ## Platform support
 
@@ -156,10 +167,24 @@ symeraseme plan delete --campaign initial --dry-run
 # Track deadlines and view reports
 symeraseme tick --dry-run
 symeraseme generate-report --all-campaigns --output report.html
+
+# Local footprint data; nothing is fetched online
+symeraseme footprint overview --json
+symeraseme footprint import google-takeout ~/Takeout.zip
 ```
 
 Destructive execution requires explicit consent. Review the plan first and use
 `symeraseme grant execute --ttl 3600` for a short-lived automation token.
+
+Breach monitoring is off by default. `symeraseme monitor settings --enabled true`
+first prints the complete privacy notice and requires a second call with
+`--confirm`: each enabled email address is then sent in full to XposedOrNot for
+breach lookups, and to Have I Been Pwned only when
+`SYMERASEME_HIBP_KEY_REF` names your own API-key secret reference. Phone numbers,
+cards, credentials and disabled assets are never looked up. `monitor check
+--dry-run` lists planned checks without a network request or write; only an
+enabled master switch and enabled addresses allow lookups. See
+[Breach sources](docs/breach-sources.md) and [Footprint](docs/footprint.md).
 
 ## MCP server
 
@@ -201,6 +226,16 @@ private temporary directory during use; switching modes is atomic.
 Credentials should be referenced through the canonical `symvault://` form or a
 platform secure store; resolved values are never logged. Provider-specific
 configuration is consumed by the shared Rust LLM provider layer.
+
+Monitoring settings (`enabled`, `email_notifications`, `mac_notifications`,
+`monthly`) are persisted in the local store with
+`symeraseme monitor settings --enabled true|false --email-notifications true|false
+--mac-notifications true|false --monthly true|false --confirm`. The optional
+HIBP key reference comes from `SYMERASEME_HIBP_KEY_REF` (a secret reference, never
+a literal key). Monitoring email delivery uses the existing `SYMERASEME_SMTP_*`
+settings and outgoing-mail consent rules. `SYMERASEME_FOOTPRINT_SUMMARY=1`
+enables a local-provider footprint summary; it is off by default, rejects remote
+providers and falls back to the deterministic template.
 
 ## Development
 
@@ -333,6 +368,8 @@ available for migration and recovery.
 - [Contributing](CONTRIBUTING.md)
 - [Troubleshooting](TROUBLESHOOTING.md)
 - [MCP contract](docs/mcp-contract.md)
+- [Breach sources](docs/breach-sources.md)
+- [Footprint](docs/footprint.md)
 - [Event-store contract](docs/event-store.md)
 - [Registry contract](docs/registry-contract.md)
 - [Historical Python test classification](docs/go-test-port-classification.md)
