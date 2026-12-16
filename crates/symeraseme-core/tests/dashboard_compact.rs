@@ -95,6 +95,31 @@ fn broker_ids(dashboard: &Value) -> Vec<String> {
 }
 
 #[test]
+fn compact_default_never_gains_the_optional_monitoring_projection() {
+    let (_tree, store) = large_store();
+    let compact =
+        get_dashboard_data_with(&store, "", now(), DashboardOptions::default()).expect("compact");
+    assert!(
+        compact.get("monitoring").is_none(),
+        "historical compact default must stay unchanged"
+    );
+    let summary = get_dashboard_data_with(
+        &store,
+        "",
+        now(),
+        DashboardOptions {
+            summary_only: true,
+            ..DashboardOptions::default()
+        },
+    )
+    .expect("summary");
+    assert!(
+        summary.get("monitoring").is_none(),
+        "summary-only response stays minimal"
+    );
+}
+
+#[test]
 fn compact_default_is_bounded_and_keeps_totals_by_status_and_campaigns() {
     let (_tree, store) = large_store();
     let compact = get_dashboard_data_with(&store, "", now(), DashboardOptions::default())

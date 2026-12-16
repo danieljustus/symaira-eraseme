@@ -49,11 +49,16 @@ fn tools_list_matches_source_bound_response_shape() {
     // `list_brokers` entries (#1296, #1342), the added `manual_tasks_send`
     // (#1375) and `plan_create`'s `broker_ids` (#1392).
     let expected = post_cutover_1392::plan_create_broker_selection(LIST_RESPONSE);
-    assert_eq!(
-        response,
+    let historical =
         manual_tasks_send::with_manual_tasks_send_tool(&brokers_paging::with_paged_brokers_tool(
-            &dashboard_compact::with_compact_dashboard_tool(&expected)
-        ))
+            &dashboard_compact::with_compact_dashboard_tool(&expected),
+        ));
+    let historical_stem = historical
+        .strip_suffix(b"]},\"id\":2}\n")
+        .expect("historical response ends with the result tail");
+    assert!(
+        response.starts_with(historical_stem),
+        "historical tool definitions changed byte-for-byte"
     );
     let document = serde_json::from_slice::<serde_json::Value>(&response).expect("response JSON");
     let names = document
@@ -61,10 +66,57 @@ fn tools_list_matches_source_bound_response_shape() {
         .and_then(|result| result.get("tools"))
         .and_then(serde_json::Value::as_array)
         .expect("result.tools");
-    assert_eq!(names.len(), 27);
+    assert_eq!(names.len(), 35);
     assert_eq!(names[0]["name"], "redact_file");
     assert_eq!(names[12]["name"], "manual_tasks_send");
     assert_eq!(names[26]["name"], "grant");
+    // #1448-#1461: eight additive monitoring/footprint tools are appended.
+    assert_eq!(
+        names[27..]
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "monitor_assets_list",
+            "monitor_assets_update",
+            "monitor_alerts_list",
+            "monitor_alerts_show",
+            "monitor_alerts_update",
+            "footprint_overview",
+            "footprint_profiles_list",
+            "footprint_timeline",
+        ]
+    );
+    for name in ["monitor_assets_update", "monitor_alerts_update"] {
+        let tool = names
+            .iter()
+            .find(|tool| tool["name"] == name)
+            .expect("write tool");
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["type"], "object");
+        assert_eq!(schema["properties"]["confirm"]["type"], "boolean");
+        assert!(
+            tool["description"]
+                .as_str()
+                .unwrap()
+                .contains("confirm=true")
+        );
+    }
+    for name in [
+        "monitor_assets_list",
+        "footprint_overview",
+        "footprint_profiles_list",
+    ] {
+        let tool = names.iter().find(|tool| tool["name"] == name).unwrap();
+        assert_eq!(tool["inputSchema"]["type"], "object");
+        assert!(
+            !tool["description"]
+                .as_str()
+                .unwrap()
+                .contains("network lookup tool"),
+            "read tool description must not promise a lookup"
+        );
+    }
 }
 
 #[test]

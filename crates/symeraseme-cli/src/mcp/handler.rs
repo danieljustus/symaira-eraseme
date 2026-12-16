@@ -330,7 +330,7 @@ impl ContractHandler {
     /// handler's configuration, which the servers build from the process
     /// environment, so a test handler never reaches the developer's real
     /// profile or keychain (#1380).
-    fn identity_resolvers(&self) -> (ProfilePaths, MasterKeyResolver<OsKeyring>) {
+    pub(crate) fn identity_resolvers(&self) -> (ProfilePaths, MasterKeyResolver<OsKeyring>) {
         let Some(config) = &self.config else {
             return (
                 ProfilePaths::from_process(),
@@ -371,7 +371,7 @@ impl ContractHandler {
         crate::store::open(config).map_err(ToolError)
     }
 
-    fn with_open_store(
+    pub(crate) fn with_open_store(
         &self,
         operation: impl FnOnce(&Store) -> Result<Value, ToolError>,
     ) -> Result<Value, ToolError> {
@@ -402,7 +402,7 @@ impl ContractHandler {
         }
     }
 
-    fn recorded_instant(&self) -> Result<OffsetDateTime, ToolError> {
+    pub(crate) fn recorded_instant(&self) -> Result<OffsetDateTime, ToolError> {
         if self.now.is_none() && self.system_clock {
             return Ok(OffsetDateTime::from(std::time::SystemTime::now()));
         }
@@ -1340,10 +1340,22 @@ impl ContractHandler {
             summary_only: get_bool(arguments, "summary_only", false),
             include_requests: get_bool(arguments, "include_requests", false),
         };
+        // Compact default and summary-only responses stay byte-stable. An
+        // explicit non-compact request (all brokers or per-campaign requests)
+        // gains the optional monitoring summary (#1450).
+        let noncompact = !options.summary_only && (options.include_requests || limit == 0);
         self.with_open_store(|store| {
             let now = self.recorded_instant()?;
-            reporting::get_dashboard_data_with(store, "", now, options)
-                .map_err(|error| ToolError(error.to_string()))
+            let mut result = reporting::get_dashboard_data_with(store, "", now, options)
+                .map_err(|error| ToolError(error.to_string()))?;
+            if noncompact {
+                let emails = super::monitor_footprint::profile_emails(self)?;
+                let monitoring = super::monitor_footprint::monitoring_projection(store, &emails)?;
+                if let Some(object) = result.as_object_mut() {
+                    object.insert("monitoring".to_owned(), monitoring);
+                }
+            }
+            Ok(result)
         })
     }
 
@@ -1862,6 +1874,9 @@ impl ContractHandler {
             "auto_confirm" => self.auto_confirm(arguments),
             "classify_reply" => self.classify_reply(arguments, None),
             "generate_rebuttal" => self.generate_rebuttal(arguments, None),
+            name if super::monitor_footprint::handles(name) => {
+                super::monitor_footprint::call(self, name, arguments)
+            }
             other if !catalogue_has_tool(other) => Err(ToolError(DEFAULT_ERROR.to_owned())),
             other => Err(ToolError(format!(
                 "tool {other} is not implemented in this slice"

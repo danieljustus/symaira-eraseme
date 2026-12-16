@@ -511,3 +511,64 @@ The Go contract tests verify the fixture requests and the pinned 26-tool surface
 
 Any intended surface change requires updating the committed request fixtures
 and the Go contract tests. Schema changes without fixture/test updates fail CI.
+
+## 7. Post-cutover monitoring and footprint surface (#1448–#1461)
+
+The historical 26-tool Go catalogue and `tests/fixtures/mcp-contract/tools.list.json`
+stay frozen and byte-identical. The current Rust server appends eight additive
+tools to its served `tools/list` after the historical entries:
+
+- `monitor_assets_list {}` → `{assets, settings, monitoring, notifications}`.
+  Assets are `{id, kind, value, source, primary, enabled, unresolved, last_checked?}`,
+  settings are `{enabled, email_notifications, mac_notifications, monthly}`,
+  monitoring is `{enabled, unresolved, resolved, by_kind:{email, username},
+  last_checked?}`, notifications are `{id, kind}`. Read-only.
+- `monitor_assets_update {action: add|remove|enable|disable|set-primary|settings|ack,
+  id?, value?, kind?, enabled?, email_notifications?, mac_notifications?, monthly?,
+  confirm:true}` → same shape as `monitor_assets_list`. Every write requires
+  explicit `confirm:true` from an explicit local user action. Before the user
+  enables the monitoring master switch, the confirmation must explain that each
+  monitored email address is sent in full to XposedOrNot for a breach check and
+  to Have I Been Pwned (HIBP) when separately configured in the CLI. `ack`
+  acknowledges one delivered local notification by id.
+- `monitor_alerts_list {state?: unresolved|resolved, sort?: risk|date}` →
+  `{alerts, unresolved, resolved}`. `sort` defaults to risk then discovery date;
+  `date` sorts newest discovery first. Read-only.
+- `monitor_alerts_show {id}` → one `Alert` with audit `history`; read-only.
+- `monitor_alerts_update {action: resolve|reopen|create_tasks, id, note?, confirm:true}`
+  → the updated `Alert` directly. Every write requires explicit `confirm:true`.
+  `create_tasks` is idempotent and turns remediation steps into durable tasks.
+- `footprint_overview {}` → `{score, level, summary, top_risks, profiles,
+  activity, timeline, locations, plan, report_html}`. The HTML export is
+  redacted and offline.
+- `footprint_profiles_list {}` → `{profiles}` in the compact inventory shape.
+- `footprint_timeline {type?}` → `{timeline}` filtered by `data_leak`,
+  `account_activity`, `profile_update`, `location_activity` or `other`.
+
+Response shapes use Unix seconds (`i64`) and snake_case keys. `Alert` is
+`{id, asset_id, address, breach, domain, breach_date, classes, password_risk,
+records, description, sources, risk, state (unresolved|resolved),
+discovered_at, resolved_at?, steps:[{id, text, done}], ready_to_resolve}`;
+the `state` field is `unresolved` or `resolved`.
+
+Privacy and read-only guarantees:
+
+- No MCP tool performs a breach lookup or any other account/network discovery.
+  `symeraseme monitor check` is an explicit CLI command only; it sends each
+  enabled email address in full to XposedOrNot (and HIBP only when separately
+  configured in the CLI) and requires the user's opt-in before its first
+  network request. It performs no lookup for disabled assets.
+- Read-only monitoring/footprint tools project a private SQLite copy of the
+  existing store and actual identity profile addresses. They never initialize
+  or seed `monitor_*`/`footprint_*` tables, and they never persist projection
+  writes, including initialization and breach seeding. `get_dashboard_data`
+  adds the optional `monitoring` object only to an explicit non-compact
+  response (`limit:0` or `include_requests:true`, never `summary_only:true`);
+  the compact default response stays byte-stable for historical comparisons.
+- Footprint reads force `summary:false`; no MCP read triggers a local or remote
+  model summary. No new outbound-lookup MCP tool exists.
+- Errors carry no raw secrets or credential values; handler and store failures
+  fail closed through the normal sanitized error envelope.
+
+The `tools/list` count is therefore 35 (27 historical served entries plus 8
+additive monitoring/footprint tools).

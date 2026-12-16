@@ -2,6 +2,7 @@ pub(crate) mod chrono_shim;
 pub(crate) mod envelope;
 pub(crate) mod handler;
 pub(crate) mod http;
+pub(crate) mod monitor_footprint;
 #[cfg(test)]
 #[path = "../../tests/support/post_cutover_1295.rs"]
 pub(crate) mod post_cutover_1295;

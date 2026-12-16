@@ -105,6 +105,93 @@ pub(crate) fn catalogue_tools() -> Vec<Value> {
             tools.push(manual_tasks_send_tool());
         }
     }
+    tools.extend(monitor_footprint_tools());
+    tools
+}
+
+/// Read-only monitoring/footprint tools and the two consent-gated write tools
+/// (#1448-#1461). No tool performs a breach lookup; `monitor check` remains an
+/// explicit CLI action after opt-in.
+fn monitor_footprint_tools() -> Vec<Value> {
+    let mut tools = Vec::with_capacity(8);
+    tools.push(serde_json::json!({
+        "name": "monitor_assets_list",
+        "description": "List monitored email addresses and usernames, monitoring settings, summary counts and pending local notifications. Read-only: projects a private copy and never initializes or seeds the canonical store.",
+        "inputSchema": { "type": "object", "properties": {} }
+    }));
+    tools.push(serde_json::json!({
+        "name": "monitor_assets_update",
+        "description": "Add, remove, enable or disable a monitored asset, set the primary email, update monitoring settings, or acknowledge one delivered local notification. Every write requires confirm=true after an explicit local user action. Before enabling monitoring the user must be told that complete email addresses are sent to XposedOrNot for a breach check (and to HIBP when separately configured in the CLI).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": { "type": "string", "enum": ["add", "remove", "enable", "disable", "set-primary", "settings", "ack"], "description": "Monitoring write action" },
+                "id": { "type": "string", "description": "Asset id for asset actions or notification id for ack" },
+                "value": { "type": "string", "description": "Email address or username to add" },
+                "kind": { "type": "string", "enum": ["email", "username"], "description": "Asset kind to add", "default": "email" },
+                "enabled": { "type": "boolean", "description": "Master monitoring switch for settings" },
+                "email_notifications": { "type": "boolean", "description": "Email notification channel" },
+                "mac_notifications": { "type": "boolean", "description": "macOS notification channel" },
+                "monthly": { "type": "boolean", "description": "Monthly footprint re-check setting" },
+                "confirm": { "type": "boolean", "description": "Required true after explicit local user confirmation", "default": false }
+            },
+            "required": ["action"]
+        }
+    }));
+    tools.push(serde_json::json!({
+        "name": "monitor_alerts_list",
+        "description": "List breach alerts with unresolved/resolved counts, optionally filtered by state and sorted by risk or discovery date. Read-only.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "state": { "type": "string", "enum": ["unresolved", "resolved"], "description": "Filter alerts by state" },
+                "sort": { "type": "string", "enum": ["risk", "date"], "description": "Sort by risk then date, or newest discovery first", "default": "risk" }
+            }
+        }
+    }));
+    tools.push(serde_json::json!({
+        "name": "monitor_alerts_show",
+        "description": "Show one breach alert with remediation steps, readiness and audit history. Read-only.",
+        "inputSchema": {
+            "type": "object",
+            "properties": { "id": { "type": "string", "description": "Alert id" } },
+            "required": ["id"]
+        }
+    }));
+    tools.push(serde_json::json!({
+        "name": "monitor_alerts_update",
+        "description": "Resolve or reopen one breach alert, or create durable remediation tasks for its steps. Every write requires confirm=true after an explicit local user action and returns the updated alert directly.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": { "type": "string", "enum": ["resolve", "reopen", "create_tasks"], "description": "Alert write action" },
+                "id": { "type": "string", "description": "Alert id" },
+                "note": { "type": "string", "description": "Optional audit note" },
+                "confirm": { "type": "boolean", "description": "Required true after explicit local user confirmation", "default": false }
+            },
+            "required": ["id", "action"]
+        }
+    }));
+    tools.push(serde_json::json!({
+        "name": "footprint_overview",
+        "description": "Return the offline digital-footprint overview: deterministic score and level, summary, top risks, profiles, activity, merged timeline, locations, action plan and the redacted HTML report. Read-only; no discovery, import, network lookup or model summary.",
+        "inputSchema": { "type": "object", "properties": {} }
+    }));
+    tools.push(serde_json::json!({
+        "name": "footprint_profiles_list",
+        "description": "List active footprint profiles in the compact inventory shape. Read-only; no discovery or import.",
+        "inputSchema": { "type": "object", "properties": {} }
+    }));
+    tools.push(serde_json::json!({
+        "name": "footprint_timeline",
+        "description": "Return the merged exposure timeline of breach alerts and profile activity, optionally filtered by type. Read-only and never requests a model summary.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "type": { "type": "string", "enum": ["data_leak", "account_activity", "profile_update", "location_activity", "other"], "description": "Optional timeline event type filter" }
+            }
+        }
+    }));
     tools
 }
 
@@ -376,7 +463,7 @@ mod tests {
         assert_eq!(alias["id"], 7);
         assert_eq!(
             alias["result"]["tools"].as_array().expect("tools").len(),
-            27
+            35
         );
     }
 
