@@ -322,7 +322,7 @@ fn paged_brokers_tool() -> Value {
 fn compact_dashboard_tool() -> Value {
     serde_json::json!({
         "name": "get_dashboard_data",
-        "description": "Return aggregated dashboard data: campaigns, request status counts (totals and by_status), broker status, and recent events. Compact by default: the 20 brokers needing the most attention and no per-campaign request lists. Use limit, summary_only and include_requests to resize.",
+        "description": "Return aggregated dashboard data: campaigns, request status counts (totals and by_status), broker status, and recent events. Compact by default: the 20 brokers needing the most attention and no per-campaign request lists. Use limit, summary_only, include_requests and include_monitoring to resize.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -339,6 +339,11 @@ fn compact_dashboard_tool() -> Value {
                 "include_requests": {
                     "type": "boolean",
                     "description": "Include every request under its campaign (can be very large)",
+                    "default": false
+                },
+                "include_monitoring": {
+                    "type": "boolean",
+                    "description": "Add the local monitoring summary to an explicit non-compact response",
                     "default": false
                 }
             }

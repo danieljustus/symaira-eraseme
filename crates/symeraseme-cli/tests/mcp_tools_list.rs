@@ -17,6 +17,9 @@ mod tools_list;
 mod brokers_paging;
 #[path = "../../../rust-tests/dashboard_compact.rs"]
 mod dashboard_compact;
+// #1450: the optional `include_monitoring` dashboard input.
+#[path = "../../../rust-tests/dashboard_monitoring.rs"]
+mod dashboard_monitoring;
 // #1375: the added `manual_tasks_send` entry.
 #[path = "../../../rust-tests/manual_tasks_send.rs"]
 mod manual_tasks_send;
@@ -51,7 +54,9 @@ fn tools_list_matches_source_bound_response_shape() {
     let expected = post_cutover_1392::plan_create_broker_selection(LIST_RESPONSE);
     let historical =
         manual_tasks_send::with_manual_tasks_send_tool(&brokers_paging::with_paged_brokers_tool(
-            &dashboard_compact::with_compact_dashboard_tool(&expected),
+            &dashboard_monitoring::with_monitoring_dashboard_tool(
+                &dashboard_compact::with_compact_dashboard_tool(&expected),
+            ),
         ));
     let historical_stem = historical
         .strip_suffix(b"]},\"id\":2}\n")
@@ -67,6 +72,20 @@ fn tools_list_matches_source_bound_response_shape() {
         .and_then(serde_json::Value::as_array)
         .expect("result.tools");
     assert_eq!(names.len(), 35);
+    let dashboard = names
+        .iter()
+        .find(|tool| tool["name"] == "get_dashboard_data")
+        .expect("dashboard tool");
+    assert_eq!(
+        dashboard["inputSchema"]["properties"]["include_monitoring"]["type"],
+        "boolean"
+    );
+    assert!(
+        dashboard["description"]
+            .as_str()
+            .unwrap()
+            .contains("include_monitoring")
+    );
     assert_eq!(names[0]["name"], "redact_file");
     assert_eq!(names[12]["name"], "manual_tasks_send");
     assert_eq!(names[26]["name"], "grant");
