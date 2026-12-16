@@ -1,0 +1,40 @@
+{
+  "BreachesSummary": {
+    "site": "adobe.com;linkedin.com"
+  },
+  "ExposedBreaches": {
+    "breaches_details": [
+      {
+        "breach": "Adobe",
+        "details": "In October 2013, Adobe suffered a data breach affecting customer accounts.",
+        "domain": "adobe.com",
+        "industry": "Software",
+        "password_risk": "plaintext",
+        "references": "https://example.invalid/adobe",
+        "searchable": "true",
+        "verified": "true",
+        "xposed_data": "Email addresses;Passwords",
+        "breached_date": "2013-10-04",
+        "xposed_records": 152445165
+      },
+      {
+        "breach": "LinkedIn",
+        "details": "In June 2012, LinkedIn suffered a data breach affecting member accounts.",
+        "domain": "linkedin.com",
+        "industry": "Social media",
+        "password_risk": "easy-to-crack",
+        "xposed_data": "Email addresses;Passwords;Job titles",
+        "xposed_date": "2012-06-05",
+        "xposed_records": "164611595"
+      },
+      {
+        "breach": "No Domain Example",
+        "details": "Example record without a known service domain.",
+        "password_risk": "",
+        "xposed_data": "Email addresses",
+        "breached_date": "2020-01-02",
+        "xposed_records": 42
+      }
+    ]
+  }
+}

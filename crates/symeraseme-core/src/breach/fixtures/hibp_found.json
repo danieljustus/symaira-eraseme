@@ -1,0 +1,32 @@
+[
+  {
+    "Name": "Adobe",
+    "Title": "Adobe",
+    "Domain": "adobe.com",
+    "BreachDate": "2013-10-04",
+    "AddedDate": "2013-12-04T00:00:00Z",
+    "ModifiedDate": "2022-05-15T00:00:00Z",
+    "PwnCount": 152445165,
+    "Description": "<p>In October 2013, Adobe &amp; partners suffered a data breach.</p>",
+    "LogoPath": "https://example.invalid/adobe.png",
+    "DataClasses": ["Email addresses", "Passwords", " Usernames ", "email addresses"],
+    "IsVerified": true
+  },
+  {
+    "Name": "Dropbox",
+    "Title": "Dropbox",
+    "Domain": "dropbox.com",
+    "BreachDate": "2012-07-01",
+    "PwnCount": 68648009,
+    "Description": "In mid-2012, Dropbox suffered a&nbsp;breach exposing credentials.",
+    "DataClasses": ["Email addresses", "Passwords"]
+  },
+  {
+    "Title": "Service Without Name Field",
+    "Domain": "",
+    "BreachDate": "",
+    "PwnCount": 5,
+    "Description": "Example with missing name and domain.",
+    "DataClasses": null
+  }
+]

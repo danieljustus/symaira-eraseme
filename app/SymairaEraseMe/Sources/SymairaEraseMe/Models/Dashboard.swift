@@ -74,6 +74,8 @@ struct DashboardData: Codable, Sendable {
     let brokerStatus: [BrokerStatus]
     let recentEvents: [RecentEvent]
     let generatedAt: String
+    /// Breach monitoring counts from #1450; absent in older or compact payloads.
+    let monitoring: MonitoringSummary?
 
     enum CodingKeys: String, CodingKey {
         case campaigns
@@ -86,6 +88,7 @@ struct DashboardData: Codable, Sendable {
         case brokerStatus = "broker_status"
         case recentEvents = "recent_events"
         case generatedAt = "generated_at"
+        case monitoring
     }
 }
 

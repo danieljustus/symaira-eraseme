@@ -20,9 +20,11 @@ final class NavItemAccessibilityTests: XCTestCase {
         }
     }
 
-    func testSidebarContainsSixDestinationsWithoutDuplicateSettings() {
+    func testSidebarContainsEightDestinationsWithoutDuplicateSettings() {
         let expected = Set([
             L("Dashboard"),
+            L("Alerts"),
+            L("Footprint"),
             L("Campaigns"),
             L("Requests"),
             L("Brokers"),
@@ -33,14 +35,14 @@ final class NavItemAccessibilityTests: XCTestCase {
 
         XCTAssertEqual(
             actual, expected,
-            "sidebar accessibility names must exactly match the six product destinations"
+            "sidebar accessibility names must exactly match the eight product destinations"
         )
         XCTAssertEqual(
-            ContentView.NavItem.sidebarItems.count, 6,
+            ContentView.NavItem.sidebarItems.count, 8,
             "Settings belongs in its own native window, not the sidebar"
         )
         XCTAssertFalse(actual.contains(L("Settings")))
-        XCTAssertEqual(ContentView.NavItem.allCases.count, 6)
+        XCTAssertEqual(ContentView.NavItem.allCases.count, 8)
     }
 
     /// Regression guard for #646: duplicate accessible names are as bad as

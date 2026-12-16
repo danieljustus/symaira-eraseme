@@ -1,0 +1,206 @@
+# Offline Footprint Module
+
+**Scope:** issues #1459, #1461, #1462 and #1463. The module is fully offline:
+it stores user-confirmed profile data, computes a deterministic risk score,
+builds an action plan, renders an HTML report and compares monthly re-scan
+snapshots. It performs **no automated discovery, no import and no remote model
+call**.
+
+Source layout:
+
+- `crates/symeraseme-core/src/footprint.rs` — worker entry `execute` and action
+  dispatch.
+- `crates/symeraseme-core/src/footprint/` — data model, alert view, SQLite
+  storage, embedded platform registry (`platforms.yaml`, `platforms.rs`),
+  scoring, action plan and HTML report.
+- `docs/footprint.md` — this contract.
+
+## Worker Entry
+
+```rust
+pub fn execute(
+    store: &crate::storage::Store,
+    action: &str,
+    args: &serde_json::Value,
+    alerts: &[serde_json::Value],
+    now: i64,
+) -> Result<serde_json::Value, String>
+```
+
+- All timestamps are Unix seconds (`i64`); all JSON keys are `snake_case`.
+- Every response is a JSON object. The parent wraps it in the existing MCP
+  envelope and writes any report file itself.
+- `alerts` contains the parent's alert objects in **all states** (`unresolved`
+  and `resolved`). The fields read are `id`, `asset_id`, `address`, `breach`,
+  `domain`, `breach_date`, `classes`, `password_risk`, `records`, `description`,
+  `sources`, `risk`, `state`, `discovered_at`, `resolved_at`.
+- The module fails closed on unknown actions, invalid arguments, invalid
+  enums, incoherent coordinates or malformed stored state.
+
+Actions: `overview`, `list`, `add`, `confirm`, `dismiss`, `timeline`, `score`,
+`plan`, `report`, `monthly`.
+
+## Response Shapes
+
+- `overview` returns exactly: `{score, level, summary, top_risks, profiles,
+  activity, timeline, locations, plan, report_html}`.
+  - `profiles[]`: `{id, platform, category, username, url, state}`.
+  - `activity[]` and `timeline[]`: `{id, type, title, timestamp}`.
+  - `locations[]`: `{latitude, longitude, precision, label}` where `precision`
+    is `city` or `exact`.
+  - `plan[]`: `{id, text, links, done}`.
+  - `report_html` in `overview` is always the redacted export.
+- `list` returns `{profiles: [...]}`. Default entries use the compact profile
+  shape above. Extra arguments:
+  - `state`: one of `likely_account`, `confirmed`, `dismissed`.
+  - `include_dismissed`: boolean (default `false`; ignored when `state` is set).
+  - `detail`: boolean (default `false`). Adds `source`, `public_name`,
+    `public_photo_url`, `location`, `display_name`, `public_profile_url`,
+    `created_at`, `updated_at`.
+- `add` returns `{profile, profiles}` where `profile` is the detailed shape and
+  `profiles` is the active compact list. Required argument: `platform`.
+  Optional arguments:
+  - `category`: `social_media`, `gaming`, `productivity`, `technology`,
+    `education`, `other` (defaults to the curated platform category or `other`).
+  - `username`, `url`, `id` (otherwise a deterministic id is derived).
+  - `source`: `breach_data`, `public_check`, `registration_check`, `import`,
+    `user` (default `user`; no import or discovery action exists).
+  - `state`: profile state (default `likely_account`).
+  - `public_name`, `public_photo_url`, `display_name`, `public_profile_url`.
+  - `location`: object `{latitude, longitude, precision, label}` **or** flat
+    `latitude`, `longitude`, `precision`, `label` on the add arguments.
+    `precision` defaults to `city`; coordinates must be finite and in range.
+  - `activity`: array of `{id?, type, title, timestamp, detail?,
+    location?}`. `type` is `account_activity`, `profile_update`,
+    `location_activity` or `other`. `location` has the same shape as above.
+- `confirm` / `dismiss` require `id` and return `{profile, profiles}`.
+- `timeline` accepts optional `type`: `data_leak`, `account_activity`,
+  `profile_update`, `location_activity`, `other`; returns `{timeline}`.
+- `score` returns `{score, level, summary, top_risks, factors,
+  summary_source}`. `factors[]` is `{id, label, weight, count, points}`. Extra
+  argument `summary`: boolean (default false, also enabled by
+  `SYMERASEME_FOOTPRINT_SUMMARY=1`).
+- `plan` returns `{plan, created_tasks}`. Extra argument `create_tasks`: boolean
+  (default false) inserts missing rows into the shared `monitor_tasks` table.
+- `report` returns `{report_html, redacted, score, level, summary, top_risks}`.
+  Extra arguments: `redact`: boolean (default false) masks email addresses and
+  usernames; `summary`: boolean as above. The parent writes `report_html` to
+  `--output`.
+- `monthly` returns `{changed, skipped, baseline, new_profiles,
+  removed_profile_ids, score_change, previous_score, score, level, summary,
+  top_risks, last_run, next_run}`. The parent **must call it only when the
+  monthly setting is enabled**; when off, `tick` must never call this action.
+  Within one interval it returns `{changed:false, skipped:true,
+  reason:"interval_not_elapsed", last_run, next_run}` without modifying state.
+
+### Breach Seeding Rules
+
+- Every breached service from an unresolved or resolved alert appears once as
+  a `likely_account` with `source: "breach_data"`.
+- Service identity is the alert domain (normalized, `www.` removed) or the
+  breach name; known services resolve through the platform registry.
+- Dismissed entries stay dismissed and are never suggested again. Confirmed
+  entries keep their stored attributes and are never overwritten by re-scans.
+- Seeding is idempotent and also skips an existing profile on the same curated
+  platform.
+
+## Score Contract (#1461)
+
+Score is deterministic from 0 to 100, clamped after adding factor points. Each
+factor contributes `min(count * weight, max_points)`:
+
+| Factor id | Weight | Max | Unit |
+|---|---:|---:|---|
+| `unresolved_password_alerts` | 25 | 50 | per unresolved alert with an exposed password risk |
+| `public_profiles` | 5 | 20 | per active profile |
+| `public_names` | 5 | 15 | per active profile with `public_name` |
+| `public_photos` | 5 | 15 | per active profile with `public_photo_url` |
+| `exact_locations` | 10 | 20 | per active profile with `precision: exact` |
+| `shared_display_names` | 5 | 10 | per active profile whose display name occurs on at least two profiles |
+| `public_profile_urls` | 1 | 5 | per active profile with `public_profile_url` |
+
+Dismissed profiles are excluded from profile factors. Levels use inclusive
+thresholds: `low` 0–24, `medium` 25–49, `high` 50–74, `critical` 75–100.
+`top_risks` are deterministic plain-language templates ordered by points.
+
+The summary is a deterministic template by default. With the summary switch
+enabled, only **redacted findings** (score, level, factor labels/counts/points,
+top-risk text, profile count and category counts — no usernames, emails, names
+or URLs) are sent through the existing LLM provider layer, restricted to local
+`ollama` or `agent` providers (`SYMERASEME_FOOTPRINT_SUMMARY_PROVIDER`,
+optional `SYMERASEME_FOOTPRINT_SUMMARY_MODEL`). Remote providers are rejected
+and any local failure falls back to the template; the summary is never
+required. With the switch disabled no generator call is made.
+
+## Action Plan Contract (#1462)
+
+Steps are generated in catalogue order from current findings; a step disappears
+when its finding is fixed or dismissed. Every score factor maps to at least one
+step:
+
+- `review_breach_alerts`, `respond_exposed_credentials` ←
+  `unresolved_password_alerts`.
+- `restrict_location_sharing` ← `exact_locations`.
+- `hide_replace_profile_photos` ← `public_photos`.
+- `reduce_name_visibility` ← `public_names`.
+- `restrict_profile_visibility` ← `public_profiles`.
+- `limit_public_profile_urls` ← `public_profile_urls`.
+- `change_linked_usernames` ← `shared_display_names`.
+- Always included hygiene steps: `hygiene_macos_ios_app_permissions`,
+  `hygiene_browser_tracker_protection`, `hygiene_cookie_cleanup`.
+
+Each finding step lists affected profiles in its text and deduplicated direct
+privacy-settings links taken only from the validated embedded platform
+registry. With `create_tasks: true`, missing rows are inserted into:
+
+```sql
+monitor_tasks(id TEXT PRIMARY KEY, owner TEXT NOT NULL, title TEXT NOT NULL,
+              done INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)
+```
+
+Owner is `footprint:<step_id>` for footprint steps (`alert:<alert_id>` is
+reserved for the parent's alert tasks). Existing tasks are never duplicated;
+`done` is read from `monitor_tasks`, and completed rows stay after a finding is
+fixed while the step itself disappears from the plan.
+
+## Report and Monthly Re-Scan (#1463)
+
+`report` renders a self-contained offline HTML document with: risk score,
+summary, top risks, profiles by category (with per-category counts), active
+footprint activity newest first, merged timeline, locations and action plan.
+All dynamic text is HTML-escaped. No credential, key, token or secret value is
+stored or emitted. With `redact: true`, alert email addresses and profile
+usernames are masked as `[REDACTED-EMAIL]` and `[REDACTED-USERNAME]`; the
+`overview` export always uses redaction.
+
+`report` and `monthly` store a compact snapshot (`last_report`: score, active
+profile ids, timestamp). `monthly` enforces a 30-day interval
+(`MONTHLY_INTERVAL_SECONDS = 2_592_000`) using `last_monthly_at`, compares with
+the previous report snapshot and reports `new_profiles`, `removed_profile_ids`
+and `score_change`. When no previous snapshot exists it records a baseline and
+returns `changed: false, baseline: true`.
+
+## Platform Registry
+
+The curated platform registry ships embedded in `footprint/platforms.yaml` and
+is strictly validated in `platforms.rs` at load time and in its unit tests:
+schema version 1, unique lowercase `^[a-z0-9-]+$` ids, closed categories,
+non-empty display names, unique valid domains, HTTPS privacy-settings URLs and
+rejection of unknown YAML fields. It contains no network dependency; loading
+is cached and a malformed document fails closed.
+
+## Storage and Upgrade
+
+All tables are additive, created with `CREATE TABLE IF NOT EXISTS` without
+changing `user_version` (remains the existing schema version 2):
+
+- `footprint_profiles` — inventory, attributes, location, state and source.
+- `footprint_activity` — dated activity per profile.
+- `footprint_state` — `last_monthly_at`, `last_report`, `last_monthly`
+  snapshots.
+- `monitor_tasks` — shared task table specified above; the parent integrates
+  its queue.
+
+Because data goes through the existing `Store` connection, encrypted stores
+keep encryption at rest automatically. The inline tests cover an upgrade on an
+existing v2 store, preservation of existing rows and idempotent re-open.

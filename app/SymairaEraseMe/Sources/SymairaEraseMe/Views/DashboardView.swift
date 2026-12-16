@@ -9,9 +9,13 @@ struct DashboardView: View {
     @ObservedObject private var commands = AppCommandCenter.shared
     /// Product-owned navigation: a tile can open Requests with a status filter.
     private var openStatus: ((String) -> Void)?
+    /// Link from the monitoring card to the Alerts destination (#1455).
+    private var openAlerts: (() -> Void)?
+    @State private var showingAssets = false
 
-    init(openStatus: ((String) -> Void)? = nil) {
+    init(openStatus: ((String) -> Void)? = nil, openAlerts: (() -> Void)? = nil) {
         self.openStatus = openStatus
+        self.openAlerts = openAlerts
     }
 
     var body: some View {
@@ -24,6 +28,7 @@ struct DashboardView: View {
             PageRefreshButton(title: L("Dashboard"), refresh: vm.refresh)
         } content: {
             SymairaPageState(state: vm.state.pageState, loading: "Loading dashboard…", retry: { Task { await vm.refresh() } }) { data in
+                monitoringCard
                 if data.totalRequests == 0 {
                     SymairaPageEmpty(
                         icon: .chart,
@@ -46,6 +51,73 @@ struct DashboardView: View {
         .onChange(of: serverManager.mcpReachable) { _, reachable in
             Task { await vm.reachabilityChanged(reachable) }
         }
+        .sheet(isPresented: $showingAssets) {
+            MonitoringAssetsView()
+        }
+    }
+
+    // MARK: - Breach Monitoring Card
+
+    /// Breach monitoring summary (#1455): unresolved alerts link to the alerts
+    /// page, monitored assets by kind and the last check time. When monitoring
+    /// is off an explanatory empty state replaces zero counts.
+    private var monitoringCard: some View {
+        let card = vm.monitoringCard
+        return VStack(alignment: .leading, spacing: SymairaSpacing.small) {
+            HStack {
+                Text(L("Breach Monitoring"))
+                    .symairaText(.subheading)
+                Spacer()
+                if card.isEnabled {
+                    Button(L("Manage Assets")) { showingAssets = true }
+                        .symairaButtonStyle(.secondary)
+                    Button(L("View Alerts")) { openAlerts?() }
+                        .symairaButtonStyle(.secondary)
+                        .accessibilityLabel(String(format: L("View Alerts (%d unresolved)"), card.unresolved))
+                }
+            }
+            if card.isEnabled {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: SymairaSpacing.medium), count: 3),
+                    spacing: SymairaSpacing.medium
+                ) {
+                    DashboardTileView(
+                        title: L("Unresolved Alerts"), value: card.unresolved,
+                        tone: card.unresolved > 0 ? .warning : .positive,
+                        icon: card.unresolved > 0 ? .warning : .success, detail: nil)
+                    DashboardTileView(
+                        title: L("Monitored Emails"), value: card.emailAssets,
+                        tone: .neutral, icon: .mail, detail: nil)
+                    DashboardTileView(
+                        title: L("Monitored Usernames"), value: card.usernameAssets,
+                        tone: .neutral, icon: .user, detail: nil)
+                }
+                LabeledContent(L("Last Check")) {
+                    if let date = card.lastCheckedDate {
+                        Text(date.formatted(.dateTime.year().month().day().hour().minute()))
+                            .symairaText(.caption)
+                    } else {
+                        Text(L("Not checked yet"))
+                            .symairaText(.caption)
+                    }
+                }
+                if card.resolved > 0 {
+                    Text(String(format: L("%d resolved alerts"), card.resolved))
+                        .symairaText(.caption)
+                }
+            } else {
+                SymairaPageEmpty(
+                    icon: .shieldAlert,
+                    title: L("Monitoring Is Off"),
+                    message: L("Turn on breach monitoring in Settings to check your email addresses and usernames for data breaches.")
+                ) {
+                    Button(L("Manage Assets")) { showingAssets = true }
+                        .symairaButtonStyle(.secondary)
+                }
+            }
+        }
+        .symairaCard()
+        .topoProtected(hill: true)
     }
 
     // MARK: - Summary Tiles

@@ -2470,6 +2470,1556 @@
           }
         }
       }
+    },
+    "%@ level": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@-Stufe"
+          }
+        }
+      }
+    },
+    "%@ risk level": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risikostufe %@"
+          }
+        }
+      }
+    },
+    "%@, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        }
+      }
+    },
+    "%@, %@, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@, %@"
+          }
+        }
+      }
+    },
+    "%@, %@, %@, %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@, %@, %@"
+          }
+        }
+      }
+    },
+    "%@: %@ at %@ for %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@ bei %@ für %@"
+          }
+        }
+      }
+    },
+    "%@: done": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: erledigt"
+          }
+        }
+      }
+    },
+    "%@: open": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: offen"
+          }
+        }
+      }
+    },
+    "%d alert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Warnmeldung"
+          }
+        }
+      }
+    },
+    "%d alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Warnmeldungen"
+          }
+        }
+      }
+    },
+    "%d resolved alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d erledigte Warnmeldungen"
+          }
+        }
+      }
+    },
+    "A monitored address appears in a new data breach.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine überwachte Adresse erscheint in einem neuen Datenleck."
+          }
+        }
+      }
+    },
+    "A new finding was added to your digital footprint report.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein neuer Fund wurde deinem Fußabdruck-Bericht hinzugefügt."
+          }
+        }
+      }
+    },
+    "Action Plan": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktionsplan"
+          }
+        }
+      }
+    },
+    "Active Footprint": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiver Fußabdruck"
+          }
+        }
+      }
+    },
+    "Add Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Email Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Adresse hinzufügen"
+          }
+        }
+      }
+    },
+    "Adding an address starts breach checks only after monitoring is switched on in Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eine hinzugefügte Adresse wird erst auf Datenlecks geprüft, wenn die Überwachung in den Einstellungen aktiviert ist."
+          }
+        }
+      }
+    },
+    "Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse"
+          }
+        }
+      }
+    },
+    "Affected Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betroffene Adresse"
+          }
+        }
+      }
+    },
+    "Alert Details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldungsdetails"
+          }
+        }
+      }
+    },
+    "Alert State": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status der Warnmeldung"
+          }
+        }
+      }
+    },
+    "Alert reopened.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldung wieder geöffnet."
+          }
+        }
+      }
+    },
+    "Alert resolved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldung erledigt."
+          }
+        }
+      }
+    },
+    "Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldungen"
+          }
+        }
+      }
+    },
+    "All Categories": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Kategorien"
+          }
+        }
+      }
+    },
+    "All Types": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Typen"
+          }
+        }
+      }
+    },
+    "All alerts are resolved. Switch to Resolved to review them.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Warnmeldungen sind erledigt. Wechsle zu Erledigt, um sie anzusehen."
+          }
+        }
+      }
+    },
+    "Asset added.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse hinzugefügt."
+          }
+        }
+      }
+    },
+    "Breach": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenleck"
+          }
+        }
+      }
+    },
+    "Breach Date": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum des Datenlecks"
+          }
+        }
+      }
+    },
+    "Breach Monitoring": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecküberwachung"
+          }
+        }
+      }
+    },
+    "Breach alerts for your monitored addresses": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leck-Warnmeldungen für deine überwachten Adressen"
+          }
+        }
+      }
+    },
+    "Breach monitoring disabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecküberwachung deaktiviert."
+          }
+        }
+      }
+    },
+    "Breach monitoring enabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecküberwachung aktiviert."
+          }
+        }
+      }
+    },
+    "Checked %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geprüft am %@"
+          }
+        }
+      }
+    },
+    "City only": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Stadt"
+          }
+        }
+      }
+    },
+    "Could not save the report: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bericht konnte nicht gespeichert werden: %@"
+          }
+        }
+      }
+    },
+    "Create Tasks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgaben erstellen"
+          }
+        }
+      }
+    },
+    "Critical": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kritisch"
+          }
+        }
+      }
+    },
+    "Description": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschreibung"
+          }
+        }
+      }
+    },
+    "Details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        }
+      }
+    },
+    "Details for %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details für %@"
+          }
+        }
+      }
+    },
+    "Discovered": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entdeckt"
+          }
+        }
+      }
+    },
+    "Email Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Adresse"
+          }
+        }
+      }
+    },
+    "Email Notifications": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Benachrichtigungen"
+          }
+        }
+      }
+    },
+    "Email notifications disabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Benachrichtigungen deaktiviert."
+          }
+        }
+      }
+    },
+    "Email notifications enabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Benachrichtigungen aktiviert."
+          }
+        }
+      }
+    },
+    "Enable Breach Monitoring": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecküberwachung aktivieren"
+          }
+        }
+      }
+    },
+    "Enable Breach Monitoring?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lecküberwachung aktivieren?"
+          }
+        }
+      }
+    },
+    "Enable Monitoring": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung aktivieren"
+          }
+        }
+      }
+    },
+    "Enable breach monitoring in Settings to check your addresses for known data breaches.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviere die Lecküberwachung in den Einstellungen, um deine Adressen auf bekannte Datenlecks zu prüfen."
+          }
+        }
+      }
+    },
+    "Enabling monitoring sends each monitored email address in full to XposedOrNot for a breach check, and to Have I Been Pwned (HIBP) if it is configured separately in the CLI.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Aktivieren der Überwachung wird jede überwachte E-Mail-Adresse vollständig an XposedOrNot für eine Leckprüfung gesendet und an Have I Been Pwned (HIBP), wenn es separat in der CLI konfiguriert ist."
+          }
+        }
+      }
+    },
+    "Enter a valid email address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine gültige E-Mail-Adresse ein."
+          }
+        }
+      }
+    },
+    "Enter an email address to add.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gib eine E-Mail-Adresse zum Hinzufügen ein."
+          }
+        }
+      }
+    },
+    "Event Type": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ereignistyp"
+          }
+        }
+      }
+    },
+    "Exact location": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exakter Standort"
+          }
+        }
+      }
+    },
+    "Export Footprint Report": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fußabdruck-Bericht exportieren"
+          }
+        }
+      }
+    },
+    "Export Report": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bericht exportieren"
+          }
+        }
+      }
+    },
+    "Exposed Data": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offengelegte Daten"
+          }
+        }
+      }
+    },
+    "Exposure Timeline": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitachse der Funde"
+          }
+        }
+      }
+    },
+    "Footprint": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fußabdruck"
+          }
+        }
+      }
+    },
+    "Footprint Score": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fußabdruck-Wert"
+          }
+        }
+      }
+    },
+    "Footprint score %d of 100, %@ level": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fußabdruck-Wert %d von 100, Stufe %@"
+          }
+        }
+      }
+    },
+    "High": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hoch"
+          }
+        }
+      }
+    },
+    "High risk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hohes Risiko"
+          }
+        }
+      }
+    },
+    "Highest Risk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Höchstes Risiko"
+          }
+        }
+      }
+    },
+    "Last Check": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Prüfung"
+          }
+        }
+      }
+    },
+    "Loading monitored assets…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachte Adressen werden geladen…"
+          }
+        }
+      }
+    },
+    "Loading monitoring settings…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachungseinstellungen werden geladen…"
+          }
+        }
+      }
+    },
+    "Location Exposure Map": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karte der Standortfunde"
+          }
+        }
+      }
+    },
+    "Location Exposures": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standortfunde"
+          }
+        }
+      }
+    },
+    "Low": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niedrig"
+          }
+        }
+      }
+    },
+    "Low risk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geringes Risiko"
+          }
+        }
+      }
+    },
+    "Manage Assets": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adressen verwalten"
+          }
+        }
+      }
+    },
+    "Medium": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittel"
+          }
+        }
+      }
+    },
+    "Medium risk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mittleres Risiko"
+          }
+        }
+      }
+    },
+    "Monitor %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ überwachen"
+          }
+        }
+      }
+    },
+    "Monitored Assets": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachte Adressen"
+          }
+        }
+      }
+    },
+    "Monitored Emails": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachte E-Mails"
+          }
+        }
+      }
+    },
+    "Monitored Usernames": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachte Benutzernamen"
+          }
+        }
+      }
+    },
+    "Monitoring Is Off": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung ist aus"
+          }
+        }
+      }
+    },
+    "Monitoring disabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung deaktiviert."
+          }
+        }
+      }
+    },
+    "Monitoring enabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung aktiviert."
+          }
+        }
+      }
+    },
+    "Monitoring off": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung aus"
+          }
+        }
+      }
+    },
+    "Monitoring stopped for this asset. The identity profile is unchanged.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung für diese Adresse beendet. Das Identitätsprofil bleibt unverändert."
+          }
+        }
+      }
+    },
+    "Monthly Re-check": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monatliche Neuprüfung"
+          }
+        }
+      }
+    },
+    "Monthly re-check disabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monatliche Neuprüfung deaktiviert."
+          }
+        }
+      }
+    },
+    "Monthly re-check enabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monatliche Neuprüfung aktiviert."
+          }
+        }
+      }
+    },
+    "New Breach Alert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Leck-Warnmeldung"
+          }
+        }
+      }
+    },
+    "New Footprint Finding": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Fußabdruck-Fund"
+          }
+        }
+      }
+    },
+    "Newest First": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neueste zuerst"
+          }
+        }
+      }
+    },
+    "No Breach Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Leck-Warnmeldungen"
+          }
+        }
+      }
+    },
+    "No Resolved Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine erledigten Warnmeldungen"
+          }
+        }
+      }
+    },
+    "No Unresolved Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine offenen Warnmeldungen"
+          }
+        }
+      }
+    },
+    "No action plan items yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Aktionsplan-Punkte."
+          }
+        }
+      }
+    },
+    "No alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Warnmeldungen"
+          }
+        }
+      }
+    },
+    "No description available.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Beschreibung verfügbar."
+          }
+        }
+      }
+    },
+    "No exposed data classes reported.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine offengelegten Datenkategorien gemeldet."
+          }
+        }
+      }
+    },
+    "No footprint profiles in the inventory.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Fußabdruck-Profile im Bestand."
+          }
+        }
+      }
+    },
+    "No footprint summary available.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Fußabdruck-Zusammenfassung verfügbar."
+          }
+        }
+      }
+    },
+    "No location exposures stored in the inventory.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Standortfunde im Bestand gespeichert."
+          }
+        }
+      }
+    },
+    "No monitored assets yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine überwachten Adressen."
+          }
+        }
+      }
+    },
+    "No profiles in this category.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Profile in dieser Kategorie."
+          }
+        }
+      }
+    },
+    "No remediation steps yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Abhilfeschritte."
+          }
+        }
+      }
+    },
+    "No timeline events of this type.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Ereignisse dieses Typs in der Zeitachse."
+          }
+        }
+      }
+    },
+    "No timeline events yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Ereignisse in der Zeitachse."
+          }
+        }
+      }
+    },
+    "No top risks reported.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Hauptrisiken gemeldet."
+          }
+        }
+      }
+    },
+    "Not checked yet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht geprüft"
+          }
+        }
+      }
+    },
+    "Not reported": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht gemeldet"
+          }
+        }
+      }
+    },
+    "Open Profile": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil öffnen"
+          }
+        }
+      }
+    },
+    "Password Risk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwortrisiko"
+          }
+        }
+      }
+    },
+    "Platform": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plattform"
+          }
+        }
+      }
+    },
+    "Primary": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primär"
+          }
+        }
+      }
+    },
+    "Primary address updated.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Primäre Adresse aktualisiert."
+          }
+        }
+      }
+    },
+    "Profile": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profil"
+          }
+        }
+      }
+    },
+    "Profile-sourced addresses come from your identity profile. Removing one here stops monitoring only and leaves the profile unchanged.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adressen aus dem Profil stammen aus deinem Identitätsprofil. Wenn du hier eine entfernst, wird nur die Überwachung beendet und das Profil bleibt unverändert."
+          }
+        }
+      }
+    },
+    "Recent Activity": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Aktivität"
+          }
+        }
+      }
+    },
+    "Records": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datensätze"
+          }
+        }
+      }
+    },
+    "Remediation Steps": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abhilfeschritte"
+          }
+        }
+      }
+    },
+    "Remediation tasks created.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abhilfeaufgaben erstellt."
+          }
+        }
+      }
+    },
+    "Remove": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen"
+          }
+        }
+      }
+    },
+    "Remove Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse entfernen"
+          }
+        }
+      }
+    },
+    "Reopen Alert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldung wieder öffnen"
+          }
+        }
+      }
+    },
+    "Resolve Alert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldung erledigen"
+          }
+        }
+      }
+    },
+    "Resolved (%d)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigt (%d)"
+          }
+        }
+      }
+    },
+    "Resolved Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigte Warnmeldungen"
+          }
+        }
+      }
+    },
+    "Resolved alerts appear here after they are resolved.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigte Warnmeldungen erscheinen hier, nachdem sie erledigt wurden."
+          }
+        }
+      }
+    },
+    "Risk": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risiko"
+          }
+        }
+      }
+    },
+    "Score": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wert"
+          }
+        }
+      }
+    },
+    "Service": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dienst"
+          }
+        }
+      }
+    },
+    "Set Primary": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als primär festlegen"
+          }
+        }
+      }
+    },
+    "Sort By": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren nach"
+          }
+        }
+      }
+    },
+    "Sort Profiles": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Profile sortieren"
+          }
+        }
+      }
+    },
+    "Sources": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quellen"
+          }
+        }
+      }
+    },
+    "Stop Monitoring This Address?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung dieser Adresse beenden?"
+          }
+        }
+      }
+    },
+    "Stop monitoring %@? The identity profile is unchanged.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überwachung von %@ beenden? Das Identitätsprofil bleibt unverändert."
+          }
+        }
+      }
+    },
+    "Summary": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusammenfassung"
+          }
+        }
+      }
+    },
+    "Top Risks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauptrisiken"
+          }
+        }
+      }
+    },
+    "Turn on breach monitoring in Settings to check your email addresses and usernames for data breaches.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviere die Lecküberwachung in den Einstellungen, um deine E-Mail-Adressen und Benutzernamen auf Datenlecks zu prüfen."
+          }
+        }
+      }
+    },
+    "Unresolved (%d)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offen (%d)"
+          }
+        }
+      }
+    },
+    "Unresolved Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offene Warnmeldungen"
+          }
+        }
+      }
+    },
+    "User": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benutzer"
+          }
+        }
+      }
+    },
+    "View Alerts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldungen ansehen"
+          }
+        }
+      }
+    },
+    "View Alerts (%d unresolved)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldungen ansehen (%d offen)"
+          }
+        }
+      }
+    },
+    "Your digital footprint from the local inventory": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein digitaler Fußabdruck aus dem lokalen Bestand"
+          }
+        }
+      }
+    },
+    "city only": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nur Stadt"
+          }
+        }
+      }
+    },
+    "exact location": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "exakter Standort"
+          }
+        }
+      }
+    },
+    "macOS Notifications": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS-Benachrichtigungen"
+          }
+        }
+      }
+    },
+    "macOS asks for notification permission only after you turn on macOS notifications. Alerts are checked while the app runs.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS fragt erst nach der Benachrichtigungsberechtigung, nachdem du macOS-Benachrichtigungen aktiviert hast. Warnmeldungen werden geprüft, solange die App läuft."
+          }
+        }
+      }
+    },
+    "macOS did not allow notifications. Allow them in System Settings and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS hat Benachrichtigungen nicht erlaubt. Erlaube sie in den Systemeinstellungen und versuche es erneut."
+          }
+        }
+      }
+    },
+    "macOS notifications disabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS-Benachrichtigungen deaktiviert."
+          }
+        }
+      }
+    },
+    "macOS notifications enabled.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS-Benachrichtigungen aktiviert."
+          }
+        }
+      }
+    },
+    "name@example.com": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "name@example.com"
+          }
+        }
+      }
+    },
+    "unknown": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "unbekannt"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

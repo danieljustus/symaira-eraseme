@@ -33,6 +33,24 @@ struct DashboardStatusCount: Identifiable, Equatable {
     var id: String { status }
 }
 
+
+/// Breach monitoring summary shown on the dashboard (#1455). Off states carry
+/// no zero counts: the card renders an explanatory empty state instead.
+struct MonitoringCardModel: Equatable {
+    let isEnabled: Bool
+    let unresolved: Int
+    let resolved: Int
+    let emailAssets: Int
+    let usernameAssets: Int
+    let lastChecked: Int?
+
+    var totalAssets: Int { emailAssets + usernameAssets }
+
+    var lastCheckedDate: Date? {
+        lastChecked.map { Date(timeIntervalSince1970: TimeInterval($0)) }
+    }
+}
+
 /// View model for the main Dashboard view.
 @MainActor
 final class DashboardViewModel: ObservableObject {
@@ -112,6 +130,20 @@ final class DashboardViewModel: ObservableObject {
     var overdue: Int { data?.overdue ?? 0 }
     var planned: Int { data?.planned ?? 0 }
     var failedSends: Int { statusCounts["SEND_FAILED"] ?? 0 }
+
+    /// Breach monitoring card state; an absent or disabled summary renders the
+    /// explanatory off state instead of zero counts (#1455).
+    var monitoringCard: MonitoringCardModel {
+        guard let monitoring = data?.monitoring else {
+            return MonitoringCardModel(
+                isEnabled: false, unresolved: 0, resolved: 0, emailAssets: 0,
+                usernameAssets: 0, lastChecked: nil)
+        }
+        return MonitoringCardModel(
+            isEnabled: monitoring.enabled, unresolved: monitoring.unresolved,
+            resolved: monitoring.resolved, emailAssets: monitoring.byKind.email,
+            usernameAssets: monitoring.byKind.username, lastChecked: monitoring.lastChecked)
+    }
 
     static func label(for status: String) -> String {
         StatusBadge.vocabulary[status.uppercased()]?.label

@@ -6,8 +6,11 @@ import SymairaUpdateCheck
 struct SettingsView: View {
     @EnvironmentObject var serverManager: ServerManager
     @StateObject private var vm: SettingsViewModel
+    @StateObject private var monitoring = MonitoringSettingsViewModel()
     @AppStorage("symeraseme_appearance") private var appearance: SymairaAppearance = .system
     @ObservedObject private var updates = AppUpdateModel.shared
+    @State private var showingAssets = false
+    @State private var confirmEnableMonitoring = false
 
     init(serverManager: ServerManager) {
         _vm = StateObject(wrappedValue: SettingsViewModel(serverManager: serverManager))
@@ -23,6 +26,7 @@ struct SettingsView: View {
             // settings window adds no second scroll view (LAYOUT-5).
             Form {
                 appearanceSection
+                monitoringSection
                 serverSection
                 connectionSection
                 configurationSection
@@ -38,6 +42,28 @@ struct SettingsView: View {
         .onAppear { appearance.apply() }
         .onChange(of: appearance) { _, value in value.apply() }
         .task { await vm.checkConnection() }
+        .task { await monitoring.refresh() }
+        .onChange(of: serverManager.mcpReachable) { _, reachable in
+            if reachable { Task { await monitoring.refresh() } }
+        }
+        .onChange(of: showingAssets) { _, shown in
+            if !shown { Task { await monitoring.refresh() } }
+        }
+        .sheet(isPresented: $showingAssets) {
+            MonitoringAssetsView()
+        }
+        .confirmationDialog(
+            L("Enable Breach Monitoring?"),
+            isPresented: $confirmEnableMonitoring,
+            titleVisibility: .visible
+        ) {
+            Button(L("Enable Monitoring")) {
+                Task { await monitoring.setEnabled(true) }
+            }
+            Button(L("Cancel"), role: .cancel) {}
+        } message: {
+            Text(L("Enabling monitoring sends each monitored email address in full to XposedOrNot for a breach check, and to Have I Been Pwned (HIBP) if it is configured separately in the CLI."))
+        }
         .onChange(of: serverManager.isRunning) { _, running in
             guard running else { return }
             Task {
@@ -63,7 +89,93 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Appearance Section
+    // MARK: - Breach Monitoring Section
+
+    private var monitoringSection: some View {
+        Section {
+            if let notice = monitoring.actionNotice {
+                SymairaNotice(message: notice, tone: .positive)
+            }
+            if let error = monitoring.actionError {
+                SymairaNotice(message: error, tone: .critical)
+            }
+            switch monitoring.state {
+            case .idle, .loading:
+                ProgressView(L("Loading monitoring settings…"))
+            case .failed(let message):
+                SymairaNotice(message: message, tone: .critical)
+                Button(L("Retry")) { Task { await monitoring.refresh() } }
+                    .symairaButtonStyle(.secondary)
+            case .loaded(_):
+                if let settings = monitoring.settings {
+                    Toggle(isOn: Binding(
+                        get: { settings.enabled },
+                        set: { enabled in
+                            if enabled {
+                                confirmEnableMonitoring = true
+                            } else {
+                                Task { await monitoring.setEnabled(false) }
+                            }
+                        }
+                    )) {
+                        Text(L("Enable Breach Monitoring"))
+                    }
+                    .toggleStyle(.switch)
+                    .tint(SymairaTokens.selected)
+                    .disabled(monitoring.isUpdating)
+
+                    Toggle(isOn: Binding(
+                        get: { settings.emailNotifications },
+                        set: { value in Task { await monitoring.setEmailNotifications(value) } }
+                    )) {
+                        Text(L("Email Notifications"))
+                    }
+                    .toggleStyle(.switch)
+                    .tint(SymairaTokens.selected)
+                    .disabled(monitoring.isUpdating)
+
+                    Toggle(isOn: Binding(
+                        get: { settings.macNotifications },
+                        set: { value in Task { await monitoring.setMacNotifications(value) } }
+                    )) {
+                        Text(L("macOS Notifications"))
+                    }
+                    .toggleStyle(.switch)
+                    .tint(SymairaTokens.selected)
+                    .disabled(monitoring.isUpdating)
+
+                    Toggle(isOn: Binding(
+                        get: { settings.monthly },
+                        set: { value in Task { await monitoring.setMonthly(value) } }
+                    )) {
+                        Text(L("Monthly Re-check"))
+                    }
+                    .toggleStyle(.switch)
+                    .tint(SymairaTokens.selected)
+                    .disabled(monitoring.isUpdating)
+
+                    Button(L("Manage Assets")) { showingAssets = true }
+                        .symairaButtonStyle(.secondary)
+                        .disabled(monitoring.isUpdating)
+
+                    if let summary = monitoring.monitoring {
+                        LabeledContent(L("Unresolved Alerts")) {
+                            Text(summary.unresolved.plainDigits).monospacedDigit()
+                        }
+                        if summary.byKind.total > 0 {
+                            LabeledContent(L("Monitored Assets")) {
+                                Text(summary.byKind.total.plainDigits).monospacedDigit()
+                            }
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text(L("Breach Monitoring"))
+        } footer: {
+            Text(L("macOS asks for notification permission only after you turn on macOS notifications. Alerts are checked while the app runs."))
+        }
+    }
 
     private var appearanceSection: some View {
         Section(L("Appearance")) {

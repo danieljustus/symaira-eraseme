@@ -66,6 +66,7 @@ struct ContentView: View {
     @State private var selectedNav: NavItem
     @State private var sidebarLayout = SymairaSidebarState()
     @State private var topography = SymairaTopoModel()
+    @StateObject private var notifications = AlertNotificationCoordinator()
     /// Status preselected from a dashboard attention tile, consumed on arrival.
     @State private var pendingRequestStatus: String?
 
@@ -75,6 +76,8 @@ struct ContentView: View {
 
     enum NavItem: String, CaseIterable, Identifiable {
         case dashboard = "Dashboard"
+        case alerts = "Alerts"
+        case footprint = "Footprint"
         case campaigns = "Campaigns"
         case requests = "Requests"
         case brokers = "Brokers"
@@ -93,6 +96,8 @@ struct ContentView: View {
         var icon: SymairaIcon {
             switch self {
             case .dashboard: return .dashboard
+            case .alerts: return .shieldAlert
+            case .footprint: return .fingerprint
             case .campaigns: return .announcement
             case .requests: return .mail
             case .brokers: return .team
@@ -122,6 +127,16 @@ struct ContentView: View {
         // The Navigate menu writes the selection here (#1412).
         .onChange(of: commands.destination) { _, destination in
             selectedNav = destination
+        }
+        // While the app runs, deliver one macOS notification per pending alert
+        // marker when the user enabled that channel (#1457).
+        .task {
+            while !Task.isCancelled {
+                if serverManager.mcpReachable {
+                    await notifications.checkOnce()
+                }
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
     }
 
@@ -190,10 +205,17 @@ struct ContentView: View {
     private var detail: some View {
         switch selectedNav {
         case .dashboard:
-            DashboardView { status in
-                pendingRequestStatus = status
-                selectedNav = .requests
-            }
+            DashboardView(
+                openStatus: { status in
+                    pendingRequestStatus = status
+                    selectedNav = .requests
+                },
+                openAlerts: { selectedNav = .alerts }
+            )
+        case .alerts:
+            AlertsView()
+        case .footprint:
+            FootprintView()
         case .campaigns:
             CampaignsView()
         case .requests:
