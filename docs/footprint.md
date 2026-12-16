@@ -107,6 +107,7 @@ Actions: `overview`, `list`, `add`, `confirm`, `dismiss`, `timeline`, `score`,
   usernames; `summary`: boolean as above. The parent writes `report_html` to
   `--output` atomically in the target directory through an owner-only file
   (mode `0600` on Unix); a failed write leaves an existing report untouched.
+  The native app's export uses the same owner-only atomic replacement rule.
 - `monthly` returns `{changed, skipped, baseline, new_profiles,
   removed_profile_ids, score_change, previous_score, score, level, summary,
   top_risks, last_run, next_run}`. The parent **must call it only when the

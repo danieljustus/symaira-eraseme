@@ -158,6 +158,22 @@ final class FootprintViewModelTests: XCTestCase {
         let saved = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(saved, vm.reportHtml)
         XCTAssertTrue(saved.contains("redacted report"))
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        let permissions = attributes[.posixPermissions] as? NSNumber
+        XCTAssertEqual(permissions?.intValue, 0o600)
+    }
+
+    func testFailedReportExportLeavesExistingReportUntouched() async throws {
+        let vm = viewModel(try overview())
+        await vm.refresh()
+        let preserved = FileManager.default.temporaryDirectory
+            .appendingPathComponent(String(repeating: "r", count: 250))
+        defer { try? FileManager.default.removeItem(at: preserved) }
+        XCTAssertTrue(FileManager.default.createFile(
+            atPath: preserved.path, contents: Data("sentinel".utf8),
+            attributes: [.posixPermissions: 0o600]))
+        XCTAssertThrowsError(try vm.exportReport(to: preserved))
+        XCTAssertEqual(try String(contentsOf: preserved, encoding: .utf8), "sentinel")
     }
 
     func testLoaderFailureShowsErrorStateWithoutContent() async {

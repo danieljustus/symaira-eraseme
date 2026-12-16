@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Production source for the footprint overview (#1463).
@@ -170,7 +171,38 @@ final class FootprintViewModel: ObservableObject {
 
     /// Writes the backend-provided redacted HTML report to the chosen file
     /// (#1464). The backend owns report generation; the app only saves it.
+    /// The report can contain exact coordinates, so the sibling temporary is
+    /// created owner-only (0600) and replaces the target only after a full
+    /// write; a failed export leaves an existing report untouched.
     func exportReport(to url: URL) throws {
-        try reportHtml.write(to: url, atomically: true, encoding: .utf8)
+        let data = Data(reportHtml.utf8)
+        let directory = url.deletingLastPathComponent()
+        let temporary = directory.appendingPathComponent(
+            ".\(url.lastPathComponent).\(UUID().uuidString).tmp")
+        let descriptor = open(temporary.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard descriptor >= 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: false)
+        do {
+            try handle.write(contentsOf: data)
+            try handle.synchronize()
+            try handle.close()
+        } catch {
+            try? handle.close()
+            unlink(temporary.path)
+            throw error
+        }
+        let renamed = temporary.withUnsafeFileSystemRepresentation { source in
+            url.withUnsafeFileSystemRepresentation { destination in
+                guard let source, let destination else { return Int32(-1) }
+                return Darwin.rename(source, destination)
+            }
+        }
+        if renamed != 0 {
+            let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+            unlink(temporary.path)
+            throw POSIXError(code)
+        }
     }
 }
