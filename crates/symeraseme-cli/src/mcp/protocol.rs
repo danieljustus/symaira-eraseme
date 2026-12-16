@@ -1108,22 +1108,18 @@ mod tests {
         const REQUEST: &[u8] = include_bytes!(
             "../../../../tests/fixtures/mcp-contract/mcp-002/tools-list.request.jsonl"
         );
-        const RESPONSE: &[u8] = include_bytes!(
-            "../../../../tests/fixtures/mcp-contract/mcp-002/tools-list.response.json"
-        );
-        // Recorded bytes, except the compact `get_dashboard_data` and paged
-        // `list_brokers` entries (#1296, #1342), the added
-        // `manual_tasks_send` (#1375) and `plan_create`'s `broker_ids` (#1392).
-        let expected =
-            crate::mcp::handler::dashboard_compact::with_compact_dashboard_tool(RESPONSE);
-        let expected = crate::mcp::post_cutover_1392::plan_create_broker_selection(&expected);
-        let expected = crate::mcp::handler::brokers_paging::with_paged_brokers_tool(&expected);
-        assert_eq!(
-            initialize(REQUEST, &no_backend_handler()),
-            InitializeOutcome::Response(
-                crate::mcp::handler::manual_tasks_send::with_manual_tasks_send_tool(&expected)
-            )
-        );
+        // The tools_list slice owns the recorded fixture plus every explicit
+        // post-cutover override and additive tool; the shared entry must return
+        // exactly that outcome without maintaining a second expected copy.
+        let InitializeOutcome::Response(actual) = initialize(REQUEST, &no_backend_handler()) else {
+            panic!("expected tools/list response from shared entry");
+        };
+        let crate::mcp::tools_list::ToolsListOutcome::Response(expected) =
+            crate::mcp::tools_list::tools_list(REQUEST)
+        else {
+            panic!("expected tools/list response from tools_list slice");
+        };
+        assert_eq!(actual, expected);
     }
 
     #[test]
