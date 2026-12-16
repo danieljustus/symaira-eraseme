@@ -39,6 +39,10 @@ mkdir -p "$RESOURCE_DIR"
 for resource in GoogleSansFlex.ttf GoogleSansFlex-OFL.txt default.metallib; do
     printf 'packaging fixture: %s\n' "$resource" > "$RESOURCE_DIR/$resource"
 done
+# Native SwiftPM ships the String Catalog verbatim (#1443).
+mkdir -p "$SWIFT_BIN/SymairaEraseMe_SymairaEraseMe.bundle"
+cp "$REPO_ROOT/app/SymairaEraseMe/Sources/SymairaEraseMe/Resources/Localizable.xcstrings" \
+    "$SWIFT_BIN/SymairaEraseMe_SymairaEraseMe.bundle/"
 
 case "$*" in
     *--show-bin-path*)
@@ -162,6 +166,7 @@ chmod +x "$MOCK_BIN"/*
 export PATH="$MOCK_BIN:$PATH"
 export MOCK_LOG
 export TEST_DIR
+export REPO_ROOT
 
 # --- Test 1: package-dmg.sh without credentials (local non-release test mode) ---
 test_local_test_mode_without_credentials() {
@@ -213,6 +218,9 @@ test_package_dmg_modes() {
         cmp "$TEST_DIR/mock_swift_bin/symaira-corekit_SymairaTheme.bundle/Contents/Resources/$resource" \
             "$APP_BUNDLE/Contents/Resources/symaira-corekit_SymairaTheme.bundle/Contents/Resources/$resource"
     done
+    local APP_STRINGS="$APP_BUNDLE/Contents/Resources/SymairaEraseMe_SymairaEraseMe.bundle"
+    test ! -e "$APP_STRINGS/Localizable.xcstrings"
+    plutil -p "$APP_STRINGS/de.lproj/Localizable.strings" | grep -q '"New Campaign" => "Neue Kampagne"'
     test -d "$APP_BUNDLE/Contents/Resources/AppIcon.icon"
     test -f "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
     "$REPO_ROOT/scripts/verify-app-icon.sh" "$APP_BUNDLE"

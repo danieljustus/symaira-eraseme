@@ -152,6 +152,17 @@ if [ "$DMG_ONLY" != "true" ]; then
         [ -d "$resource_bundle" ] || continue
         cp -R "$resource_bundle" "$APP_BUNDLE/Contents/Resources/"
     done
+    # Native SwiftPM copies String Catalogs verbatim; Foundation only reads
+    # compiled .lproj tables at runtime (#1443). Compile them in place.
+    while IFS= read -r -d '' catalog; do
+        xcrun xcstringstool compile "$catalog" --output-directory "$(dirname "$catalog")"
+        rm "$catalog"
+    done < <(find "$APP_BUNDLE/Contents/Resources" -name '*.xcstrings' -print0)
+    APP_STRINGS="$APP_BUNDLE/Contents/Resources/SymairaEraseMe_SymairaEraseMe.bundle"
+    if [ -d "$APP_STRINGS/Contents/Resources" ]; then
+        APP_STRINGS="$APP_STRINGS/Contents/Resources"
+    fi
+    test -s "$APP_STRINGS/de.lproj/Localizable.strings"
     THEME_RESOURCES="$APP_BUNDLE/Contents/Resources/symaira-corekit_SymairaTheme.bundle"
     if [ -d "$THEME_RESOURCES/Contents/Resources" ]; then
         THEME_RESOURCES="$THEME_RESOURCES/Contents/Resources"
