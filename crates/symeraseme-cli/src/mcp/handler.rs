@@ -1341,9 +1341,11 @@ impl ContractHandler {
             include_requests: get_bool(arguments, "include_requests", false),
         };
         // Compact default and summary-only responses stay byte-stable. An
-        // explicit non-compact request (all brokers or per-campaign requests)
-        // gains the optional monitoring summary (#1450).
-        let noncompact = !options.summary_only && (options.include_requests || limit == 0);
+        // explicit non-compact request (all brokers, per-campaign requests or
+        // include_monitoring) gains the optional monitoring summary (#1450).
+        let include_monitoring = get_bool(arguments, "include_monitoring", false);
+        let noncompact =
+            !options.summary_only && (include_monitoring || options.include_requests || limit == 0);
         self.with_open_store(|store| {
             let now = self.recorded_instant()?;
             let mut result = reporting::get_dashboard_data_with(store, "", now, options)

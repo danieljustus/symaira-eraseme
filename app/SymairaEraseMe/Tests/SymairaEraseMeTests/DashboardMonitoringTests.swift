@@ -70,4 +70,22 @@ final class DashboardMonitoringTests: XCTestCase {
         XCTAssertEqual(data.monitoring?.byKind.username, 0)
         XCTAssertNil(data.monitoring?.lastChecked)
     }
+
+    func testRefreshRequestsMonitoringSummary() async throws {
+        let expected = try dashboard(monitoring: """
+        {"enabled":true,"unresolved":3,"resolved":1,
+         "by_kind":{"email":2,"username":1},"last_checked":1760000000}
+        """)
+        var requested: ToolArguments?
+        let vm = DashboardViewModel(loadDashboard: { arguments in
+            requested = arguments
+            return expected
+        })
+        await vm.refresh()
+        XCTAssertEqual(requested?["include_monitoring"] as? Bool, true)
+        XCTAssertNil(vm.errorMessage)
+        XCTAssertEqual(vm.monitoringCard.unresolved, 3)
+        XCTAssertEqual(vm.monitoringCard.emailAssets, 2)
+        XCTAssertEqual(vm.monitoringCard.usernameAssets, 1)
+    }
 }

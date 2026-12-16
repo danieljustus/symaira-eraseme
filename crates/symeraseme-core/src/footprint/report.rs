@@ -44,7 +44,15 @@ impl Redactor {
         let username_patterns = usernames
             .into_iter()
             .filter_map(|username| {
-                RegexBuilder::new(&format!(r"\b{}\b", regex::escape(&username)))
+                let mut pattern = String::new();
+                if username.chars().next().is_some_and(is_word_char) {
+                    pattern.push_str(r"\b");
+                }
+                pattern.push_str(&regex::escape(&username));
+                if username.chars().last().is_some_and(is_word_char) {
+                    pattern.push_str(r"\b");
+                }
+                RegexBuilder::new(&pattern)
                     .case_insensitive(true)
                     .build()
                     .ok()
@@ -79,6 +87,10 @@ impl Redactor {
         }
         output
     }
+}
+
+fn is_word_char(character: char) -> bool {
+    character.is_alphanumeric() || character == '_'
 }
 
 struct Renderer<'a> {

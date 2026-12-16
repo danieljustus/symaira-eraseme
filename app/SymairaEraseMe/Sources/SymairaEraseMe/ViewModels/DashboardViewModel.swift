@@ -2,6 +2,18 @@ import Foundation
 import SwiftUI
 import SymairaTheme
 
+/// Production source for the dashboard summary. The monitoring card needs the
+/// explicit non-compact `include_monitoring` projection (#1455); the default
+/// tool response stays compact.
+@MainActor
+enum DashboardSource {
+    static let monitoringArguments: ToolArguments = ["include_monitoring": true]
+
+    static func dashboard(_ arguments: ToolArguments) async throws -> DashboardData {
+        try await MCPClient.shared.callTool("get_dashboard_data", arguments: arguments)
+    }
+}
+
 /// One dashboard summary value. Attention tiles carry a tone and an icon so
 /// the count never relies on colour alone (GUIDELINES NN-6).
 struct DashboardSummaryTile: Identifiable {
@@ -54,9 +66,16 @@ struct MonitoringCardModel: Equatable {
 /// View model for the main Dashboard view.
 @MainActor
 final class DashboardViewModel: ObservableObject {
+    typealias Loader = (ToolArguments) async throws -> DashboardData
+
     @Published var state: ViewState<DashboardData> = .idle
     /// Registry display names by broker id, loaded once for the broker cards.
     @Published private(set) var brokerNames: [String: String] = [:]
+    private let loadDashboard: Loader
+
+    init(loadDashboard: @escaping Loader = DashboardSource.dashboard) {
+        self.loadDashboard = loadDashboard
+    }
 
     /// Backend status -> plain label. Unknown values keep their raw name
     /// (with underscores turned into spaces) instead of being dropped.
@@ -71,7 +90,7 @@ final class DashboardViewModel: ObservableObject {
         state = .loading
 
         do {
-            let data: DashboardData = try await MCPClient.shared.callTool("get_dashboard_data")
+            let data = try await loadDashboard(DashboardSource.monitoringArguments)
             state = .loaded(data)
         } catch {
             state = .failed(error.localizedDescription)

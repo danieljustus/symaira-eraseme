@@ -563,8 +563,10 @@ Privacy and read-only guarantees:
   or seed `monitor_*`/`footprint_*` tables, and they never persist projection
   writes, including initialization and breach seeding. `get_dashboard_data`
   adds the optional `monitoring` object only to an explicit non-compact
-  response (`limit:0` or `include_requests:true`, never `summary_only:true`);
-  the compact default response stays byte-stable for historical comparisons.
+  response (`limit:0`, `include_requests:true` or `include_monitoring:true`,
+  never `summary_only:true`); the compact default response stays byte-stable
+  for historical comparisons. The native app requests it explicitly for the
+  dashboard monitoring card.
 - Footprint reads force `summary:false`; no MCP read triggers a local or remote
   model summary. No new outbound-lookup MCP tool exists.
 - Errors carry no raw secrets or credential values; handler and store failures

@@ -88,6 +88,46 @@ where
     result
 }
 
+/// True when a provider reports exposed credentials either through a
+/// non-clean `password_risk` classification or through a credential-bearing
+/// data class. HIBP leaves `password_risk` at `"unknown"` and reports
+/// `"Passwords"` in `classes`; every consumer applies this shared rule so
+/// alert guidance, footprint scoring and the action plan agree.
+pub fn credentials_exposed(classes: &[String], password_risk: &str) -> bool {
+    let risk = password_risk.trim().to_ascii_lowercase();
+    if !matches!(
+        risk.as_str(),
+        "" | "unknown"
+            | "none"
+            | "no"
+            | "safe"
+            | "not_exposed"
+            | "not exposed"
+            | "not applicable"
+            | "n/a"
+            | "0"
+            | "-"
+    ) {
+        return true;
+    }
+    classes.iter().any(|class| {
+        let class = class.to_ascii_lowercase();
+        [
+            "password",
+            "credential",
+            "secret question",
+            "security question",
+            "authentication",
+            "auth token",
+            "access token",
+            "pin code",
+            "passcode",
+        ]
+        .iter()
+        .any(|term| class.contains(term))
+    })
+}
+
 pub(crate) fn exposure_key(exposure: &Exposure) -> (String, String) {
     (
         exposure.breach.trim().to_ascii_lowercase(),

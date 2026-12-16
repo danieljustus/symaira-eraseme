@@ -9,27 +9,11 @@ fn guidance(
     classes: &[String],
     password_risk: &str,
 ) -> (&'static str, Vec<(&'static str, &'static str)>) {
-    let mut credentials = !matches!(
-        password_risk.trim().to_ascii_lowercase().as_str(),
-        "" | "unknown" | "none" | "no" | "not applicable" | "n/a" | "0" | "not exposed"
-    );
+    let credentials = crate::breach::credentials_exposed(classes, password_risk);
     let mut financial = false;
     let mut identity = classes.is_empty();
     for class in classes {
         let c = class.to_ascii_lowercase();
-        credentials |= [
-            "password",
-            "credential",
-            "secret question",
-            "security question",
-            "authentication",
-            "auth token",
-            "access token",
-            "pin code",
-            "passcode",
-        ]
-        .iter()
-        .any(|term| c.contains(term));
         financial |= [
             "financial",
             "bank",

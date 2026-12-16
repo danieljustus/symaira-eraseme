@@ -754,6 +754,13 @@ mod tests {
         )
         .unwrap();
         assert!(summary.get("monitoring").is_none());
+        let monitoring_only = call(
+            &handler,
+            "get_dashboard_data",
+            json!({"include_monitoring": true}),
+        )
+        .unwrap();
+        assert!(monitoring_only["monitoring"].is_object());
         let full = call(
             &handler,
             "get_dashboard_data",

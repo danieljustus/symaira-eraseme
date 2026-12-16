@@ -1075,6 +1075,57 @@ mod tests {
     }
 
     #[test]
+    fn hibp_password_class_drives_score_factor_and_credential_plan_step() {
+        let (_dir, store) = open_store();
+        let alerts = vec![json!({
+            "id": "hibp-password",
+            "asset_id": "asset_1",
+            "address": "alice@example.com",
+            "breach": "Adobe",
+            "domain": "adobe.com",
+            "breach_date": "2013-10-04",
+            "classes": ["Email addresses", "Passwords"],
+            "password_risk": "unknown",
+            "records": 152,
+            "description": "HIBP fixture",
+            "sources": ["hibp"],
+            "risk": "high",
+            "state": "unresolved",
+            "discovered_at": 100,
+            "steps": [],
+            "ready_to_resolve": false
+        })];
+        let score = execute(&store, "score", &json!({}), &alerts, 2_000).expect("score");
+        let password_factor = score["factors"]
+            .as_array()
+            .expect("factors")
+            .iter()
+            .find(|factor| factor["id"] == "unresolved_password_alerts")
+            .expect("password factor");
+        assert_eq!(password_factor["count"], 1);
+        assert_eq!(password_factor["points"], 25);
+        assert!(
+            !score["top_risks"].as_array().expect("risks").is_empty(),
+            "HIBP password leaks must appear in top risks"
+        );
+
+        let plan = execute(&store, "plan", &json!({}), &alerts, 2_000).expect("plan");
+        let credential_step = plan["plan"]
+            .as_array()
+            .expect("plan")
+            .iter()
+            .find(|step| step["id"] == "respond_exposed_credentials")
+            .expect("credential remediation step");
+        assert!(
+            credential_step["text"]
+                .as_str()
+                .expect("text")
+                .contains("Adobe"),
+            "the step names the affected service: {credential_step}"
+        );
+    }
+
+    #[test]
     fn plan_maps_factors_uses_registry_links_and_keeps_completed_tasks() {
         let (_dir, store) = open_store();
         let instagram = add_profile(
@@ -1292,6 +1343,36 @@ mod tests {
         assert!(overview_html.contains("[REDACTED-USERNAME]"));
         assert!(!overview_html.contains("alice@example.com"));
         assert!(!overview_html.contains("alice_secret_name"));
+    }
+
+    #[test]
+    fn redaction_masks_usernames_bounded_by_punctuation_and_unicode() {
+        let (_dir, store) = open_store();
+        let usernames = ["-alice", "@bob", "carol-", "müller"];
+        for (platform, username) in ["github", "reddit", "mastodon", "x"]
+            .into_iter()
+            .zip(usernames)
+        {
+            add_profile(
+                &store,
+                json!({
+                    "platform": platform,
+                    "username": username,
+                    "url": format!("https://example.com/{username}")
+                }),
+                1_000,
+            );
+        }
+        let report = execute(&store, "report", &json!({ "redact": true }), &[], 2_000)
+            .expect("redacted report");
+        let html = report["report_html"].as_str().expect("html");
+        assert!(html.contains("[REDACTED-USERNAME]"));
+        for username in usernames {
+            assert!(
+                !html.contains(username),
+                "redacted report exposed username {username}"
+            );
+        }
     }
 
     #[test]

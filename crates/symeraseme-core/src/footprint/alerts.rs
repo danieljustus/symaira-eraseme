@@ -94,16 +94,11 @@ impl AlertView {
         "unknown service".to_owned()
     }
 
-    /// True when the provider reported an exposed password risk.
+    /// True when the provider reports an exposed password risk, either in its
+    /// own classification or through a credential-bearing breach data class
+    /// (for example HIBP's `"Passwords"` with `password_risk="unknown"`).
     pub fn has_exposed_password(&self) -> bool {
-        let value = self.password_risk.trim().to_ascii_lowercase();
-        if value.is_empty() {
-            return false;
-        }
-        !matches!(
-            value.as_str(),
-            "none" | "no" | "safe" | "unknown" | "not_exposed" | "not exposed" | "-"
-        )
+        crate::breach::credentials_exposed(&self.classes, &self.password_risk)
     }
 
     pub fn is_unresolved(&self) -> bool {
@@ -139,4 +134,31 @@ fn string_array(value: &Value, key: &str) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn exposed_password_uses_shared_risk_and_class_rule() {
+        let class_only = AlertView::from_value(&json!({
+            "classes": ["Email addresses", "Passwords"],
+            "password_risk": "unknown"
+        }));
+        assert!(class_only.has_exposed_password());
+
+        let explicit_risk = AlertView::from_value(&json!({
+            "classes": ["Email addresses"],
+            "password_risk": "PlainText"
+        }));
+        assert!(explicit_risk.has_exposed_password());
+
+        let clean = AlertView::from_value(&json!({
+            "classes": ["Email addresses"],
+            "password_risk": "not_exposed"
+        }));
+        assert!(!clean.has_exposed_password());
+    }
 }

@@ -5,6 +5,10 @@
 //! opt-in and Google Takeout import delegates entirely to the core parser.
 
 use super::*;
+use std::ffi::OsString;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::Path;
 use symeraseme_core::footprint;
 
 fn stderr(message: impl AsRef<str>) -> Outcome {
@@ -358,7 +362,7 @@ pub(super) fn report(parsed: &Parsed) -> Outcome {
     run_action(parsed, "report", Value::Object(args), |result| {
         let html = result["report_html"].as_str().unwrap_or_default();
         if !file.is_empty()
-            && let Err(error) = std::fs::write(&file, html)
+            && let Err(error) = write_private_report(Path::new(&file), html.as_bytes())
         {
             return stderr(format!("cannot write report {file}: {error}"));
         }
@@ -380,6 +384,62 @@ pub(super) fn report(parsed: &Parsed) -> Outcome {
             }
         }
     })
+}
+
+fn write_private_report(path: &Path, content: &[u8]) -> io::Result<()> {
+    let file_name = path.file_name().ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, "report path has no file name")
+    })?;
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut temp = None;
+    let mut file = None;
+    for attempt in 0..16u32 {
+        let mut name = OsString::from(".");
+        name.push(file_name);
+        name.push(format!(".{}.{nanos}.{attempt}.tmp", std::process::id()));
+        let candidate = parent.join(name);
+        match options.open(&candidate) {
+            Ok(opened) => {
+                temp = Some(candidate);
+                file = Some(opened);
+                break;
+            }
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    let (temp, mut file) = match (temp, file) {
+        (Some(temp), Some(file)) => (temp, file),
+        _ => {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "could not create a private temporary report file",
+            ));
+        }
+    };
+    let result = (|| -> io::Result<()> {
+        file.write_all(content)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 pub(super) fn import_google_takeout(parsed: &Parsed) -> Outcome {

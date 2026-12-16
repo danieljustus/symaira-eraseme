@@ -254,6 +254,7 @@ fn footprint_commands_work_offline_and_import_reaches_core() {
     assert_eq!(plan["created_tasks"], 0);
 
     let report_path = sandbox.cwd.join("report.html");
+    fs::write(&report_path, "old report").expect("pre-existing report");
     ok(&run(
         &sandbox,
         &[
@@ -270,6 +271,45 @@ fn footprint_commands_work_offline_and_import_reaches_core() {
         !html.contains(OWNER),
         "redacted report must not expose the address"
     );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&report_path)
+            .expect("report metadata")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600, "report must be owner-only");
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let locked = sandbox.cwd.join("locked-report-dir");
+        fs::create_dir(&locked).expect("locked dir");
+        let preserved = locked.join("report.html");
+        fs::write(&preserved, "sentinel").expect("preserved report");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o500)).expect("lock dir");
+        let failed_write = run(
+            &sandbox,
+            &[
+                "footprint",
+                "report",
+                "--output",
+                preserved.to_str().expect("preserved path"),
+            ],
+        );
+        let _ = fs::set_permissions(&locked, fs::Permissions::from_mode(0o700));
+        assert!(
+            !failed_write.status.success(),
+            "unwritable output must fail"
+        );
+        assert_eq!(
+            fs::read_to_string(&preserved).expect("preserved report"),
+            "sentinel",
+            "failed write must leave the existing report untouched"
+        );
+    }
 
     let overview = json_ok(&run(&sandbox, &["footprint", "overview", "--json"]));
     assert_eq!(overview["score"], score["score"]);
