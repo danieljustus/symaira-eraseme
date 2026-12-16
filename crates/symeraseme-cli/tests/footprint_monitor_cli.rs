@@ -56,6 +56,9 @@ fn run_with(
         .env("TZ", "UTC")
         .env("SYMERASEME_DATA_DIR", &sandbox.data)
         .env("SYMERASEME_IDENTITY_MASTER_KEY", MASTER_KEY);
+    if let Some(profile_path) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile_path);
+    }
     for (key, value) in extra {
         command.env(key, value);
     }

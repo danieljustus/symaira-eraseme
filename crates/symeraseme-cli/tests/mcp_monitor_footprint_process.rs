@@ -30,7 +30,8 @@ fn stdio_tools_list_and_read_only_monitor_footprint_payloads() {
     let tools_list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
     let assets = r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"monitor_assets_list","arguments":{}}}"#;
     let overview = r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"footprint_overview","arguments":{}}}"#;
-    let mut child = Command::new(env!("CARGO_BIN_EXE_symeraseme-rust"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_symeraseme-rust"));
+    command
         .args(["mcp", "--stdio"])
         .current_dir(&root)
         .env_clear()
@@ -41,7 +42,11 @@ fn stdio_tools_list_and_read_only_monitor_footprint_payloads() {
         .env("XDG_DATA_HOME", home.join("xdg-data"))
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CACHE_HOME", home.join("cache"))
-        .env("SYMERASEME_DATA_DIR", &data)
+        .env("SYMERASEME_DATA_DIR", &data);
+    if let Some(profile_path) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile_path);
+    }
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
