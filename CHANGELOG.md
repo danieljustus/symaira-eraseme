@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.25.2] - 2026-12-16
+
+### Fixed
+
+- The macOS app no longer crashes at launch. Since v0.24.0 the packaged app
+  could not find its own string resources and stopped while building the menu
+  bar; it now loads them from the app bundle (#1443).
+- The German interface translation now reaches the packaged app: the
+  packaging step compiles the String Catalog into the tables macOS reads at
+  runtime (#1443).
+
 ## [v0.25.1] - 2026-12-16
 
 ### Changed
