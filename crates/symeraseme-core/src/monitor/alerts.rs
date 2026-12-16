@@ -259,9 +259,7 @@ impl Monitor<'_> {
     }
 
     pub fn update_alert(&self, args: &Value, now: i64) -> Result<Value> {
-        if args["confirm"] != true {
-            return Err("explicit confirmation required".into());
-        }
+        Self::require_confirmation(args)?;
         let id = args["id"].as_str().ok_or("alert id required")?;
         let action = args["action"].as_str().ok_or("action required")?;
         let tx = self.db.unchecked_transaction().map_err(db_error)?;

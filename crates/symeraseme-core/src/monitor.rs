@@ -99,6 +99,14 @@ pub struct Monitor<'a> {
 }
 
 impl<'a> Monitor<'a> {
+    /// Rejects a write before any store/projection initialization runs.
+    pub fn require_confirmation(args: &Value) -> Result<()> {
+        if args["confirm"] != true {
+            return Err("explicit confirmation required".into());
+        }
+        Ok(())
+    }
+
     pub fn open(store: &'a Store, emails: &[String]) -> Result<Self> {
         let db = store.connection();
         let tx = db.unchecked_transaction().map_err(db_error)?;
@@ -188,9 +196,7 @@ impl<'a> Monitor<'a> {
     }
 
     pub fn update(&self, args: &Value) -> Result<Value> {
-        if args["confirm"] != true {
-            return Err("explicit confirmation required".into());
-        }
+        Self::require_confirmation(args)?;
         let action = args["action"].as_str().ok_or("action required")?;
         let tx = self.db.unchecked_transaction().map_err(db_error)?;
         let id = args["id"].as_str().unwrap_or_default();

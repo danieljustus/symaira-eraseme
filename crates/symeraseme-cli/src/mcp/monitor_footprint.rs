@@ -242,8 +242,9 @@ fn monitor_assets_update(
     handler: &ContractHandler,
     arguments: &Map<String, Value>,
 ) -> Result<Value, ToolError> {
-    let emails = profile_emails(handler)?;
     let arguments = Value::Object(arguments.clone());
+    Monitor::require_confirmation(&arguments).map_err(error)?;
+    let emails = profile_emails(handler)?;
     handler.with_open_store(|store| {
         let monitor = Monitor::open(store, &emails).map_err(error)?;
         monitor.update(&arguments).map_err(error)
@@ -279,9 +280,10 @@ fn monitor_alerts_update(
     handler: &ContractHandler,
     arguments: &Map<String, Value>,
 ) -> Result<Value, ToolError> {
+    let arguments = Value::Object(arguments.clone());
+    Monitor::require_confirmation(&arguments).map_err(error)?;
     let emails = profile_emails(handler)?;
     let now = unix_now(handler)?;
-    let arguments = Value::Object(arguments.clone());
     handler.with_open_store(|store| {
         let monitor = Monitor::open(store, &emails).map_err(error)?;
         monitor.update_alert(&arguments, now).map_err(error)
@@ -527,6 +529,66 @@ mod tests {
         assert!(
             !data.join("symeraseme.db").exists(),
             "read-only MCP created the canonical store"
+        );
+    }
+
+    #[test]
+    fn denied_writes_do_not_create_or_change_the_canonical_store() {
+        let dir = tempfile::tempdir().unwrap();
+        let (data, handler) = setup(dir.path(), None);
+        let path = data.join("symeraseme.db");
+        fs::remove_file(&path).unwrap();
+        assert!(
+            call(
+                &handler,
+                "monitor_assets_update",
+                json!({"action": "add", "value": "added@example.invalid"})
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("confirmation")
+        );
+        assert!(
+            !path.exists(),
+            "denied asset write created the canonical store"
+        );
+        assert!(
+            call(
+                &handler,
+                "monitor_alerts_update",
+                json!({"action": "resolve", "id": "alert-1"})
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("confirmation")
+        );
+        assert!(
+            !path.exists(),
+            "denied alert write created the canonical store"
+        );
+
+        seed_alert(&data);
+        let before = fs::read(&path).unwrap();
+        assert!(
+            call(
+                &handler,
+                "monitor_assets_update",
+                json!({"action": "settings", "enabled": true})
+            )
+            .is_err()
+        );
+        assert!(
+            call(
+                &handler,
+                "monitor_alerts_update",
+                json!({"action": "resolve", "id": "alert-1"})
+            )
+            .is_err()
+        );
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            before,
+            "denied write changed the canonical store"
         );
     }
 
