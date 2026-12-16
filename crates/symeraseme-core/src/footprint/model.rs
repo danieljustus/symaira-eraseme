@@ -6,9 +6,7 @@ use serde_json::{Value, json};
 /// Closed set of profile confirmation states.
 pub const PROFILE_STATES: [&str; 3] = ["likely_account", "confirmed", "dismissed"];
 
-/// Closed set of profile discovery sources. Automated discovery and import
-/// actions are intentionally not implemented; `import` only records an entry
-/// the user or parent created explicitly.
+/// Closed set of profile sources, including explicit local imports.
 pub const PROFILE_SOURCES: [&str; 5] = [
     "breach_data",
     "public_check",

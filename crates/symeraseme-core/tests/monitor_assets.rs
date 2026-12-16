@@ -61,14 +61,34 @@ fn upgrade_v2_and_reopen_encrypted_preferences() {
         m.update(&json!({"action":action,"id":id,"confirm":true}))
             .unwrap();
     }
+    let reviews = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/footprint/fixtures/Reviews.json");
+    let import = |db: &Store| {
+        symeraseme_core::footprint::execute(
+            db,
+            "import_google_takeout",
+            &json!({"path":reviews}),
+            &[],
+            123,
+        )
+        .unwrap()
+    };
+    assert_eq!(import(&store)["imported"], 1);
     store.close().unwrap();
+    let bytes = std::fs::read(&enc).unwrap();
+    for coordinate in [12.3456_f64, 45.6789_f64] {
+        assert!(!bytes.windows(8).any(|w| w == coordinate.to_be_bytes()));
+    }
     assert!(
-        !std::fs::read(&enc)
-            .unwrap()
+        !bytes
             .windows(address.len())
             .any(|w| w == address.as_bytes())
     );
     let store = open_encrypted(&enc, &work).unwrap();
+    assert_eq!(import(&store)["imported"], 0);
+    let view =
+        symeraseme_core::footprint::execute(&store, "overview", &json!({}), &[], 124).unwrap();
+    assert_eq!(view["locations"][0]["latitude"], 45.6789);
     let m = Monitor::open(&store, &[]).unwrap();
     let assets = m.assets().unwrap();
     let asset = &assets["assets"][0];

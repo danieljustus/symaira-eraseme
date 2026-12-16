@@ -1,10 +1,30 @@
 # Offline Footprint Module
 
-**Scope:** issues #1459, #1461, #1462 and #1463. The module is fully offline:
+**Scope:** issues #1459, #1461, #1462, #1463 and #1466. The module is fully offline:
 it stores user-confirmed profile data, computes a deterministic risk score,
 builds an action plan, renders an HTML report and compares monthly re-scan
-snapshots. It performs **no automated discovery, no import and no remote model
+snapshots. It performs **no automated discovery and no remote model
 call**.
+
+## Google Maps import
+
+Run `symeraseme footprint import google-takeout <path>` on your own local
+Takeout ZIP, its extracted parent folder or the extracted `Reviews.json`.
+Only `Takeout/Maps (your places)/Reviews.json` is selected in a ZIP or folder.
+ZIP import streams the member through `/usr/bin/unzip` without extracting it;
+if unavailable or the folder is localized, pass `Reviews.json` directly.
+The reviews file is limited to 16 MiB. No Google login or network call is used.
+
+The [source export](https://github.com/Vasavi-Gajji/google_maps_takeout/tree/4ba69cf273f6b818cc474e687fe8159e73f2b038/takeout-20260827T122155Z-1-001)
+is distinct from that repository's synthetic fixture. The local fixture retains
+one feature's structure and field types with all personal values replaced.
+Only published reviews or ratings with a dated GeoJSON point are accepted.
+Saved places, drafts, unknown property layouts and missing or zero-pair
+coordinates are skipped. The importer keeps a location and timestamp, not
+review text, street addresses or the original URL. Repeating an import skips
+known contributions. The profile uses the same database encryption as the
+rest of the inventory. Reports can include exact coordinates even when
+usernames and email addresses are masked. Keep both report and archive private.
 
 Source layout:
 
@@ -64,7 +84,7 @@ Actions: `overview`, `list`, `add`, `confirm`, `dismiss`, `timeline`, `score`,
     `education`, `other` (defaults to the curated platform category or `other`).
   - `username`, `url`, `id` (otherwise a deterministic id is derived).
   - `source`: `breach_data`, `public_check`, `registration_check`, `import`,
-    `user` (default `user`; no import or discovery action exists).
+    `user` (default `user`; automated discovery is not performed).
   - `state`: profile state (default `likely_account`).
   - `public_name`, `public_photo_url`, `display_name`, `public_profile_url`.
   - `location`: object `{latitude, longitude, precision, label}` **or** flat

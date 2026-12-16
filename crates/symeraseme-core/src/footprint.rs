@@ -1,5 +1,5 @@
 //! Offline digital footprint inventory, scoring, action plan and monthly
-//! re-scan diff. No discovery, import or remote model call is performed.
+//! re-scan diff. No external discovery or remote model call is performed.
 //!
 //! The parent integrates this module through [`execute`]. Every response is a
 //! JSON object; all timestamps are Unix seconds (`i64`) and all keys are
@@ -12,6 +12,7 @@ mod platforms;
 mod report;
 mod score;
 mod storage;
+mod takeout;
 
 pub use model::{Activity, CATEGORIES, Location, PlanStep, Profile, TIMELINE_TYPES, TimelineEvent};
 pub use platforms::Platform;
@@ -47,6 +48,9 @@ pub fn execute(
         return Err("footprint arguments must be a JSON object".to_owned());
     }
     storage::ensure_schema(store)?;
+    if action == "import_google_takeout" {
+        return takeout::import(store, &required_str(args, "path")?, now);
+    }
     if action == "monthly" {
         return monthly(store, args, alerts, now);
     }

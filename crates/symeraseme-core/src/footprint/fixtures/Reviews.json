@@ -1,0 +1,21 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "geometry": {"coordinates": [12.3456, 45.6789], "type": "Point"},
+      "properties": {
+        "date": "2025-01-02T03:04:05.000000Z",
+        "five_star_rating_published": 4,
+        "google_maps_url": "https://maps.google.com/?cid=123456",
+        "location": {"address": "Example Street", "country_code": "XX", "name": "Example Place"},
+        "questions": [
+          {"question": "First", "rating": 3},
+          {"question": "Second", "rating": 4},
+          {"question": "Third", "rating": 5}
+        ],
+        "review_text_published": "Example review"
+      },
+      "type": "Feature"
+    }
+  ]
+}

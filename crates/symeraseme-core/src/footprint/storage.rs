@@ -282,7 +282,7 @@ pub fn insert_profile(
     transaction.commit().map_err(|error| error.to_string())
 }
 
-fn insert_activity_tx(
+pub(super) fn insert_activity_tx(
     transaction: &rusqlite::Transaction<'_>,
     activity: &Activity,
 ) -> Result<(), String> {
