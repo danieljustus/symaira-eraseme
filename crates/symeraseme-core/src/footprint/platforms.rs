@@ -21,7 +21,7 @@ pub struct Platform {
     pub display_name: String,
     pub category: String,
     pub domains: Vec<String>,
-    pub privacy_settings_url: String,
+    pub privacy_url: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -87,15 +87,15 @@ fn validate_platform(platform: &Platform) -> Result<(), String> {
             platform.id, platform.category
         ));
     }
-    if !platform.privacy_settings_url.starts_with("https://")
-        || platform.privacy_settings_url.len() < "https://".len() + 1
+    if !platform.privacy_url.starts_with("https://")
+        || platform.privacy_url.len() < "https://".len() + 1
         || platform
-            .privacy_settings_url
+            .privacy_url
             .bytes()
             .any(|byte| byte.is_ascii_whitespace() || byte.is_ascii_control())
     {
         return Err(format!(
-            "platform {:?} privacy_settings_url must be an https URL",
+            "platform {:?} privacy_url must be an https URL",
             platform.id
         ));
     }
@@ -208,7 +208,7 @@ mod tests {
             .collect::<std::collections::HashSet<_>>();
         assert_eq!(ids.len(), platforms.len());
         for platform in platforms {
-            assert!(platform.privacy_settings_url.starts_with("https://"));
+            assert!(platform.privacy_url.starts_with("https://"));
             assert!(!platform.display_name.is_empty());
         }
     }
@@ -218,11 +218,11 @@ mod tests {
         for source in [
             "schema_version: 2\nplatforms: []\n",
             "schema_version: 1\nunknown: true\nplatforms: []\n",
-            "schema_version: 1\nplatforms:\n  - id: Bad_ID\n    display_name: Bad\n    category: social_media\n    domains: [bad.com]\n    privacy_settings_url: https://bad.example/privacy\n",
-            "schema_version: 1\nplatforms:\n  - id: dup\n    display_name: One\n    category: other\n    domains: [same.com]\n    privacy_settings_url: https://one.example/privacy\n  - id: dup\n    display_name: Two\n    category: other\n    domains: [other.com]\n    privacy_settings_url: https://two.example/privacy\n",
-            "schema_version: 1\nplatforms:\n  - id: nope\n    display_name: Nope\n    category: unknown\n    domains: [nope.example]\n    privacy_settings_url: https://nope.example/privacy\n",
-            "schema_version: 1\nplatforms:\n  - id: nope\n    display_name: Nope\n    category: other\n    domains: [nope.example]\n    privacy_settings_url: http://nope.example/privacy\n",
-            "schema_version: 1\nplatforms:\n  - id: nope\n    display_name: Nope\n    category: other\n    domains: [nope.example]\n    privacy_settings_url: https://nope.example/privacy\n    extra: rejected\n",
+            "schema_version: 1\nplatforms:\n  - id: Bad_ID\n    display_name: Bad\n    category: social_media\n    domains: [bad.com]\n    privacy_url: https://bad.example/privacy\n",
+            "schema_version: 1\nplatforms:\n  - id: dup\n    display_name: One\n    category: other\n    domains: [same.com]\n    privacy_url: https://one.example/privacy\n  - id: dup\n    display_name: Two\n    category: other\n    domains: [other.com]\n    privacy_url: https://two.example/privacy\n",
+            "schema_version: 1\nplatforms:\n  - id: nope\n    display_name: Nope\n    category: unknown\n    domains: [nope.example]\n    privacy_url: https://nope.example/privacy\n",
+            "schema_version: 1\nplatforms:\n  - id: nope\n    display_name: Nope\n    category: other\n    domains: [nope.example]\n    privacy_url: http://nope.example/privacy\n",
+            "schema_version: 1\nplatforms:\n  - id: nope\n    display_name: Nope\n    category: other\n    domains: [nope.example]\n    privacy_url: https://nope.example/privacy\n    extra: rejected\n",
         ] {
             assert!(
                 parse_and_validate(source).is_err(),

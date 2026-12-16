@@ -4,209 +4,209 @@ platforms:
     display_name: Facebook
     category: social_media
     domains: [facebook.com, fb.com]
-    privacy_settings_url: https://www.facebook.com/settings?tab=privacy
+    privacy_url: https://www.facebook.com/settings?tab=privacy
   - id: instagram
     display_name: Instagram
     category: social_media
     domains: [instagram.com]
-    privacy_settings_url: https://www.instagram.com/accounts/privacy_and_security/
+    privacy_url: https://www.instagram.com/accounts/privacy_and_security/
   - id: x
     display_name: X
     category: social_media
     domains: [x.com, twitter.com]
-    privacy_settings_url: https://x.com/settings/privacy_and_safety
+    privacy_url: https://x.com/settings/privacy_and_safety
   - id: linkedin
     display_name: LinkedIn
     category: social_media
     domains: [linkedin.com]
-    privacy_settings_url: https://www.linkedin.com/psettings/visibility
+    privacy_url: https://www.linkedin.com/psettings/visibility
   - id: tiktok
     display_name: TikTok
     category: social_media
     domains: [tiktok.com]
-    privacy_settings_url: https://www.tiktok.com/setting/privacy
+    privacy_url: https://www.tiktok.com/setting/privacy
   - id: reddit
     display_name: Reddit
     category: social_media
     domains: [reddit.com]
-    privacy_settings_url: https://www.reddit.com/settings/privacy
+    privacy_url: https://www.reddit.com/settings/privacy
   - id: pinterest
     display_name: Pinterest
     category: social_media
     domains: [pinterest.com]
-    privacy_settings_url: https://www.pinterest.com/settings/privacy
+    privacy_url: https://www.pinterest.com/settings/privacy
   - id: snapchat
     display_name: Snapchat
     category: social_media
     domains: [snapchat.com]
-    privacy_settings_url: https://support.snapchat.com/a/snap-privacy-settings
+    privacy_url: https://support.snapchat.com/a/snap-privacy-settings
   - id: youtube
     display_name: YouTube
     category: social_media
     domains: [youtube.com, youtu.be]
-    privacy_settings_url: https://myaccount.google.com/visibility
+    privacy_url: https://myaccount.google.com/visibility
   - id: spotlight
     display_name: Spotlight
     category: social_media
     domains: [spotlight.com]
-    privacy_settings_url: https://support.spotlight.com/privacy-settings
+    privacy_url: https://support.spotlight.com/privacy-settings
   - id: discord
     display_name: Discord
     category: social_media
     domains: [discord.com, discord.gg]
-    privacy_settings_url: https://discord.com/settings/privacy-safety
+    privacy_url: https://discord.com/settings/privacy-safety
   - id: mastodon
     display_name: Mastodon
     category: social_media
     domains: [joinmastodon.org]
-    privacy_settings_url: https://docs.joinmastodon.org/user/profile/
+    privacy_url: https://docs.joinmastodon.org/user/profile/
   - id: steam
     display_name: Steam
     category: gaming
     domains: [steampowered.com, steamcommunity.com]
-    privacy_settings_url: https://steamcommunity.com/my/edit/settings
+    privacy_url: https://steamcommunity.com/my/edit/settings
   - id: twitch
     display_name: Twitch
     category: gaming
     domains: [twitch.tv]
-    privacy_settings_url: https://www.twitch.tv/settings/privacy
+    privacy_url: https://www.twitch.tv/settings/privacy
   - id: playstation
     display_name: PlayStation Network
     category: gaming
     domains: [playstation.com, playstation.net]
-    privacy_settings_url: https://my.playstation.com/profile/privacy
+    privacy_url: https://my.playstation.com/profile/privacy
   - id: xbox
     display_name: Xbox
     category: gaming
     domains: [xbox.com, xboxlive.com]
-    privacy_settings_url: https://account.microsoft.com/privacy
+    privacy_url: https://account.microsoft.com/privacy
   - id: epic-games
     display_name: Epic Games
     category: gaming
     domains: [epicgames.com]
-    privacy_settings_url: https://www.epicgames.com/account/privacy
+    privacy_url: https://www.epicgames.com/account/privacy
   - id: roblox
     display_name: Roblox
     category: gaming
     domains: [roblox.com]
-    privacy_settings_url: https://www.roblox.com/my/account#!/privacy
+    privacy_url: https://www.roblox.com/my/account#!/privacy
   - id: riot-games
     display_name: Riot Games
     category: gaming
     domains: [riotgames.com, leagueoflegends.com]
-    privacy_settings_url: https://support.riotgames.com/hc/en-us/articles/201751864
+    privacy_url: https://support.riotgames.com/hc/en-us/articles/201751864
   - id: notion
     display_name: Notion
     category: productivity
     domains: [notion.so, notion.com]
-    privacy_settings_url: https://www.notion.so/settings
+    privacy_url: https://www.notion.so/settings
   - id: slack
     display_name: Slack
     category: productivity
     domains: [slack.com]
-    privacy_settings_url: https://slack.com/intl/en-de/help/articles/360004025848
+    privacy_url: https://slack.com/intl/en-de/help/articles/360004025848
   - id: trello
     display_name: Trello
     category: productivity
     domains: [trello.com]
-    privacy_settings_url: https://trello.com/settings
+    privacy_url: https://trello.com/settings
   - id: asana
     display_name: Asana
     category: productivity
     domains: [asana.com]
-    privacy_settings_url: https://app.asana.com/0/settings
+    privacy_url: https://app.asana.com/0/settings
   - id: dropbox
     display_name: Dropbox
     category: productivity
     domains: [dropbox.com]
-    privacy_settings_url: https://www.dropbox.com/account/security
+    privacy_url: https://www.dropbox.com/account/security
   - id: google
     display_name: Google
     category: technology
     domains: [google.com, google.de, gmail.com]
-    privacy_settings_url: https://myaccount.google.com/visibility
+    privacy_url: https://myaccount.google.com/visibility
   - id: apple
     display_name: Apple
     category: technology
     domains: [apple.com, icloud.com]
-    privacy_settings_url: https://appleid.apple.com/account/manage
+    privacy_url: https://appleid.apple.com/account/manage
   - id: microsoft
     display_name: Microsoft
     category: technology
     domains: [microsoft.com, live.com, outlook.com]
-    privacy_settings_url: https://account.microsoft.com/privacy
+    privacy_url: https://account.microsoft.com/privacy
   - id: github
     display_name: GitHub
     category: technology
     domains: [github.com]
-    privacy_settings_url: https://github.com/settings/privacy
+    privacy_url: https://github.com/settings/privacy
   - id: gitlab
     display_name: GitLab
     category: technology
     domains: [gitlab.com]
-    privacy_settings_url: https://gitlab.com/-/profile/privacy
+    privacy_url: https://gitlab.com/-/profile/privacy
   - id: stackoverflow
     display_name: Stack Overflow
     category: technology
     domains: [stackoverflow.com]
-    privacy_settings_url: https://stackoverflow.com/users/edit/current
+    privacy_url: https://stackoverflow.com/users/edit/current
   - id: amazon
     display_name: Amazon
     category: technology
     domains: [amazon.com, amazon.de]
-    privacy_settings_url: https://www.amazon.com/hz/mycd/preferences
+    privacy_url: https://www.amazon.com/hz/mycd/preferences
   - id: openai
     display_name: OpenAI
     category: technology
     domains: [openai.com, chatgpt.com]
-    privacy_settings_url: https://chatgpt.com/#settings/DataControls
+    privacy_url: https://chatgpt.com/#settings/DataControls
   - id: spotify
     display_name: Spotify
     category: technology
     domains: [spotify.com]
-    privacy_settings_url: https://www.spotify.com/account/privacy/
+    privacy_url: https://www.spotify.com/account/privacy/
   - id: netflix
     display_name: Netflix
     category: technology
     domains: [netflix.com]
-    privacy_settings_url: https://www.netflix.com/account
+    privacy_url: https://www.netflix.com/account
   - id: ebay
     display_name: eBay
     category: technology
     domains: [ebay.com, ebay.de]
-    privacy_settings_url: https://www.ebay.com/mye/account
+    privacy_url: https://www.ebay.com/mye/account
   - id: duolingo
     display_name: Duolingo
     category: education
     domains: [duolingo.com]
-    privacy_settings_url: https://www.duolingo.com/settings/privacy
+    privacy_url: https://www.duolingo.com/settings/privacy
   - id: coursera
     display_name: Coursera
     category: education
     domains: [coursera.org]
-    privacy_settings_url: https://www.coursera.org/account-settings
+    privacy_url: https://www.coursera.org/account-settings
   - id: udemy
     display_name: Udemy
     category: education
     domains: [udemy.com]
-    privacy_settings_url: https://www.udemy.com/user/edit-profile/
+    privacy_url: https://www.udemy.com/user/edit-profile/
   - id: khan-academy
     display_name: Khan Academy
     category: education
     domains: [khanacademy.org]
-    privacy_settings_url: https://www.khanacademy.org/profile/settings
+    privacy_url: https://www.khanacademy.org/profile/settings
   - id: researchgate
     display_name: ResearchGate
     category: education
     domains: [researchgate.net]
-    privacy_settings_url: https://www.researchgate.net/profile/settings
+    privacy_url: https://www.researchgate.net/profile/settings
   - id: academia-edu
     display_name: Academia.edu
     category: education
     domains: [academia.edu]
-    privacy_settings_url: https://www.academia.edu/settings
+    privacy_url: https://www.academia.edu/settings
   - id: wikipedia
     display_name: Wikipedia
     category: other
     domains: [wikipedia.org]
-    privacy_settings_url: https://en.wikipedia.org/wiki/Special:Preferences
+    privacy_url: https://en.wikipedia.org/wiki/Special:Preferences

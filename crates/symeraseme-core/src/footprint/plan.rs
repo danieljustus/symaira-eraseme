@@ -199,7 +199,7 @@ fn privacy_links(selected: &[&Profile]) -> Result<Vec<String>, String> {
             .iter()
             .find(|platform| platform.id == profile.platform)
         {
-            links.insert(platform.privacy_settings_url.clone());
+            links.insert(platform.privacy_url.clone());
         }
     }
     Ok(links.into_iter().collect())
