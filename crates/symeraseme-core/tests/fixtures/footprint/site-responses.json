@@ -1,0 +1,196 @@
+{
+  "recorded_at": "2026-12-16",
+  "provenance": "Live public HTTPS responses requested once for Sherlock claimed usernames and one nonexistent control username; tests replay only these recorded statuses, sizes and hashes and make no network calls.",
+  "source": {
+    "project": "sherlock-project/sherlock",
+    "url": "https://github.com/sherlock-project/sherlock",
+    "commit": "8d04b636979db6f0895c16e2526e7e21f0184526",
+    "license": "MIT"
+  },
+  "sites": [
+    {
+      "site": "github",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "blue",
+          "url": "https://www.github.com/blue",
+          "status": 200,
+          "body_bytes": 142950,
+          "body_sha256": "65ffbc0b42d03a7e7176dfca00bfefd21460e4c23410a5025617ee69198a55bf",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://www.github.com/zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 224217,
+          "body_sha256": "01abec1eb93fb93ad975662f8ccdeb9eef332df00d74c327279fae31eacf0fd8",
+          "content_type": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "site": "codeberg",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "blue",
+          "url": "https://codeberg.org/blue",
+          "status": 200,
+          "body_bytes": 32139,
+          "body_sha256": "33a85bd2400d7f4c3f8d546bd7f48d64f78f58705eb28ff3bf01bdbde5423608",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://codeberg.org/zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 11,
+          "body_sha256": "9ee3acf3139db375f79f1ce19f97386ba017a4ed24f3bb6be9b90dc5a2c10bb4",
+          "content_type": "text/plain;charset=utf-8"
+        }
+      ]
+    },
+    {
+      "site": "gitea",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "xorm",
+          "url": "https://gitea.com/xorm",
+          "status": 200,
+          "body_bytes": 74869,
+          "body_sha256": "e6593128f6c8ff196820e5af58c936f2479de1e65fc14b24a44998bd42d0e934",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://gitea.com/zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 14,
+          "body_sha256": "036932891ffead64d087e9462cc7d36e1009812b39c98c48c7b643d637cada33",
+          "content_type": "text/plain;charset=utf-8"
+        }
+      ]
+    },
+    {
+      "site": "huggingface",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "Pasanlaksitha",
+          "url": "https://huggingface.co/Pasanlaksitha",
+          "status": 200,
+          "body_bytes": 91584,
+          "body_sha256": "377f54823ae9d6b7c4e6651cce2b69f52cb7a163613231e3f6d6999ff6fb4c84",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://huggingface.co/zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 59524,
+          "body_sha256": "c549766729d783179a5d86931be8ae7358d20247e31b7a61aac365ab582fdffb",
+          "content_type": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "site": "dockerhub",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "blue",
+          "url": "https://hub.docker.com/v2/users/blue/",
+          "status": 200,
+          "body_bytes": 260,
+          "body_sha256": "caa528c1431c9a1fcd00622ac17f4a3084b2c4ecbd0cf235d99b689b9aef6809",
+          "content_type": "application/json"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://hub.docker.com/v2/users/zzzz-symaira-9f3a8b7c/",
+          "status": 404,
+          "body_bytes": 76,
+          "body_sha256": "d618618ca979262365edc40282344a7eebf3b11cf67fec8068fceead16482fa6",
+          "content_type": "application/json"
+        }
+      ]
+    },
+    {
+      "site": "mastodon",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "Gargron",
+          "url": "https://mastodon.social/@Gargron",
+          "status": 200,
+          "body_bytes": 38109,
+          "body_sha256": "ddb68c64f5aeff3fe920d85631c8f5a2801da6780fd874fda541185678b43916",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://mastodon.social/@zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 1539,
+          "body_sha256": "7cda5ec2f1446166d668224eb231324ded0d436fcb7e804e49b86901664547c2",
+          "content_type": "text/html; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "site": "devto",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "blue",
+          "url": "https://dev.to/blue",
+          "status": 200,
+          "body_bytes": 61388,
+          "body_sha256": "e31fa0c9eed579f2e9ff17acb98495bf41339c1048a30def7959e7f4ecd7a549",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://dev.to/zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 5077,
+          "body_sha256": "3cf6465c919e56a52c0fad2c1479070236d07acca7f1355db54f6e81ade6600b",
+          "content_type": "text/html; charset=UTF-8"
+        }
+      ]
+    },
+    {
+      "site": "keybase",
+      "requests": [
+        {
+          "case": "hit",
+          "username": "blue",
+          "url": "https://keybase.io/blue",
+          "status": 200,
+          "body_bytes": 25012,
+          "body_sha256": "a71beb4cc072b8919243cded67726ad29b03000a00710a174494724d5375273e",
+          "content_type": "text/html; charset=utf-8"
+        },
+        {
+          "case": "miss",
+          "username": "zzzz-symaira-9f3a8b7c",
+          "url": "https://keybase.io/zzzz-symaira-9f3a8b7c",
+          "status": 404,
+          "body_bytes": 23,
+          "body_sha256": "1f656c937b99a63b86b4798a60633bf0d5bcef803293271119b13490ac01a29d",
+          "content_type": "text/html; charset=utf-8"
+        }
+      ]
+    }
+  ]
+}

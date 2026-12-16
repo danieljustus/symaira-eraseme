@@ -664,3 +664,54 @@ fn tick_runs_monthly_only_on_opt_in_and_delivers_generic_mail_with_consent() {
         "{transcript:?}"
     );
 }
+
+#[test]
+fn footprint_scan_requires_opt_in_and_dry_run_stays_offline() {
+    let sandbox = sandbox();
+    let denied = run(
+        &sandbox,
+        &["footprint", "scan", "--usernames", "blue", "--json"],
+    );
+    assert!(
+        failed(&denied).contains("confirmation"),
+        "live scan must require --confirm"
+    );
+    assert!(
+        !sandbox.data.join("symeraseme.db").exists(),
+        "denied live scan opened the store"
+    );
+
+    let dry = json_ok(&run(
+        &sandbox,
+        &[
+            "footprint",
+            "scan",
+            "--usernames",
+            "blue,octocat",
+            "--dry-run",
+            "--json",
+        ],
+    ));
+    assert_eq!(dry["dry_run"], true);
+    assert_eq!(dry["requests"], 0);
+    assert_eq!(dry["usernames"].as_array().map(Vec::len), Some(2));
+    assert_eq!(dry["sites"].as_array().map(Vec::len), Some(8));
+    assert!(
+        !sandbox.data.join("symeraseme.db").exists(),
+        "dry run opened the store"
+    );
+
+    let invalid = run(
+        &sandbox,
+        &[
+            "footprint",
+            "scan",
+            "--usernames",
+            "bad/name",
+            "--confirm",
+            "--json",
+        ],
+    );
+    assert!(failed(&invalid).contains("username"));
+    assert!(!sandbox.data.join("symeraseme.db").exists());
+}

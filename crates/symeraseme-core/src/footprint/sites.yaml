@@ -1,0 +1,65 @@
+schema_version: 1
+attribution:
+  project: sherlock-project/sherlock
+  url: https://github.com/sherlock-project/sherlock
+  commit: 8d04b636979db6f0895c16e2526e7e21f0184526
+  license: MIT
+  license_file: SHERLOCK-LICENSE.txt
+  note: Site definitions were reduced to a curated subset and adapted from the MIT-licensed Sherlock data without copying its program code.
+sites:
+  - id: github
+    platform: github
+    category: technology
+    profile_url: https://www.github.com/{username}
+    check_url: https://www.github.com/{username}
+    statuses: [200]
+    timeout_ms: 8000
+  - id: codeberg
+    platform: codeberg
+    category: technology
+    profile_url: https://codeberg.org/{username}
+    check_url: https://codeberg.org/{username}
+    statuses: [200]
+    timeout_ms: 8000
+  - id: gitea
+    platform: gitea
+    category: technology
+    profile_url: https://gitea.com/{username}
+    check_url: https://gitea.com/{username}
+    statuses: [200]
+    timeout_ms: 8000
+  - id: huggingface
+    platform: huggingface
+    category: technology
+    profile_url: https://huggingface.co/{username}
+    check_url: https://huggingface.co/{username}
+    statuses: [200]
+    timeout_ms: 8000
+  - id: dockerhub
+    platform: dockerhub
+    category: technology
+    profile_url: https://hub.docker.com/u/{username}/
+    check_url: https://hub.docker.com/v2/users/{username}/
+    statuses: [200]
+    timeout_ms: 8000
+  - id: mastodon
+    platform: mastodon
+    category: social_media
+    profile_url: https://mastodon.social/@{username}
+    check_url: https://mastodon.social/@{username}
+    statuses: [200]
+    timeout_ms: 8000
+  - id: devto
+    platform: devto
+    category: technology
+    profile_url: https://dev.to/{username}
+    check_url: https://dev.to/{username}
+    statuses: [200]
+    timeout_ms: 8000
+  - id: keybase
+    platform: keybase
+    category: technology
+    profile_url: https://keybase.io/{username}
+    check_url: https://keybase.io/{username}
+    statuses: [200]
+    timeout_ms: 8000

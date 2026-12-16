@@ -1,5 +1,6 @@
-//! Offline digital footprint inventory, scoring, action plan and monthly
-//! re-scan diff. No external discovery or remote model call is performed.
+//! Local digital footprint inventory, scoring, action plan and monthly
+//! re-scan diff. These actions perform no external discovery or model call;
+//! the separate, explicit opt-in username scan lives in [`sites`].
 //!
 //! The parent integrates this module through [`execute`]. Every response is a
 //! JSON object; all timestamps are Unix seconds (`i64`) and all keys are
@@ -11,12 +12,17 @@ mod plan;
 mod platforms;
 mod report;
 mod score;
+pub mod sites;
 mod storage;
 mod takeout;
 
 pub use model::{Activity, CATEGORIES, Location, PlanStep, Profile, TIMELINE_TYPES, TimelineEvent};
 pub use platforms::Platform;
 pub use score::{FactorCounts, FactorScore, ScoreOutput, SummaryGenerator};
+pub use sites::{
+    LiveScanTransport, ScanHit, ScanOutcome, ScanResult, ScanTransport, record_hits,
+    scan_with_transport, site_names, validate_username,
+};
 pub use storage::Snapshot;
 
 use crate::storage::Store;

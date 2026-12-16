@@ -1,10 +1,9 @@
-# Offline Footprint Module
+# Digital Footprint Module
 
-**Scope:** issues #1459, #1461, #1462, #1463 and #1466. The module is fully offline:
-it stores user-confirmed profile data, computes a deterministic risk score,
-builds an action plan, renders an HTML report and compares monthly re-scan
-snapshots. It performs **no automated discovery and no remote model
-call**.
+**Scope:** issues #1459, #1460, #1461, #1462, #1463 and #1466. Inventory, score,
+plan, report and monthly comparison run locally. Public username discovery is
+an explicit opt-in HTTPS action; registration checks, Google account lookups,
+login and automated model calls are not performed.
 
 ## Google Maps import
 
@@ -26,13 +25,39 @@ known contributions. The profile uses the same database encryption as the
 rest of the inventory. Reports can include exact coordinates even when
 usernames and email addresses are masked. Keep both report and archive private.
 
+## Public username scan (#1460)
+
+`symeraseme footprint scan --usernames <name[,name...]> --confirm` checks the
+supplied public usernames against the curated HTTPS definitions in
+`crates/symeraseme-core/src/footprint/sites.yaml`. Without `--confirm`, a live
+scan fails before opening the store or sending any request. `--dry-run --json`
+lists the usernames and sites and performs neither requests nor writes.
+Usernames are restricted to letters, digits, `.`, `_` and `-`; no login,
+password-reset or registration endpoint is used. At most four site probes run
+concurrently and each site has an 8-second timeout. Every hit is stored as a
+`likely_account` with `source: public_check`; it remains unconfirmed until
+`footprint profiles confirm` and an existing profile is never overwritten.
+
+The eight curated sites are GitHub, Codeberg, Gitea, Hugging Face, Docker Hub,
+Mastodon, DEV.to and Keybase. The definitions and existence rules are a
+reduced, categorised subset adapted from
+[Sherlock](https://github.com/sherlock-project/sherlock), MIT-licensed. The
+recorded hit/miss responses in
+`crates/symeraseme-core/tests/fixtures/footprint/site-responses.json` were
+captured once from the corresponding public HTTPS endpoints with the claimed
+usernames from the source data and a nonexistent control username. Tests replay
+those responses through a fake transport and make no network requests. The
+original MIT licence is preserved in `SHERLOCK-LICENSE.txt`; attribution and
+source commit are recorded in `sites.yaml` and the fixture.
+
 Source layout:
 
 - `crates/symeraseme-core/src/footprint.rs` — worker entry `execute` and action
   dispatch.
 - `crates/symeraseme-core/src/footprint/` — data model, alert view, SQLite
   storage, embedded platform registry (`platforms.yaml`, `platforms.rs`),
-  scoring, action plan and HTML report.
+  opt-in username scan (`sites.yaml`, `sites.rs`), scoring, action plan and
+  HTML report.
 - `docs/footprint.md` — this contract.
 
 ## Worker Entry

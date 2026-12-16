@@ -1442,7 +1442,7 @@ pub fn all() -> Vec<CommandSpec> {
     specs
 }
 
-const FOOTPRINT_HELP: &str = "Build a local, offline digital footprint inventory from profiles, breach alerts, locations and activities. Nothing is discovered or looked up online, and no language model is called unless a local summary is explicitly requested.";
+const FOOTPRINT_HELP: &str = "Build a local digital footprint inventory from profiles, breach alerts, locations and activities. Public username checks are opt-in and use curated HTTPS site definitions; no language model is called unless a local summary is explicitly requested.";
 
 macro_rules! flag {
     ($name:literal, $kind:literal, $default:literal, $usage:literal) => {
@@ -1635,6 +1635,34 @@ fn extra_specs() -> Vec<CommandSpec> {
                     "bool",
                     "false",
                     "allow the opt-in local summary model"
+                ),
+                json_flag!(),
+            ]
+        ),
+        command!(
+            "footprint scan",
+            "footprint scan --usernames <names>",
+            "Discover public profiles by username",
+            "Explicitly check the supplied usernames against the curated public HTTPS site definitions. Requires --confirm for a live scan; --dry-run performs no requests and writes nothing. Hits enter the local inventory as unconfirmed public_check profiles.",
+            &[],
+            &[
+                flag!(
+                    "usernames",
+                    "string",
+                    "",
+                    "comma-separated public usernames to check"
+                ),
+                flag!(
+                    "confirm",
+                    "bool",
+                    "false",
+                    "confirm the live public HTTPS lookups"
+                ),
+                flag!(
+                    "dry-run",
+                    "bool",
+                    "false",
+                    "list checks without any network request or write"
                 ),
                 json_flag!(),
             ]

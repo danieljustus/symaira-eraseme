@@ -722,6 +722,7 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
         "footprint score" => footprint::score(parsed),
         "footprint plan" => footprint::plan(parsed),
         "footprint report" => footprint::report(parsed),
+        "footprint scan" => footprint::scan(parsed),
         "footprint import google-takeout" => footprint::import_google_takeout(parsed),
         "monitor assets list" => monitor::assets_list(parsed),
         "monitor assets add" => monitor::assets_add(parsed),

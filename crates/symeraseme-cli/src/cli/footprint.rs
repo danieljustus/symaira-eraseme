@@ -442,6 +442,92 @@ fn write_private_report(path: &Path, content: &[u8]) -> io::Result<()> {
     result
 }
 
+pub(super) fn scan(parsed: &Parsed) -> Outcome {
+    let raw = match provided(parsed, "usernames") {
+        Some(value) if !value.trim().is_empty() => value.clone(),
+        _ => return stderr("--usernames is required"),
+    };
+    let usernames: Vec<String> = raw.split(',').map(str::trim).map(str::to_owned).collect();
+    let mut clean = Vec::new();
+    for username in &usernames {
+        match footprint::validate_username(username) {
+            Ok(username) => clean.push(username),
+            Err(error) => return stderr(error),
+        }
+    }
+    let dry_run = bool_flag(parsed, "dry-run");
+    let sites = match footprint::site_names() {
+        Ok(sites) => sites,
+        Err(error) => return stderr(error),
+    };
+    if dry_run {
+        let payload = json!({
+            "dry_run": true,
+            "usernames": clean,
+            "sites": sites,
+            "requests": 0,
+        });
+        return emit(parsed, &payload, |value| {
+            format!(
+                "dry run: {} username(s), {} site(s), no network requests and no writes",
+                value["usernames"].as_array().map(Vec::len).unwrap_or(0),
+                value["sites"].as_array().map(Vec::len).unwrap_or(0)
+            )
+        });
+    }
+    if !bool_flag(parsed, "confirm") {
+        return stderr("explicit confirmation required for live public HTTPS lookups");
+    }
+    let outcome = match footprint::scan_with_transport(&clean, &footprint::LiveScanTransport) {
+        Ok(outcome) => outcome,
+        Err(error) => return stderr(error),
+    };
+    let store = match open_store() {
+        Ok(store) => store,
+        Err(error) => return stderr(error),
+    };
+    with_store_outcome(store, |store| {
+        let profiles =
+            match footprint::record_hits(store, &outcome.hits, now_utc().unix_timestamp()) {
+                Ok(profiles) => profiles,
+                Err(error) => return stderr(error),
+            };
+        let mut payload = match serde_json::to_value(&outcome) {
+            Ok(value) => value,
+            Err(error) => return stderr(error.to_string()),
+        };
+        let profiles: Vec<Value> = profiles
+            .iter()
+            .map(footprint::Profile::summary_value)
+            .collect();
+        if let Some(object) = payload.as_object_mut() {
+            object.insert("recorded".to_owned(), json!(profiles.len()));
+            object.insert("profiles".to_owned(), json!(profiles));
+        }
+        emit(parsed, &payload, render_scan)
+    })
+}
+
+fn render_scan(payload: &Value) -> String {
+    let results = payload["results"].as_array().cloned().unwrap_or_default();
+    let mut text = format!(
+        "public username scan: {} site check(s), {} hit(s), {} recorded",
+        results.len(),
+        payload["hits"].as_array().map(Vec::len).unwrap_or(0),
+        payload["recorded"].as_u64().unwrap_or(0)
+    );
+    for result in results {
+        text.push_str(&format!(
+            "\n{}: {} {} ({})",
+            result["status"].as_str().unwrap_or("unknown"),
+            result["site"].as_str().unwrap_or_default(),
+            result["username"].as_str().unwrap_or_default(),
+            result["url"].as_str().unwrap_or_default()
+        ));
+    }
+    text
+}
+
 pub(super) fn import_google_takeout(parsed: &Parsed) -> Outcome {
     let path = match positional_target(parsed, "path", "Google Takeout path") {
         Ok(path) => path,
