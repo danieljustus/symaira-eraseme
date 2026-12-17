@@ -131,6 +131,19 @@ Browser execution and CAPTCHA solving are not implemented by these CLI
 commands. Complete the broker form manually and record the result through the
 manual-task workflow.
 
+### Breach Monitoring and Digital Footprint
+
+| Command | Description |
+|---------|-------------|
+| `symeraseme monitor settings --enabled true` | Print the privacy notice; repeat with `--confirm` to enable opt-in breach lookups (off by default) |
+| `symeraseme monitor assets` / `monitor alerts` | Choose watched email addresses; list, review and resolve breach alerts |
+| `symeraseme monitor check --dry-run` | List planned lookups without a network request or write |
+| `symeraseme footprint overview\|profiles\|timeline\|score\|plan\|report` | Local footprint inventory, risk score, action plan and redacted HTML report |
+| `symeraseme footprint scan --usernames <name> --confirm` | Opt-in public username check on eight curated sites; hits stay unconfirmed |
+| `symeraseme footprint import google-takeout <path>` | Import published Google Maps reviews from a local Takeout export |
+
+See `docs/footprint.md` and `docs/breach-sources.md` before enabling any lookup.
+
 ### Lifecycle
 
 | Command | Description |

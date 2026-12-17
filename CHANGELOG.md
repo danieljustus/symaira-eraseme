@@ -2,6 +2,42 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.26.0] - 2026-12-17
+
+### Added
+
+- Opt-in breach monitoring, off by default. `monitor assets` chooses which
+  email addresses are watched; enabling `monitor settings` shows a privacy
+  notice and needs a separate `--confirm`. Enabled addresses are checked
+  against XposedOrNot and, only with your own API key reference, Have I Been
+  Pwned (#1448, #1449, #1453).
+- Breach alerts with risk levels, unresolved and resolved state, sorting and
+  guided remediation steps. `monitor check --scheduled` re-checks at most
+  daily and reports new breaches by email or local macOS notification;
+  `--dry-run` lists the planned lookups without a request or write (#1450,
+  #1451, #1452).
+- Local digital footprint (`footprint overview|profiles|timeline|score|plan|report`):
+  an inventory of profiles and exposed attributes with an exposure timeline,
+  a deterministic privacy risk score with top risks, an action plan, a
+  redacted HTML report and a monthly re-check (#1459, #1461, #1462, #1463).
+- `footprint import google-takeout` imports published Google Maps reviews
+  from your own local Takeout export without a login or network call (#1466).
+- `footprint scan --usernames <name> --confirm` checks public usernames on
+  eight curated sites over HTTPS and stores hits as unconfirmed profiles.
+  Site definitions are adapted from Sherlock (MIT) (#1460).
+- macOS app: breach monitoring status on the dashboard, a breach alerts page
+  with a review-and-fix sheet, monitored assets and monitoring settings with
+  opt-in local notifications, and a digital footprint page (#1455, #1456,
+  #1457, #1464).
+- MCP: eight additive tools for monitored assets, breach alerts and the
+  footprint, and `include_monitoring` for `get_dashboard_data`. No MCP tool
+  performs a lookup or write without explicit confirmation; the other tool
+  definitions are unchanged.
+
+### Changed
+
+- The macOS app uses Symaira CoreKit 0.31.4 (#1444).
+
 ## [v0.25.2] - 2026-12-16
 
 ### Fixed

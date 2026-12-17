@@ -11,7 +11,7 @@ rusqlite.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
-symeraseme-core = { path = "../../crates/symeraseme-core", version = "0.25.2" }
+symeraseme-core = { path = "../../crates/symeraseme-core", version = "0.26.0" }
 
 [[bin]]
 name = "parity"
