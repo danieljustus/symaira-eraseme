@@ -164,6 +164,11 @@ jobs:
             exit 1
           fi
 
+      # Newer hosted Xcode images ship without the Metal Toolchain; CoreKit's
+      # theme compiles a .metal shader, so the DMG build fails without it.
+      - name: Install Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
+
       - name: Install pinned Rust backend toolchain
         run: |
           rustup toolchain install 1.100.1 --profile minimal

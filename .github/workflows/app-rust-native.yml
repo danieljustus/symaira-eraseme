@@ -60,6 +60,10 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: ${{ matrix.xcode }}
+      # Newer hosted Xcode images ship without the Metal Toolchain; CoreKit's
+      # theme compiles a .metal shader, so the app build fails without it.
+      - name: Install Metal Toolchain
+        run: xcodebuild -downloadComponent MetalToolchain
       - name: Install pinned Rust toolchain
         run: rustup toolchain install 1.100.1 --profile minimal
       - name: Verify packaging controls
