@@ -2479,12 +2479,12 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "symaira-core-exit"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.3#16853b1aa3e5fee4c4f3cf68482c92701a27e1af"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.4#68bbc847d262c2d08f94d101db0d6d19d25a1fda"
 
 [[package]]
 name = "symaira-core-fs"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.3#16853b1aa3e5fee4c4f3cf68482c92701a27e1af"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.4#68bbc847d262c2d08f94d101db0d6d19d25a1fda"
 dependencies = [
  "fs2",
  "nix",
@@ -2495,7 +2495,7 @@ dependencies = [
 [[package]]
 name = "symaira-core-llm"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.3#16853b1aa3e5fee4c4f3cf68482c92701a27e1af"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.4#68bbc847d262c2d08f94d101db0d6d19d25a1fda"
 dependencies = [
  "reqwest",
  "serde",
@@ -2510,7 +2510,7 @@ dependencies = [
 [[package]]
 name = "symaira-core-secretref"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.3#16853b1aa3e5fee4c4f3cf68482c92701a27e1af"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.4#68bbc847d262c2d08f94d101db0d6d19d25a1fda"
 dependencies = [
  "rustix",
  "serde",
@@ -2520,7 +2520,7 @@ dependencies = [
 [[package]]
 name = "symaira-core-sqlite"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.3#16853b1aa3e5fee4c4f3cf68482c92701a27e1af"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.4#68bbc847d262c2d08f94d101db0d6d19d25a1fda"
 dependencies = [
  "rusqlite",
  "symaira-core-fs",
@@ -2530,7 +2530,7 @@ dependencies = [
 [[package]]
 name = "symaira-core-version"
 version = "0.0.0"
-source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.3#16853b1aa3e5fee4c4f3cf68482c92701a27e1af"
+source = "git+https://github.com/danieljustus/symaira-corekit?tag=v0.31.4#68bbc847d262c2d08f94d101db0d6d19d25a1fda"
 dependencies = [
  "serde",
  "serde_json",
