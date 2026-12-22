@@ -341,6 +341,18 @@ for Windows after #1281.
   `sha256:57827a03be0454480cbb88eb134be27f65ae77caf67c97e764fdfd338ad06059`)
   match their GitHub API digests. The import report accepted only the
   documented volatile categories for all 48 records.
+- `refresh-93c7bb6e` captures candidate `93c7bb6e5fb74285842b97fb2f6842de17673ff9`
+  (CoreKit crates v0.31.4 from Dependabot #1445; the release changes no Rust
+  source) at snapshot `68ea247af36d61f6356242feb6ee7590ebbfeafc` (tag
+  `frozen-go-captures/dependency-refresh-93c7bb6e`), run `51133035327`;
+  artifacts `17580890431` (macOS arm64,
+  `sha256:70b509ecbacce0456128d7665aafcad24a1c613d19da913281a0f021bba276f5`),
+  `17577734250` (Linux amd64,
+  `sha256:59e8197e9bb0ec27150f80e668fc14cd88ec38970500e9182b37b8263b10d303`)
+  and `17578133600` (Linux arm64,
+  `sha256:e8164c311c4292a7c20dd2552b7970a5a3ee8a5aeb4130e71e3390a8d44c10ac`)
+  match their GitHub API digests. The import report accepted only the
+  documented volatile categories for all 48 records.
 
 ## Capture toolchain generation (#1423)
 

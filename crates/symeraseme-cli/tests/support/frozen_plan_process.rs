@@ -9,7 +9,7 @@ use std::process::{Command, Output};
 mod go_source_pin;
 
 const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-const REVISION: &str = "b3c3b01e94e3beec53213adc78c02dc6afae0f42";
+const REVISION: &str = "68ea247af36d61f6356242feb6ee7590ebbfeafc";
 
 fn digest(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
@@ -114,12 +114,12 @@ pub fn observation(case: &str) -> (Output, Value) {
         _ => panic!("no recorded plan process for this target; live Go is retired"),
     };
     let (raw, pin) = match (target, case) {
-        ("darwin/arm64", "web-form") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-2c4e0ca8/plan-processes/darwin-arm64/web-form.json").as_slice(), "2d8d154d8089196ff39bbf6be2d75614730740a1eb9e2f659a8c7d137e0fb964"),
-        ("darwin/arm64", "senderless-email") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-2c4e0ca8/plan-processes/darwin-arm64/senderless-email.json").as_slice(), "2e2cd29555ac8315ebc4dfc46060c31469676a133f424732f97f53e1eb780733"),
-        ("linux/arm64", "web-form") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-2c4e0ca8/plan-processes/linux-arm64/web-form.json").as_slice(), "f9917e67d7a20ec0ea39eb0f24843eb67497d83e14c7bad9b2b1b5cf590db56d"),
-        ("linux/arm64", "senderless-email") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-2c4e0ca8/plan-processes/linux-arm64/senderless-email.json").as_slice(), "822489dd7630855d60fe5b63f8e3c2f659c1152aad778935341e19834905221d"),
-        ("linux/amd64", "web-form") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-2c4e0ca8/plan-processes/linux-amd64/web-form.json").as_slice(), "93a86954288132b6c51701cfe0b008566a5ceffe494ea17a1d93b2f3f1d543d2"),
-        ("linux/amd64", "senderless-email") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-2c4e0ca8/plan-processes/linux-amd64/senderless-email.json").as_slice(), "2812d42037461fa74fa6e46db2b569c74fb2d5b61728c99b8c95d5154d21f27b"),
+        ("darwin/arm64", "web-form") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/plan-processes/darwin-arm64/web-form.json").as_slice(), "f15f66b31ad57220eb2c77f951556b1638abcba037544804f6aad77b95278db1"),
+        ("darwin/arm64", "senderless-email") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/plan-processes/darwin-arm64/senderless-email.json").as_slice(), "7523d8cfa8004586efef2c695b92526ad2586bb614bf6948a20240f1a0595fe7"),
+        ("linux/arm64", "web-form") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/plan-processes/linux-arm64/web-form.json").as_slice(), "77629fc991cf959197a55886cff09452f2c9fd5c3415998a09d94f37e4d2095e"),
+        ("linux/arm64", "senderless-email") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/plan-processes/linux-arm64/senderless-email.json").as_slice(), "80982d9eef54b50abc2a39b4ab97e53421892dc33b2e1e58992cf723923b4b2d"),
+        ("linux/amd64", "web-form") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/plan-processes/linux-amd64/web-form.json").as_slice(), "b2c32810b829c4e8753f7f6b9d5bb25ae01c8bab9cd03c4b01c9d0e2dc861abf"),
+        ("linux/amd64", "senderless-email") => (include_bytes!("../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/plan-processes/linux-amd64/senderless-email.json").as_slice(), "deb1af046b34ce90873397447f6fc3f13ebf8b047be3e69f3cef43a148c9e174"),
         _ => panic!("unrecorded plan process cannot receive a cached answer"),
     };
     let record = verify(raw, pin, case, target);
