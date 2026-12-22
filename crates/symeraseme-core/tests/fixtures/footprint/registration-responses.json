@@ -1,0 +1,122 @@
+{
+  "recorded_at": "2026-12-22",
+  "provenance": "Live HTTPS responses requested once per address from the listed endpoints. Only addresses at the reserved example.com domain (RFC 2606), a nonexistent control address and one malformed value were sent; no personal address was used. Tests replay these bodies and make no network calls.",
+  "services": [
+    {
+      "service": "mozilla",
+      "requests": [
+        {
+          "case": "registered",
+          "address": "test@example.com",
+          "status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "body_sha256": "8063e5a51719c58189c7d5209a5f37b34d14764198145a3f84bfd11c062f11d2",
+          "body": "{\"exists\":true}"
+        },
+        {
+          "case": "not_registered",
+          "address": "zzzz-symaira-9f3a8b7c@example.com",
+          "status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "body_sha256": "e39f603a5ebcff23859d200f9c9dc20f6c19d48aa185d09445bd42e31abcc3ff",
+          "body": "{\"exists\":false}"
+        },
+        {
+          "case": "unknown",
+          "address": "notanemail",
+          "status": 400,
+          "content_type": "application/json; charset=utf-8",
+          "body_sha256": "1deab44e1f5a55d9f5ffc35cc75486b5d6152aa3dd0597c29e263083cc87ec0d",
+          "body": "{\"code\":400,\"errno\":107,\"error\":\"Bad Request\",\"message\":\"Invalid parameter in request body\",\"info\":\"https://mozilla.github.io/ecosystem-platform/api#section/Response-format\",\"validation\":{\"source\":\"payload\",\"keys\":[\"email\"]}}"
+        }
+      ]
+    },
+    {
+      "service": "wordpress",
+      "requests": [
+        {
+          "case": "registered",
+          "address": "test@example.com",
+          "status": 403,
+          "content_type": "application/json",
+          "body_sha256": "c0405313c1824591d6f29d963d7e26f989e6607f5e9cca127b6b494af589a7b4",
+          "body": "{\"error\":\"email_login_not_allowed\",\"message\":\"Please log in using your WordPress.com username instead of your email address.\",\"reason\":\"unauthenticated\"}"
+        },
+        {
+          "case": "registered",
+          "address": "admin@example.com",
+          "status": 200,
+          "content_type": "application/json",
+          "body_sha256": "d92be1585f068b7fcb944daf0c9c99dda6e14748bc9714211c1a7eb5ad9445f2",
+          "body": "{\"passwordless\":false,\"email_verified\":true}"
+        },
+        {
+          "case": "not_registered",
+          "address": "zzzz-symaira-9f3a8b7c@example.com",
+          "status": 404,
+          "content_type": "application/json",
+          "body_sha256": "0900698c9d14aa4cd974ed14a819eca6734ab09a8aed77c3259f0049c8c8e3e1",
+          "body": "{\"error\":\"unknown_user\",\"message\":\"User does not exist.\"}"
+        }
+      ]
+    },
+    {
+      "service": "spotify",
+      "requests": [
+        {
+          "case": "registered",
+          "address": "test@example.com",
+          "status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "body_sha256": "08b863eab7dd09a3b2cee2241f2e53a2cd6c095ffbc67b65c3d618cc3baa8b99",
+          "body": "{\"status\":20,\"errors\":{\"email\":\"That email is already registered to an account.\"},\"country\":\"DE\",\"can_accept_licenses_in_one_step\":false,\"requires_marketing_opt_in\":true,\"requires_marketing_opt_in_text\":false,\"requires_tailored_ads_opt_in\":false,\"minimum_age\":16,\"country_group\":\"EU\",\"specific_licenses\":true,\"terms_conditions_acceptance\":\"explicit\",\"privacy_policy_acceptance\":\"non\",\"spotify_marketing_messages_option\":\"opt_in\",\"pretick_eula\":false,\"show_collect_personal_info\":false,\"use_all_genders\":true,\"use_other_gender\":true,\"use_prefer_not_to_say_gender\":true,\"show_non_required_fields_as_optional\":false,\"date_endianness\":1,\"is_country_launched\":true,\"allowed_calling_codes\":[{\"country_code\":\"AE\",\"calling_code\":\"+971\"},{\"country_code\":\"AR\",\"calling_code\":\"+54\"},{\"country_code\":\"BR\",\"calling_code\":\"+55\"},{\"country_code\":\"CL\",\"calling_code\":\"+56\"},{\"country_code\":\"CO\",\"calling_code\":\"+57\"},{\"country_code\":\"DZ\",\"calling_code\":\"+213\"},{\"country_code\":\"EC\",\"calling_code\":\"+593\"},{\"country_code\":\"EG\",\"calling_code\":\"+20\"},{\"country_code\":\"GH\",\"calling_code\":\"+233\"},{\"country_code\":\"HK\",\"calling_code\":\"+852\"},{\"country_code\":\"ID\",\"calling_code\":\"+62\"},{\"country_code\":\"IN\",\"calling_code\":\"+91\"},{\"country_code\":\"KE\",\"calling_code\":\"+254\"},{\"country_code\":\"MA\",\"calling_code\":\"+212\"},{\"country_code\":\"MX\",\"calling_code\":\"+52\"},{\"country_code\":\"NG\",\"calling_code\":\"+234\"},{\"country_code\":\"PE\",\"calling_code\":\"+51\"},{\"country_code\":\"SA\",\"calling_code\":\"+966\"},{\"country_code\":\"TH\",\"calling_code\":\"+66\"},{\"country_code\":\"TZ\",\"calling_code\":\"+255\"},{\"country_code\":\"UG\",\"calling_code\":\"+256\"},{\"country_code\":\"VN\",\"calling_code\":\"+84\"},{\"country_code\":\"ZA\",\"calling_code\":\"+27\"}],\"push-notifications\":false}"
+        },
+        {
+          "case": "not_registered",
+          "address": "zzzz-symaira-9f3a8b7c@example.com",
+          "status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "body_sha256": "0527cfceee7abc5580087628a4c57836fdab88997842047c2872b5a19e5e1902",
+          "body": "{\"status\":1,\"country\":\"DE\",\"can_accept_licenses_in_one_step\":false,\"requires_marketing_opt_in\":true,\"requires_marketing_opt_in_text\":false,\"requires_tailored_ads_opt_in\":false,\"minimum_age\":16,\"country_group\":\"EU\",\"specific_licenses\":true,\"terms_conditions_acceptance\":\"explicit\",\"privacy_policy_acceptance\":\"non\",\"spotify_marketing_messages_option\":\"opt_in\",\"pretick_eula\":false,\"show_collect_personal_info\":false,\"use_all_genders\":true,\"use_other_gender\":true,\"use_prefer_not_to_say_gender\":true,\"show_non_required_fields_as_optional\":false,\"date_endianness\":1,\"is_country_launched\":true,\"allowed_calling_codes\":[{\"country_code\":\"AE\",\"calling_code\":\"+971\"},{\"country_code\":\"AR\",\"calling_code\":\"+54\"},{\"country_code\":\"BR\",\"calling_code\":\"+55\"},{\"country_code\":\"CL\",\"calling_code\":\"+56\"},{\"country_code\":\"CO\",\"calling_code\":\"+57\"},{\"country_code\":\"DZ\",\"calling_code\":\"+213\"},{\"country_code\":\"EC\",\"calling_code\":\"+593\"},{\"country_code\":\"EG\",\"calling_code\":\"+20\"},{\"country_code\":\"GH\",\"calling_code\":\"+233\"},{\"country_code\":\"HK\",\"calling_code\":\"+852\"},{\"country_code\":\"ID\",\"calling_code\":\"+62\"},{\"country_code\":\"IN\",\"calling_code\":\"+91\"},{\"country_code\":\"KE\",\"calling_code\":\"+254\"},{\"country_code\":\"MA\",\"calling_code\":\"+212\"},{\"country_code\":\"MX\",\"calling_code\":\"+52\"},{\"country_code\":\"NG\",\"calling_code\":\"+234\"},{\"country_code\":\"PE\",\"calling_code\":\"+51\"},{\"country_code\":\"SA\",\"calling_code\":\"+966\"},{\"country_code\":\"TH\",\"calling_code\":\"+66\"},{\"country_code\":\"TZ\",\"calling_code\":\"+255\"},{\"country_code\":\"UG\",\"calling_code\":\"+256\"},{\"country_code\":\"VN\",\"calling_code\":\"+84\"},{\"country_code\":\"ZA\",\"calling_code\":\"+27\"}],\"push-notifications\":false}"
+        },
+        {
+          "case": "unknown",
+          "address": "notanemail",
+          "status": 200,
+          "content_type": "application/json; charset=utf-8",
+          "body_sha256": "1447a9492963417c84209647b92efbcb8aaaa8b867339927da8ff92e0942968e",
+          "body": "{\"status\":130,\"errors\":{\"email\":\"This email is invalid. Make sure it's written like example@email.com\"},\"country\":\"DE\",\"can_accept_licenses_in_one_step\":false,\"requires_marketing_opt_in\":true,\"requires_marketing_opt_in_text\":false,\"requires_tailored_ads_opt_in\":false,\"minimum_age\":16,\"country_group\":\"EU\",\"specific_licenses\":true,\"terms_conditions_acceptance\":\"explicit\",\"privacy_policy_acceptance\":\"non\",\"spotify_marketing_messages_option\":\"opt_in\",\"pretick_eula\":false,\"show_collect_personal_info\":false,\"use_all_genders\":true,\"use_other_gender\":true,\"use_prefer_not_to_say_gender\":true,\"show_non_required_fields_as_optional\":false,\"date_endianness\":1,\"is_country_launched\":true,\"allowed_calling_codes\":[{\"country_code\":\"AE\",\"calling_code\":\"+971\"},{\"country_code\":\"AR\",\"calling_code\":\"+54\"},{\"country_code\":\"BR\",\"calling_code\":\"+55\"},{\"country_code\":\"CL\",\"calling_code\":\"+56\"},{\"country_code\":\"CO\",\"calling_code\":\"+57\"},{\"country_code\":\"DZ\",\"calling_code\":\"+213\"},{\"country_code\":\"EC\",\"calling_code\":\"+593\"},{\"country_code\":\"EG\",\"calling_code\":\"+20\"},{\"country_code\":\"GH\",\"calling_code\":\"+233\"},{\"country_code\":\"HK\",\"calling_code\":\"+852\"},{\"country_code\":\"ID\",\"calling_code\":\"+62\"},{\"country_code\":\"IN\",\"calling_code\":\"+91\"},{\"country_code\":\"KE\",\"calling_code\":\"+254\"},{\"country_code\":\"MA\",\"calling_code\":\"+212\"},{\"country_code\":\"MX\",\"calling_code\":\"+52\"},{\"country_code\":\"NG\",\"calling_code\":\"+234\"},{\"country_code\":\"PE\",\"calling_code\":\"+51\"},{\"country_code\":\"SA\",\"calling_code\":\"+966\"},{\"country_code\":\"TH\",\"calling_code\":\"+66\"},{\"country_code\":\"TZ\",\"calling_code\":\"+255\"},{\"country_code\":\"UG\",\"calling_code\":\"+256\"},{\"country_code\":\"VN\",\"calling_code\":\"+84\"},{\"country_code\":\"ZA\",\"calling_code\":\"+27\"}],\"push-notifications\":false}"
+        }
+      ]
+    },
+    {
+      "service": "x",
+      "requests": [
+        {
+          "case": "registered",
+          "address": "test@example.com",
+          "status": 200,
+          "content_type": "application/json;charset=utf-8",
+          "body_sha256": "a1c89b092f698c9bb1a0c0e95fb83415726624e726f00082ed4841812972a326",
+          "body": "{\"valid\":false,\"msg\":\"Email has already been taken.\",\"taken\":true}"
+        },
+        {
+          "case": "not_registered",
+          "address": "zzzz-symaira-9f3a8b7c@example.com",
+          "status": 200,
+          "content_type": "application/json;charset=utf-8",
+          "body_sha256": "4910100bce37128006a2ef96a3514b42a9d5ed241185d42d63838545d631a7c1",
+          "body": "{\"valid\":true,\"msg\":\"Available!\",\"taken\":false}"
+        },
+        {
+          "case": "unknown",
+          "address": "notanemail",
+          "status": 200,
+          "content_type": "application/json;charset=utf-8",
+          "body_sha256": "99936594925d1c1e7ac36992809606a562b61132965852d94c5b40678647afca",
+          "body": "{\"valid\":false,\"msg\":\"This email is invalid.\",\"taken\":false}"
+        }
+      ]
+    }
+  ]
+}

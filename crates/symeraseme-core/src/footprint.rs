@@ -1,6 +1,7 @@
 //! Local digital footprint inventory, scoring, action plan and monthly
 //! re-scan diff. These actions perform no external discovery or model call;
-//! the separate, explicit opt-in username scan lives in [`sites`].
+//! the separate, explicit opt-in lookups live in [`sites`] (usernames) and
+//! [`registrations`] (own email addresses).
 //!
 //! The parent integrates this module through [`execute`]. Every response is a
 //! JSON object; all timestamps are Unix seconds (`i64`) and all keys are
@@ -10,6 +11,7 @@ mod alerts;
 mod model;
 mod plan;
 mod platforms;
+pub mod registrations;
 mod report;
 mod score;
 pub mod sites;
@@ -18,6 +20,9 @@ mod takeout;
 
 pub use model::{Activity, CATEGORIES, Location, PlanStep, Profile, TIMELINE_TYPES, TimelineEvent};
 pub use platforms::Platform;
+pub use registrations::{
+    LiveRegistrationTransport, RegistrationResult, RegistrationTransport, record_registrations,
+};
 pub use score::{FactorCounts, FactorScore, ScoreOutput, SummaryGenerator};
 pub use sites::{
     LiveScanTransport, ScanHit, ScanOutcome, ScanResult, ScanTransport, record_hits,

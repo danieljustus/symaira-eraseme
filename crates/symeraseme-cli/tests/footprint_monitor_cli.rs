@@ -715,3 +715,49 @@ fn footprint_scan_requires_opt_in_and_dry_run_stays_offline() {
     assert!(failed(&invalid).contains("username"));
     assert!(!sandbox.data.join("symeraseme.db").exists());
 }
+
+#[test]
+fn registration_check_names_services_and_needs_consent_and_enabled_addresses() {
+    let sandbox = sandbox();
+    let services = ["Mozilla account", "WordPress.com", "Spotify", "X"];
+    let denied = failed(&run(&sandbox, &["footprint", "scan", "--registrations"]));
+    assert!(denied.contains("confirmation"), "{denied}");
+    for service in services {
+        assert!(denied.contains(service), "{denied}");
+    }
+    let dry = json_ok(&run(
+        &sandbox,
+        &[
+            "footprint",
+            "scan",
+            "--registrations",
+            "--dry-run",
+            "--json",
+        ],
+    ));
+    assert_eq!(dry["requests"], 0);
+    assert_eq!(dry["services"], serde_json::json!(services));
+    let both = run(
+        &sandbox,
+        &[
+            "footprint",
+            "scan",
+            "--registrations",
+            "--usernames",
+            "blue",
+            "--confirm",
+        ],
+    );
+    assert!(failed(&both).contains("one per run"));
+    assert!(
+        !sandbox.data.join("symeraseme.db").exists(),
+        "no refused or dry run may open the store"
+    );
+
+    ok(&run(&sandbox, &["monitor", "assets", "add", OWNER]));
+    let disabled = run(
+        &sandbox,
+        &["footprint", "scan", "--registrations", "--confirm"],
+    );
+    assert!(failed(&disabled).contains("no enabled monitored email address"));
+}

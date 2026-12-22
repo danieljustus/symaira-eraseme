@@ -443,9 +443,14 @@ fn write_private_report(path: &Path, content: &[u8]) -> io::Result<()> {
 }
 
 pub(super) fn scan(parsed: &Parsed) -> Outcome {
-    let raw = match provided(parsed, "usernames") {
-        Some(value) if !value.trim().is_empty() => value.clone(),
-        _ => return stderr("--usernames is required"),
+    let usernames = provided(parsed, "usernames").filter(|value| !value.trim().is_empty());
+    let raw = match (usernames, bool_flag(parsed, "registrations")) {
+        (Some(_), true) => {
+            return stderr("--usernames and --registrations are separate checks; use one per run");
+        }
+        (None, true) => return scan_registrations(parsed),
+        (Some(value), false) => value.clone(),
+        (None, false) => return stderr("--usernames or --registrations is required"),
     };
     let usernames: Vec<String> = raw.split(',').map(str::trim).map(str::to_owned).collect();
     let mut clean = Vec::new();
@@ -506,6 +511,103 @@ pub(super) fn scan(parsed: &Parsed) -> Outcome {
         }
         emit(parsed, &payload, render_scan)
     })
+}
+
+/// Checks the enabled monitored email addresses at the curated services.
+fn scan_registrations(parsed: &Parsed) -> Outcome {
+    let services = match footprint::registrations::services() {
+        Ok(services) => services,
+        Err(error) => return stderr(error),
+    };
+    let names: Vec<&str> = services
+        .iter()
+        .map(|service| service.name.as_str())
+        .collect();
+    if bool_flag(parsed, "dry-run") {
+        let payload = json!({
+            "dry_run": true,
+            "addresses": "enabled monitored email addresses",
+            "services": names,
+            "requests": 0,
+        });
+        return emit(parsed, &payload, |_| {
+            format!(
+                "dry run: every enabled monitored email address would be sent to {}; no network requests and no writes",
+                names.join(", ")
+            )
+        });
+    }
+    if !bool_flag(parsed, "confirm") {
+        return stderr(format!(
+            "Privacy notice: this check sends every enabled monitored email address in full to {}.\nexplicit confirmation required: re-run with --confirm to contact these services",
+            names.join(", ")
+        ));
+    }
+    super::monitor::with_monitor(|store, monitor, _| {
+        let assets = match monitor.assets() {
+            Ok(payload) => payload,
+            Err(error) => return stderr(error),
+        };
+        let addresses: Vec<String> = assets["assets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|asset| asset["kind"] == "email" && asset["enabled"] == true)
+            .filter_map(|asset| asset["value"].as_str().map(str::to_owned))
+            .collect();
+        if addresses.is_empty() {
+            return stderr(
+                "no enabled monitored email address; enable one with `symeraseme monitor assets enable`",
+            );
+        }
+        let recorded = footprint::registrations::check_with_transport(
+            &addresses,
+            &footprint::LiveRegistrationTransport,
+        )
+        .and_then(|results| {
+            let now = now_utc().unix_timestamp();
+            footprint::record_registrations(store, &results, now)
+                .map(|profiles| (results, profiles))
+        });
+        match recorded {
+            Ok((results, profiles)) => {
+                let profiles: Vec<Value> = profiles
+                    .iter()
+                    .map(footprint::Profile::summary_value)
+                    .collect();
+                let payload = json!({
+                    "services": names,
+                    "results": results,
+                    "recorded": profiles.len(),
+                    "profiles": profiles,
+                });
+                emit(parsed, &payload, render_registrations)
+            }
+            Err(error) => stderr(error),
+        }
+    })
+}
+
+fn render_registrations(payload: &Value) -> String {
+    let results = payload["results"].as_array().cloned().unwrap_or_default();
+    let mut text = format!(
+        "registration check: {} answer(s), {} registered, {} recorded",
+        results.len(),
+        results
+            .iter()
+            .filter(|result| result["status"] == "registered")
+            .count(),
+        payload["recorded"].as_u64().unwrap_or(0)
+    );
+    for result in results {
+        text.push_str(&format!(
+            "\n{}: {} {}",
+            result["status"].as_str().unwrap_or("unknown"),
+            result["name"].as_str().unwrap_or_default(),
+            result["address"].as_str().unwrap_or_default()
+        ));
+    }
+    text
 }
 
 fn render_scan(payload: &Value) -> String {

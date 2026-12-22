@@ -23,7 +23,7 @@ pub(super) fn profile_emails() -> Result<Vec<String>, String> {
     }
 }
 
-fn with_monitor(
+pub(super) fn with_monitor(
     operation: impl FnOnce(&Store, &symeraseme_core::monitor::Monitor<'_>, &[String]) -> Outcome,
 ) -> Outcome {
     let store = match open_store() {

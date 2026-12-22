@@ -1,0 +1,71 @@
+# Curated registration checks. Every entry answers whether an address is known
+# without contacting its owner. Review steps: docs/footprint.md.
+schema_version: 1
+services:
+  - id: mozilla
+    name: Mozilla account
+    platform: mozilla
+    category: technology
+    account_url: https://accounts.firefox.com/
+    method: POST
+    check_url: https://api.accounts.firefox.com/v1/account/status
+    registered:
+      - {status: 200, fields: {/exists: true}}
+    not_registered:
+      - {status: 200, fields: {/exists: false}}
+    timeout_ms: 8000
+    min_interval_ms: 1000
+    side_effects: none
+    reviewed: "2026-12-22"
+    review_note: Documented account-status lookup of the Mozilla accounts API. It only returns whether the address exists.
+  - id: wordpress
+    name: WordPress.com
+    platform: wordpress
+    category: technology
+    account_url: https://wordpress.com/me
+    method: GET
+    check_url: https://public-api.wordpress.com/rest/v1.1/users/{email}/auth-options
+    registered:
+      - {status: 200, fields: {/email_verified: true}}
+      - {status: 200, fields: {/email_verified: false}}
+      - {status: 403, fields: {/error: email_login_not_allowed}}
+    not_registered:
+      - {status: 404, fields: {/error: unknown_user}}
+    timeout_ms: 8000
+    min_interval_ms: 1000
+    side_effects: none
+    reviewed: "2026-12-22"
+    review_note: Read-only login-method lookup the login form runs before any credential is entered. The separate magic-link endpoint that sends mail is not used.
+  - id: spotify
+    name: Spotify
+    platform: spotify
+    category: technology
+    account_url: https://www.spotify.com/account/overview/
+    method: GET
+    check_url: https://spclient.wg.spotify.com/signup/public/v1/account?validate=1&email={email}
+    registered:
+      - {status: 200, fields: {/status: 20}}
+    not_registered:
+      - {status: 200, fields: {/status: 1}}
+    timeout_ms: 8000
+    min_interval_ms: 1000
+    side_effects: none
+    reviewed: "2026-12-22"
+    review_note: Validation-only request of the sign-up form (validate=1); it creates no account.
+  - id: x
+    name: X
+    platform: x
+    category: social_media
+    account_url: https://x.com/
+    method: GET
+    check_url: https://api.x.com/i/users/email_available.json?email={email}
+    registered:
+      - {status: 200, fields: {/valid: false, /taken: true}}
+    not_registered:
+      # A malformed address also answers taken=false, but with valid=false.
+      - {status: 200, fields: {/valid: true, /taken: false}}
+    timeout_ms: 8000
+    min_interval_ms: 1000
+    side_effects: none
+    reviewed: "2026-12-22"
+    review_note: Availability lookup of the sign-up form. It starts no sign-up flow.

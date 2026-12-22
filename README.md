@@ -72,7 +72,9 @@ Some broker-specific web flows still require manual review.
   re-check settings and local import of published Google Maps reviews from a
   Takeout export. An opt-in public username scan (`footprint scan --usernames
   <name> --confirm`) checks eight curated sites over HTTPS and stores hits as
-  unconfirmed profiles; no login, registration check or session-cookie lookup.
+  unconfirmed profiles. `footprint scan --registrations --confirm` asks four
+  curated services whether your enabled monitored addresses are registered
+  there. No login or session-cookie lookup.
 - AES-256-GCM encrypted identity profile, standard Fernet encrypted database at rest, and explicit destructive-operation consent.
 - Native SwiftUI dashboard, breach alerts, monitored assets, monitoring settings
   and footprint page for macOS, including opt-in local notifications. Rust-only
@@ -173,6 +175,10 @@ symeraseme generate-report --all-campaigns --output report.html
 # Local footprint data; nothing is fetched online
 symeraseme footprint overview --json
 symeraseme footprint import google-takeout ~/Takeout.zip
+
+# Opt-in: list, then ask which services know your enabled addresses
+symeraseme footprint scan --registrations --dry-run
+symeraseme footprint scan --registrations --confirm
 ```
 
 Destructive execution requires explicit consent. Review the plan first and use

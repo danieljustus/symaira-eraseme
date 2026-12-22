@@ -140,6 +140,7 @@ manual-task workflow.
 | `symeraseme monitor check --dry-run` | List planned lookups without a network request or write |
 | `symeraseme footprint overview\|profiles\|timeline\|score\|plan\|report` | Local footprint inventory, risk score, action plan and redacted HTML report |
 | `symeraseme footprint scan --usernames <name> --confirm` | Opt-in public username check on eight curated sites; hits stay unconfirmed |
+| `symeraseme footprint scan --registrations --confirm` | Opt-in check whether the enabled monitored email addresses are registered at four curated services; sends the full address, ask the user first |
 | `symeraseme footprint import google-takeout <path>` | Import published Google Maps reviews from a local Takeout export |
 
 See `docs/footprint.md` and `docs/breach-sources.md` before enabling any lookup.

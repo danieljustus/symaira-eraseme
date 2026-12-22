@@ -1,9 +1,9 @@
 # Digital Footprint Module
 
-**Scope:** issues #1459, #1460, #1461, #1462, #1463 and #1466. Inventory, score,
-plan, report and monthly comparison run locally. Public username discovery is
-an explicit opt-in HTTPS action; registration checks, Google account lookups,
-login and automated model calls are not performed.
+**Scope:** issues #1459, #1460, #1461, #1462, #1463, #1466 and #1467. Inventory,
+score, plan, report and monthly comparison run locally. Public username
+discovery and the registration check are explicit opt-in HTTPS actions; Google
+account lookups, login and automated model calls are not performed.
 
 ## Google Maps import
 
@@ -50,14 +50,62 @@ those responses through a fake transport and make no network requests. The
 original MIT licence is preserved in `SHERLOCK-LICENSE.txt`; attribution and
 source commit are recorded in `sites.yaml` and the fixture.
 
+## Registration check (#1467)
+
+`symeraseme footprint scan --registrations --confirm` asks a few curated
+services whether your own email addresses are registered there. It sends the
+complete address, so it is off by default, never part of `tick` or the monthly
+re-check, and every run needs `--confirm`. Without it the command names the
+services, sends nothing and does not open the store; `--dry-run --json` lists
+them as well. Only monitored email addresses that are **enabled**
+(`monitor assets enable`) are sent.
+
+| Service | Endpoint | Side-effect review (2026-12-22) |
+|---|---|---|
+| Mozilla account | `POST api.accounts.firefox.com/v1/account/status` | Documented lookup, returns only `exists` |
+| WordPress.com | `GET public-api.wordpress.com/rest/v1.1/users/{email}/auth-options` | Read-only login-method lookup; the magic-link endpoint is not used |
+| Spotify | `GET spclient.wg.spotify.com/signup/public/v1/account?validate=1` | Validation only, no account is created |
+| X | `GET api.x.com/i/users/email_available.json` | Availability lookup, starts no sign-up |
+
+Each answer is `registered`, `not_registered` or `unknown`. Only the reviewed
+status and JSON values in `registrations.yaml` count; a captcha, block, error or
+changed format is `unknown`. Requests to one service run one after another with
+at least one second between them, and a service that answers 429 is not asked
+again in that run. Except for Mozilla these endpoints are undocumented and can
+change or disappear. Checking your own few addresses is the only intended use;
+the services' terms apply.
+
+A registered address is stored as an unconfirmed `likely_account` with
+`source: registration_check` and the address as its username. Nothing is added
+when the inventory already has that platform for the same address or as a breach
+entry without a username, dismissed entries included.
+
+The definitions are a clean-room implementation based on observed public
+behaviour; no code or data of holehe (GPL-3.0) is used. The answers in
+`crates/symeraseme-core/tests/fixtures/footprint/registration-responses.json`
+were recorded with addresses at the reserved `example.com` domain.
+
+Reviewing a service, before adding it and whenever its behaviour changes:
+
+1. Confirm that the endpoint only answers a lookup: no login, cookie, sign-up,
+   password reset or magic link. The reviews of 2026-12-22 rest on this step,
+   that is on the documentation (Mozilla) and the observed requests and answers;
+   no mailbox was watched.
+2. If a check of your own address ever causes an email, push or security
+   notice, or the endpoint starts to need a login or cookie, remove the service
+   from `registrations.yaml`. The loader accepts only `side_effects: none`.
+3. Record both answers with `example.com` addresses in the fixture and update
+   `reviewed` and `review_note`.
+
 Source layout:
 
 - `crates/symeraseme-core/src/footprint.rs` — worker entry `execute` and action
   dispatch.
 - `crates/symeraseme-core/src/footprint/` — data model, alert view, SQLite
   storage, embedded platform registry (`platforms.yaml`, `platforms.rs`),
-  opt-in username scan (`sites.yaml`, `sites.rs`), scoring, action plan and
-  HTML report.
+  opt-in username scan (`sites.yaml`, `sites.rs`), opt-in registration check
+  (`registrations.yaml`, `registrations.rs`), scoring, action plan and HTML
+  report.
 - `docs/footprint.md` — this contract.
 
 ## Worker Entry

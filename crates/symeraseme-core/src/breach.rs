@@ -22,6 +22,7 @@ mod tests;
 
 pub use hibp::{HIBP_SOURCE, Hibp};
 pub use http::{BreachTransport, HttpResponse, SleepFn, TransportError};
+pub(crate) use http::{user_agent, valid_email};
 pub use merge::{MergedExposure, merge_exposures};
 pub use xposedornot::{XPOSEDORNOT_SOURCE, XposedOrNot};
 

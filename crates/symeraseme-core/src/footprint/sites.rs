@@ -217,8 +217,19 @@ impl ScanTransport for LiveScanTransport {
         headers: &[(&str, &str)],
         timeout_ms: u64,
     ) -> Result<HttpResponse, TransportError> {
-        let timeout = Duration::from_millis(timeout_ms);
-        let config = ureq::Agent::config_builder()
+        let mut request = live_agent(timeout_ms).get(url);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        bounded_response(request.call().map_err(|_| TransportError)?)
+    }
+}
+
+/// HTTPS-only agent without redirects; one timeout covers every phase.
+pub(super) fn live_agent(timeout_ms: u64) -> ureq::Agent {
+    let timeout = Duration::from_millis(timeout_ms);
+    ureq::Agent::new_with_config(
+        ureq::Agent::config_builder()
             .http_status_as_error(false)
             .https_only(true)
             .timeout_global(Some(timeout))
@@ -227,27 +238,27 @@ impl ScanTransport for LiveScanTransport {
             .timeout_recv_body(Some(timeout))
             .max_redirects(0)
             .max_redirects_will_error(true)
-            .build();
-        let agent = ureq::Agent::new_with_config(config);
-        let mut request = agent.get(url);
-        for (name, value) in headers {
-            request = request.header(*name, *value);
-        }
-        let mut response = request.call().map_err(|_| TransportError)?;
-        let status = response.status().as_u16();
-        let mut bytes = Vec::new();
-        response
-            .body_mut()
-            .as_reader()
-            .take(MAX_BODY_BYTES as u64)
-            .read_to_end(&mut bytes)
-            .map_err(|_| TransportError)?;
-        Ok(HttpResponse::new(
-            status,
-            &[],
-            &String::from_utf8_lossy(&bytes),
-        ))
-    }
+            .build(),
+    )
+}
+
+/// Reduces a live response to its status and a bounded body.
+pub(super) fn bounded_response(
+    mut response: ureq::http::Response<ureq::Body>,
+) -> Result<HttpResponse, TransportError> {
+    let status = response.status().as_u16();
+    let mut bytes = Vec::new();
+    response
+        .body_mut()
+        .as_reader()
+        .take(MAX_BODY_BYTES as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|_| TransportError)?;
+    Ok(HttpResponse::new(
+        status,
+        &[],
+        &String::from_utf8_lossy(&bytes),
+    ))
 }
 
 /// One hit found by an explicit scan.

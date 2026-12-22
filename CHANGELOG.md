@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- `footprint scan --registrations --confirm` asks Mozilla, WordPress.com,
+  Spotify and X whether your enabled monitored email addresses are registered
+  there and stores hits as unconfirmed accounts. It sends the full address, is
+  off by default and needs consent for every run (#1467).
+
+### Changed
+
+- The Rust binaries use the Symaira CoreKit 0.31.4 crates (#1445).
+
 ## [v0.26.0] - 2026-12-17
 
 ### Added
