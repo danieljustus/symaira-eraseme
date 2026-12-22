@@ -1,0 +1,3 @@
+# Companion history scan for the platform registry; keep it anchored to the same
+# single path as the last entry of .trufflehog-exclude-paths.
+^crates/symeraseme\-core/src/footprint/platforms\.yaml$

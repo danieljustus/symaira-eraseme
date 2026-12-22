@@ -16,6 +16,11 @@ FIXTURES = {
     PREFIX + "windows-arm64/filesystem.json": "83b38e1fe6e3fa36e87ce5991abde66b9533ec92d3c9ae7e4e7bd20a097cab72",
 }
 LEGACY = r"^internal/registry/sync_test\.go$"
+# The reviewed false positive exists only in this revision of the platform
+# registry. CI's companion scan starts right after it.
+PLATFORMS = "crates/symeraseme-core/src/footprint/platforms.yaml"
+PLATFORMS_FINDING = "4885f16ea423984cab65a603150fb74b094c833a"
+PLATFORMS_SHA256 = "51f1ee6f8bf326cdf5757768d4c689b9afe2fa802bba9e273929a552bd2326d6"
 
 
 def git(root, *arguments):
@@ -27,9 +32,9 @@ def check(root=ROOT):
         raise ValueError("complete Git history is required for scanner exceptions")
     expressions = [line for line in (root / ".trufflehog-exclude-paths").read_text().splitlines()
                    if line and not line.startswith("#")]
-    expected = {LEGACY, *("^" + re.escape(path) + "$" for path in FIXTURES)}
+    expected = {LEGACY, "^" + re.escape(PLATFORMS) + "$", *("^" + re.escape(path) + "$" for path in FIXTURES)}
     if len(expressions) != len(expected) or set(expressions) != expected:
-        raise ValueError("scanner exclusions must contain only the five exact protected paths")
+        raise ValueError("scanner exclusions must contain only the six exact protected paths")
     checked = set()
     for path, digest in FIXTURES.items():
         current = root / path
@@ -54,5 +59,20 @@ def check(root=ROOT):
     print(f"Verified {len(FIXTURES)} immutable scanner exception paths and {len(checked)} historical blobs")
 
 
+def check_platforms(root=ROOT, finding=PLATFORMS_FINDING, digest=PLATFORMS_SHA256):
+    """Require every other revision of the registry to be inside the companion scan."""
+    if hashlib.sha256(git(root, "cat-file", "blob", f"{finding}:{PLATFORMS}")).hexdigest() != digest:
+        raise ValueError("reviewed platform registry revision changed")
+    revisions = git(root, "rev-list", "--full-history", "HEAD", "--", PLATFORMS).decode().splitlines()
+    if finding not in revisions:
+        raise ValueError("reviewed platform registry revision is not part of this history")
+    later = set(git(root, "rev-list", "--ancestry-path", f"{finding}..HEAD").decode().splitlines())
+    missed = [revision for revision in revisions if revision != finding and revision not in later]
+    if missed:
+        raise ValueError(f"platform registry revision outside the companion scan: {missed[0]}")
+    print(f"Verified the platform registry exception; {len(revisions) - 1} later revisions stay scanned")
+
+
 if __name__ == "__main__":
     check()
+    check_platforms()

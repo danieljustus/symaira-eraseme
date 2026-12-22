@@ -22,3 +22,8 @@
 ^tests/fixtures/go\-frozen/refresh\-8973a584/windows\-migration/windows\-amd64/filesystem\.json$
 ^tests/fixtures/go\-frozen/refresh\-8973a584/windows\-migration/windows\-arm64/command\-surface\.json$
 ^tests/fixtures/go\-frozen/refresh\-8973a584/windows\-migration/windows\-arm64/filesystem\.json$
+# One historical revision of the platform registry used a 20-character key that
+# the GitLab detector mistakes for a token (no credential; renamed in 2b538594).
+# CI scans every later revision of this exact path in a companion scan, and
+# check_frozen_secret_scan_scope.py rejects any revision that scan would miss.
+^crates/symeraseme\-core/src/footprint/platforms\.yaml$
