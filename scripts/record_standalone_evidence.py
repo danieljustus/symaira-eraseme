@@ -11,6 +11,11 @@ tagged and recorded by CoreKit as ``consumer_release``.
 
 ``--verify`` re-checks committed evidence at ``E`` (no build) using the same
 rules as ``port/consumer/verify.py`` in symaira-corekit, before the tag exists.
+The release workflow runs it on the tag before anything is built, so a release
+without its evidence commit stops there.
+
+Without options the source commit is ``HEAD`` (``--verify``: the parent of
+``HEAD``) and the CoreKit release is the one ``Cargo.lock`` pins.
 
 The ``tag``/``commit`` fields of the report name the CoreKit release the Rust
 pin is bound to (``rust.release`` in CoreKit's ``docs/consumers.json``), not
@@ -53,6 +58,8 @@ FORBIDDEN_BUILD_ENV = (
 )
 
 REVISION_RE = re.compile(r"^[0-9a-f]{40}$")
+COREKIT_PIN_RE = re.compile(
+    r'"git\+https://github\.com/danieljustus/symaira-corekit\?tag=(v[0-9.]+)#([0-9a-f]{40})"')
 TAG_RE = re.compile(r"^v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -119,6 +126,14 @@ def _validate_inputs(repo: Path, tag: str, source_commit: str) -> None:
     expected = f"v{workspace_version(repo)}"
     if tag != expected:
         raise ValueError(f"release tag {tag} does not match the workspace version ({expected})")
+
+
+def pinned_corekit_release(repo: Path) -> tuple[str, str]:
+    """Return the single CoreKit tag/commit pair Cargo.lock pins."""
+    pins = set(COREKIT_PIN_RE.findall((repo / "Cargo.lock").read_text(encoding="utf-8")))
+    if len(pins) != 1:
+        raise ValueError(f"Cargo.lock pins {len(pins)} CoreKit releases; pass --corekit-tag")
+    return pins.pop()
 
 
 def resolve_corekit_release(
@@ -293,6 +308,8 @@ def verify_committed(
         problems.append("observed needs command, exit_code 0, stdout and stderr")
     elif not observed["command"].startswith("env -i ") or not observed["command"].endswith(f"./{ARTIFACT} version"):
         problems.append("observed command is not the empty-environment `version` run of the artifact")
+    elif observed["stdout"].split()[-1:] != [tag.removeprefix("v")]:
+        problems.append(f"observed stdout does not report version {tag}")
 
     build = report.get("rust_build")
     if not isinstance(build, dict):
@@ -329,8 +346,8 @@ def verify_committed(
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tag", required=True, help="release tag of this repository, e.g. v0.18.0 (must equal the workspace version)")
-    parser.add_argument("--source-commit", required=True, help="40-hex version-prep commit P the binary is built from")
-    parser.add_argument("--corekit-tag", required=True, help="CoreKit release tag in the consumer record's rust.release")
+    parser.add_argument("--source-commit", help="40-hex version-prep commit P the binary is built from (default: HEAD, with --verify its parent)")
+    parser.add_argument("--corekit-tag", help="CoreKit release tag in the consumer record's rust.release (default: the release Cargo.lock pins)")
     parser.add_argument("--corekit-commit", help="CoreKit release commit in rust.release (resolved from --corekit-root when omitted)")
     parser.add_argument("--corekit-root", type=Path, help="CoreKit checkout used to resolve/confirm the CoreKit release commit")
     parser.add_argument("--target-dir", type=Path, help="cargo target directory (default: build/rust-evidence; reuse only if you accept a warm build log)")
@@ -343,12 +360,17 @@ def main(argv: list[str] | None = None, *, runner: Runner = run_command) -> int:
     args = _parser().parse_args(argv)
     repo = args.repo_root.resolve()
     try:
+        pinned_tag, pinned_commit = args.corekit_tag, args.corekit_commit
+        if pinned_tag is None:
+            pinned_tag, pinned_commit = pinned_corekit_release(repo)
         corekit_tag, corekit_commit = resolve_corekit_release(
-            runner, args.corekit_tag, args.corekit_commit,
+            runner, pinned_tag, pinned_commit,
             args.corekit_root.resolve() if args.corekit_root else None,
         )
+        source_commit = args.source_commit or _git_ok(
+            runner, repo, "rev-parse", "--verify", "HEAD^" if args.verify else "HEAD")
         if args.verify:
-            problems = verify_committed(repo, args.tag, args.source_commit, corekit_tag, corekit_commit, runner=runner)
+            problems = verify_committed(repo, args.tag, source_commit, corekit_tag, corekit_commit, runner=runner)
             for problem in problems:
                 print(f"record-standalone-evidence: {problem}", file=sys.stderr)
             if problems:
@@ -356,7 +378,7 @@ def main(argv: list[str] | None = None, *, runner: Runner = run_command) -> int:
             print(f"Evidence at HEAD satisfies the CoreKit standalone rules for {args.tag}; tag this commit.")
             return 0
         target_dir = (args.target_dir or repo / "build" / "rust-evidence").resolve()
-        report = record(repo, args.tag, args.source_commit, corekit_tag, corekit_commit, target_dir, runner=runner)
+        report = record(repo, args.tag, source_commit, corekit_tag, corekit_commit, target_dir, runner=runner)
     except (OSError, ValueError) as error:
         print(f"record-standalone-evidence: {error}", file=sys.stderr)
         return 1

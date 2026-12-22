@@ -211,5 +211,16 @@ jobs:
           base: fa366dcabb830af478c44c372c2ca40395654644
           head: HEAD
           extra_args: --exclude-detectors Lob --include-paths .trufflehog-include-paths --fail-on-scan-errors
+      - name: TruffleHog platform-registry history scan
+        uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
+        with:
+          path: ./
+          image: ghcr.io/trufflesecurity/trufflehog
+          version: '3.97.5@sha256:1cec88f18ca39e26e04e61fe9d886c9c4e5f2fc0ba4f2ed185cac0722bd8a076'
+          # The excluded base commit holds the reviewed false positive; every
+          # later revision of the registry is scanned here.
+          base: 4885f16ea423984cab65a603150fb74b094c833a
+          head: HEAD
+          extra_args: --exclude-detectors Lob --include-paths .trufflehog-include-platforms --fail-on-scan-errors
       - name: Verify protected-scope TruffleHog coverage
         run: ./scripts/test-trufflehog-scope.sh

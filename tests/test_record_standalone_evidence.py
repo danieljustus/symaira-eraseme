@@ -266,6 +266,39 @@ class RecordStandaloneEvidenceTests(unittest.TestCase):
             if old_env is not None:
                 os.environ["RUSTFLAGS"] = old_env
 
+    def test_defaults_come_from_git_and_the_lockfile(self) -> None:
+        pin = f'source = "git+https://github.com/danieljustus/symaira-corekit?tag={COREKIT_TAG}#{COREKIT_COMMIT}"\n'
+        (self.repo / "Cargo.lock").write_text("# lock\nversion = 4\n" + pin * 2)
+        git(self.repo, "commit", "-qam", "prepare release")
+        common = ["--repo-root", str(self.repo), "--tag", "v9.9.9"]
+        toolchain = FakeToolchain()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as stderr:
+            # A tag on the version-prep commit carries only the previous evidence.
+            self.assertEqual(main([*common, "--verify"], runner=toolchain), 1)
+            self.assertIn("artifact_sha256", stderr.getvalue())
+            self.assertEqual(main([*common, "--target-dir", str(self.target)], runner=toolchain), 0)
+            self._commit_evidence()
+            self.assertEqual(main([*common, "--verify"], runner=toolchain), 0)
+            (self.repo / "Cargo.lock").write_text(pin + pin.replace(COREKIT_COMMIT, "0" * 40))
+            self.assertEqual(main([*common, "--verify"], runner=toolchain), 1)
+        self.assertIn("pins 2 CoreKit releases", stderr.getvalue())
+
+    def test_verification_rejects_evidence_of_another_version(self) -> None:
+        self._record()
+        report = json.loads((self.repo / REPORT).read_text())
+        report["observed"]["stdout"] = "symeraseme version 9.9.8\n"
+        (self.repo / REPORT).write_text(json.dumps(report))
+        self._commit_evidence()
+        self.assertEqual(self._verify(), ["observed stdout does not report version v9.9.9"])
+
+    def test_release_workflow_verifies_the_evidence_before_any_build(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text()
+        first, second = workflow.index("  standalone-evidence:\n"), workflow.index("  release-archives:\n")
+        self.assertLess(first, second)
+        self.assertIn('record_standalone_evidence.py --verify --tag "$RELEASE_TAG"', workflow[first:second])
+        archives = workflow[second:workflow.index("  release-cli:\n")]
+        self.assertIn("needs: standalone-evidence", archives)
+
     def test_constants_name_the_shipped_binary(self) -> None:
         manifest = (ROOT / "crates" / "symeraseme-cli" / "Cargo.toml").read_text()
         self.assertIn(f'name = "{rse.PACKAGE}"', manifest)

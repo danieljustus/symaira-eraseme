@@ -13,7 +13,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A published tag is immutable, so evidence missing here can never be added
+  # later (#1470). Check it before any build, signature or draft release.
+  standalone-evidence:
+    if: github.event_name == 'push'
+    name: Release / Standalone evidence for CoreKit
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - name: Checkout the tagged evidence commit and its source commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require committed evidence for exactly this release
+        run: python3 scripts/record_standalone_evidence.py --verify --tag "$RELEASE_TAG"
+
   release-archives:
+    needs: standalone-evidence
     permissions:
       contents: write
     if: github.event_name == 'push'

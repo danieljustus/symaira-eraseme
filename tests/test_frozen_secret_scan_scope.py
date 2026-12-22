@@ -1,5 +1,6 @@
 """Negative controls for immutable scanner exceptions; no credentials or network."""
 import contextlib
+import hashlib
 import io
 from pathlib import Path
 import shutil
@@ -40,7 +41,7 @@ class FrozenSecretScanScope(unittest.TestCase):
             original_filters = filters.read_bytes()
             for extra in (b"^tests/fixtures/.*$\n", (scope.LEGACY + "\n").encode()):
                 filters.write_bytes(original_filters + extra)
-                with self.assertRaisesRegex(ValueError, "only the five exact"):
+                with self.assertRaisesRegex(ValueError, "only the six exact"):
                     scope.check(root)
             filters.write_bytes(original_filters)
 
@@ -75,6 +76,44 @@ class FrozenSecretScanScope(unittest.TestCase):
             git("merge", "--no-ff", "-qm", "Retain side-branch history", "temporary-change")
             with self.assertRaisesRegex(ValueError, "changed in history"):
                 scope.check(root)
+
+    def test_platform_registry_revisions_stay_inside_the_companion_scan(self):
+        with tempfile.TemporaryDirectory(prefix="platform-scan-scope-") as directory:
+            root = Path(directory)
+            path = root / scope.PLATFORMS
+
+            def git(*arguments):
+                return subprocess.check_output(["git", "-C", str(root), *arguments],
+                                               stderr=subprocess.PIPE, timeout=30).decode().strip()
+
+            def commit(text, message):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+                git("add", ".")
+                git("commit", "-qm", message)
+                return git("rev-parse", "HEAD")
+
+            git("init", "-q", "-b", "main")
+            git("config", "user.name", "Scanner scope regression")
+            git("config", "user.email", "88160656+danieljustus@users.noreply.github.com")
+            git("commit", "-q", "--allow-empty", "-m", "Root")
+            git("branch", "side")
+            finding = commit("reviewed\n", "Reviewed revision")
+            digest = hashlib.sha256(b"reviewed\n").hexdigest()
+            commit("renamed\n", "Later revision")
+            with contextlib.redirect_stdout(io.StringIO()):
+                scope.check_platforms(root, finding, digest)
+            with self.assertRaisesRegex(ValueError, "revision changed"):
+                scope.check_platforms(root, finding, "0" * 64)
+
+            # The companion scan starts after the finding, so a parallel side
+            # branch would never be scanned.
+            git("checkout", "-q", "side")
+            commit("unscanned\n", "Parallel revision")
+            git("checkout", "-q", "main")
+            git("merge", "-q", "-s", "ours", "-m", "Merge parallel revision", "side")
+            with self.assertRaisesRegex(ValueError, "outside the companion scan"):
+                scope.check_platforms(root, finding, digest)
 
 
 if __name__ == "__main__":
