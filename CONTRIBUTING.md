@@ -147,7 +147,8 @@ verify the release assets and Homebrew Formula after publication.
 
 CoreKit's `port/consumer/verify.py` accepts this repository as a Go-retired
 consumer only if the tagged release commit itself contains Rust standalone
-evidence. `scripts/record_standalone_evidence.py` produces it
+evidence. The release workflow checks it before it builds anything and stops a
+tag without matching evidence. `scripts/record_standalone_evidence.py` produces it
 reproducibly; do not hand-edit `evidence/standalone.json` or commit a binary
 built any other way. The release uses two commits, because a commit cannot
 contain its own hash and the evidence must be part of the tagged commit:
@@ -163,25 +164,20 @@ contain its own hash and the evidence must be part of the tagged commit:
 ```bash
 # 1. From a clean checkout of P on main (HEAD == P, no untracked files).
 #    Needs cargo/rustc 1.100.1 and no RUSTFLAGS/RUSTC_WRAPPER in the environment.
-python3 scripts/record_standalone_evidence.py \
-  --tag vX.Y.Z --source-commit "$(git rev-parse HEAD)" \
-  --corekit-tag <rust.release.tag> --corekit-root /path/to/symaira-corekit
+python3 scripts/record_standalone_evidence.py --tag vX.Y.Z
 
-# 2. Commit only the two evidence files as E (via a PR; a squash merge is fine
-#    if P is still main's tip, so that P..E contains nothing but the evidence).
+# 2. Commit only the two evidence files as E, directly on top of P.
 git add evidence/standalone.json evidence/artifact/symeraseme
 git commit -m "chore(evidence): standalone Rust evidence for vX.Y.Z"
 
 # 3. With E checked out, re-check it without building; then tag E.
-python3 scripts/record_standalone_evidence.py --verify \
-  --tag vX.Y.Z --source-commit <P> \
-  --corekit-tag <rust.release.tag> --corekit-root /path/to/symaira-corekit
+python3 scripts/record_standalone_evidence.py --verify --tag vX.Y.Z
 ```
 
-`--corekit-tag`/`--corekit-commit` must equal `rust.release` of this
-repository's record in CoreKit's `docs/consumers.json`: the verifier compares
-the report's `tag`/`commit` with that CoreKit release, not with this
-repository's tag. The script builds
+The report's `tag`/`commit` name the CoreKit release that `Cargo.lock` pins, not
+this repository's tag. Record the same pair as `rust.release` in CoreKit's
+`docs/consumers.json`; `--corekit-tag`, `--corekit-commit` and `--corekit-root`
+override it. The script builds
 `cargo build --locked --release -p symeraseme-cli --bin symeraseme-rust` for
 the host target in a separate target directory (default `build/rust-evidence`),
 copies the binary, runs `env -i PATH=/usr/bin:/bin HOME=<empty dir>
