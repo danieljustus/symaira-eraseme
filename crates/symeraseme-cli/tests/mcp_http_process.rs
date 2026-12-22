@@ -185,8 +185,12 @@ fn post_body_then_disconnect(port: u16, bearer: &str, body: &[u8]) -> TcpStream 
     stream
 }
 
+/// Hang guard for a spawned process to come up. It is not part of the measured
+/// contract, so it leaves room for a busy machine (#1475).
+const STARTUP_WAIT: Duration = Duration::from_secs(20);
+
 fn wait_agent_started(path: &Path) -> i32 {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + STARTUP_WAIT;
     loop {
         // The shell redirect truncates before printf writes, so an empty or
         // partial read means "not yet", not a malformed pid.
@@ -307,7 +311,7 @@ fn start_blocking_provider() -> (
     let provider_url = format!("http://{}", listener.local_addr().unwrap());
     let (request_tx, request_rx) = mpsc::channel();
     let server = thread::spawn(move || {
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let deadline = Instant::now() + STARTUP_WAIT;
         let (stream, _) = loop {
             match listener.accept() {
                 Ok(connection) => break connection,
@@ -902,7 +906,7 @@ fn live_http_disconnect_cancels_provider_request_like_go() {
         let bearer = token(case.path());
         let request = post_body_then_disconnect(port, &bearer, body);
         let provider_request = request_rx
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(STARTUP_WAIT)
             .unwrap_or_else(|error| panic!("{name} did not reach the local provider: {error}"));
         assert_eq!(
             provider_request.request_line.trim(),
