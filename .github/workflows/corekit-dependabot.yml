@@ -36,7 +36,7 @@ jobs:
           permission-pull-requests: write
           permission-actions: write
           permission-workflows: write
-      - uses: danieljustus/symaira-corekit/.github/actions/dependabot-corekit@5e000601e4b38cc5d62c45d894030a5750ccbccd # v0.31.2
+      - uses: danieljustus/symaira-corekit/.github/actions/dependabot-corekit@68bbc847d262c2d08f94d101db0d6d19d25a1fda # v0.31.4
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           ssh-key: ${{ secrets.COREKIT_SYNC_DEPLOY_KEY }}
