@@ -5,7 +5,8 @@ use super::encrypted_store::{
 };
 use super::locking::DbLock;
 use super::open;
-use rusqlite::{Connection, Result};
+use rusqlite::backup::{Backup, StepResult};
+use rusqlite::{Connection, Result, ffi};
 use std::path::{Path, PathBuf};
 
 /// Current schema version written by the Go event-store oracle.
@@ -35,7 +36,29 @@ impl Store {
     /// idempotent schema initialization/migration sequence.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
-        let connection = open(&path)?;
+        Self::initialize(open(&path)?, path)
+    }
+
+    /// Opens an in-memory store holding a copy of `source`, or an empty one.
+    /// For readers that must neither change the canonical store nor leave a
+    /// clear-text copy of an encrypted one behind when the process is stopped.
+    pub fn in_memory_copy(source: Option<&Self>) -> Result<Self> {
+        let path = PathBuf::from(":memory:");
+        let mut connection = open(&path)?;
+        if let Some(source) = source {
+            // A single step copies every page from one consistent snapshot.
+            let step = Backup::new(&source.connection, &mut connection)?.step(-1)?;
+            if step != StepResult::Done {
+                return Err(rusqlite::Error::SqliteFailure(
+                    ffi::Error::new(ffi::SQLITE_BUSY),
+                    None,
+                ));
+            }
+        }
+        Self::initialize(connection, path)
+    }
+
+    fn initialize(connection: Connection, path: PathBuf) -> Result<Self> {
         let store = Self {
             connection,
             sqlite_path: path.clone(),
