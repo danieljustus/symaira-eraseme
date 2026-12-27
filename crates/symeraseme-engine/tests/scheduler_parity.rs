@@ -19,6 +19,8 @@ use symeraseme_engine::scheduler::{self, Config, Platform};
 
 #[path = "../../symeraseme-cli/tests/support/go_source_pin.rs"]
 mod go_source_pin;
+#[path = "../../symeraseme-cli/tests/support/post_cutover_launchd_log.rs"]
+mod post_cutover_launchd_log;
 
 const GO_FIXTURE: &str =
     include_str!("../../../rust-tests/parity/oracle/scheduler/scheduler_cases.json");
@@ -191,8 +193,13 @@ fn rust_generate_matches_frozen_go_fixture_byte_for_byte() {
     assert!(!frozen.is_empty(), "fixture must contain cases");
     for (name, expected_files) in &frozen {
         let cfg = rust_case_config(name);
-        let actual_files = scheduler::generate(&cfg)
+        let mut actual_files = scheduler::generate(&cfg)
             .unwrap_or_else(|error| panic!("generate case {name}: {error}"));
+        for (file, text) in &mut actual_files {
+            if file.ends_with(".plist") {
+                *text = post_cutover_launchd_log::undo_log_directory(text, "__WRAPPER_DIR__");
+            }
+        }
         assert_eq!(
             &actual_files, expected_files,
             "case {name} diverges from the Go oracle"

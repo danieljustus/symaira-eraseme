@@ -116,7 +116,8 @@ the [cron example](../examples/plain-cron/README.md).
 `schedule install` installs only the daily `tick` unit. Its wrapper and working
 directory live under the data directory (`<data_dir>/schedules`), so it runs
 from any directory; stale `poll` and `rescan` units of earlier releases are
-removed, because `tick` already records `RE_SCAN_TRIGGERED`. Inbox polling is
+removed, because `tick` already records `RE_SCAN_TRIGGERED`. On macOS its output
+is in `<data_dir>/schedules/com.symeraseme.tick.log`. Inbox polling is
 not installed: `poll-inbox` reads `IMAP_USERNAME`, `IMAP_PASSWORD` and
 `IMAP_HOST` from its environment, which launchd, systemd and cron do not
 provide. To poll on a schedule, run `generate-scheduler --output-dir <dir>`,

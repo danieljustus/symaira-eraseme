@@ -146,10 +146,12 @@ fn plist(label: &str, wrapper_path: &str, intervals: &str, array: bool) -> Strin
         "    </array>".to_string(),
         "    <key>StartCalendarInterval</key>".to_string(),
         intervals,
+        // Next to the wrapper, never in /tmp: the tick prints the monitored
+        // addresses, and every local account can read /tmp.
         "    <key>StandardOutPath</key>".to_string(),
-        format!("    <string>/tmp/{label}.log</string>"),
+        format!("    <string>{WRAPPER_DIR_PLACEHOLDER}/{label}.log</string>"),
         "    <key>StandardErrorPath</key>".to_string(),
-        format!("    <string>/tmp/{label}.err</string>"),
+        format!("    <string>{WRAPPER_DIR_PLACEHOLDER}/{label}.err</string>"),
         "    <key>EnvironmentVariables</key>".to_string(),
         "    <dict>".to_string(),
         "        <key>SYMERASEME_HEADLESS</key>".to_string(),

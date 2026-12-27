@@ -9,6 +9,10 @@
 //! undoing exactly that one change and matching the recorded Go digest.
 #![allow(dead_code)] // Each including test target uses a subset.
 
+#[path = "post_cutover_launchd_log.rs"]
+mod post_cutover_launchd_log;
+
+use post_cutover_launchd_log::undo_log_directory;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
@@ -99,12 +103,22 @@ pub fn launchd_install_files(
     };
     let schedules = format!("{}/schedules", DATA_DIR.trim_start_matches("<CASE>/"));
     let mut expected = BTreeMap::new();
-    for name in ["com.symeraseme.tick.plist", "install.sh", "uninstall.sh"] {
+    for name in ["install.sh", "uninstall.sh"] {
         expected.insert(
             format!("{schedules}/{name}"),
             go(&format!("schedules/{name}")),
         );
     }
+
+    let unit_path = format!("{schedules}/com.symeraseme.tick.plist");
+    let unit = folded(&unit_path);
+    let undone = undo_log_directory(&String::from_utf8_lossy(&unit), "__WRAPPER_DIR__");
+    assert_eq!(
+        digest(undone.as_bytes()),
+        go("schedules/com.symeraseme.tick.plist"),
+        "the generated tick unit differs from Go beyond its log directory"
+    );
+    expected.insert(unit_path, digest(&unit));
 
     let wrapper_path = format!("{schedules}/symeraseme-tick.sh");
     let wrapper = folded(&wrapper_path);
@@ -121,7 +135,11 @@ pub fn launchd_install_files(
     expected.insert(wrapper_path, digest(&wrapper));
 
     let agent = folded(AGENT_TICK);
-    let undone = String::from_utf8_lossy(&agent).replacen(
+    let undone = undo_log_directory(
+        &String::from_utf8_lossy(&agent),
+        &format!("{DATA_DIR}/schedules"),
+    )
+    .replacen(
         &format!("<string>{DATA_DIR}/schedules/symeraseme-tick.sh</string>"),
         "<string>./schedules/symeraseme-tick.sh</string>",
         1,
@@ -129,7 +147,7 @@ pub fn launchd_install_files(
     assert_eq!(
         digest(undone.as_bytes()),
         go(AGENT_TICK),
-        "the tick unit differs from Go beyond its wrapper path"
+        "the tick unit differs from Go beyond its wrapper path and log directory"
     );
     expected.insert(AGENT_TICK.to_owned(), digest(&agent));
     expected
@@ -137,25 +155,34 @@ pub fn launchd_install_files(
 
 #[test]
 fn launchd_install_transform_is_narrow() {
-    let plist = |path: &str| {
-        format!("<plist><array><string>/bin/bash</string><string>{path}</string></array></plist>\n")
+    let plist = |scripts: &str, logs: &str| {
+        format!(
+            "<plist><string>{scripts}/symeraseme-tick.sh</string><string>{logs}/com.symeraseme.tick.log</string></plist>\n"
+        )
     };
     let wrapper = |dir: &str| format!("#!/usr/bin/env bash\ncd '{dir}'\n\nexec tick\n");
     let mut recorded = BTreeMap::new();
-    for name in ["com.symeraseme.tick.plist", "install.sh", "uninstall.sh"] {
+    for name in ["install.sh", "uninstall.sh"] {
         recorded.insert(format!("schedules/{name}"), digest(name.as_bytes()));
     }
+    recorded.insert(
+        "schedules/com.symeraseme.tick.plist".to_owned(),
+        digest(plist("__WRAPPER_DIR__", "/tmp").as_bytes()),
+    );
     recorded.insert(
         "schedules/symeraseme-tick.sh".to_owned(),
         digest(wrapper("<CASE>").as_bytes()),
     );
     recorded.insert(
         AGENT_TICK.to_owned(),
-        digest(plist("./schedules/symeraseme-tick.sh").as_bytes()),
+        digest(plist("./schedules", "/tmp").as_bytes()),
     );
+    let installed = format!("{DATA_DIR}/schedules");
     let written = |path: &str| -> Vec<u8> {
         if path == AGENT_TICK {
-            plist(&format!("{DATA_DIR}/schedules/symeraseme-tick.sh")).into_bytes()
+            plist(&installed, &installed).into_bytes()
+        } else if path.ends_with(".plist") {
+            plist("__WRAPPER_DIR__", "__WRAPPER_DIR__").into_bytes()
         } else {
             wrapper(DATA_DIR).into_bytes()
         }
@@ -164,7 +191,7 @@ fn launchd_install_transform_is_narrow() {
     assert_eq!(expected.len(), 5);
     assert_eq!(
         expected[AGENT_TICK],
-        digest(plist(&format!("{DATA_DIR}/schedules/symeraseme-tick.sh")).as_bytes())
+        digest(plist(&installed, &installed).as_bytes())
     );
     // Any other difference in the wrapper is not absorbed by the transform.
     let changed = std::panic::catch_unwind(|| {

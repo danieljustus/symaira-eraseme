@@ -34,6 +34,8 @@ const FROZEN_WINDOWS: &[u8] =
 
 #[path = "../../symeraseme-cli/tests/support/go_source_pin.rs"]
 mod go_source_pin;
+#[path = "../../symeraseme-cli/tests/support/post_cutover_launchd_log.rs"]
+mod post_cutover_launchd_log;
 
 /// Linux and Mac require their actual source-bound native captures.
 fn selected_oracle_capture() -> &'static Value {
@@ -429,7 +431,13 @@ fn capture(
                 Ok(relative) => relative.to_string_lossy().replace('\\', "/"),
                 Err(_) => continue,
             };
-            let data = fs::read_to_string(&path).unwrap_or_default();
+            let mut data = fs::read_to_string(&path).unwrap_or_default();
+            if relative.ends_with(".plist") {
+                let schedules = case_root.join("schedules");
+                for directory in ["__WRAPPER_DIR__", &schedules.to_string_lossy()] {
+                    data = post_cutover_launchd_log::undo_log_directory(&data, directory);
+                }
+            }
             let normalized = normalize(&data, case_root, temp_root);
             let mut hasher = Sha256::new();
             hasher.update(normalized.as_bytes());

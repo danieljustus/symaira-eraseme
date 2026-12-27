@@ -364,6 +364,11 @@ pub fn install(options: &InstallOptions<'_>) -> Result<InstallResult, SchedulerE
         retain_tick_only(&mut generated);
     }
     let written = write_files(&config.output_dir, &generated)?;
+    if options.tick_only {
+        // launchd creates the log files here, readable for everyone.
+        super::tighten_permissions(Path::new(&config.output_dir), 0o700)
+            .map_err(SchedulerError::CreateOutputDirectory)?;
+    }
     result.files = written
         .iter()
         .map(|path| path.to_string_lossy().to_string())
@@ -741,6 +746,30 @@ mod tests {
                 format!("launchctl load {}", tick_plist.display()),
             ]
         );
+    }
+
+    #[test]
+    fn tick_only_launchd_install_keeps_the_log_private() {
+        // The tick prints the monitored addresses, and every local account can
+        // read /tmp.
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let output = temp.path().join("data").join("schedules");
+        let runner = Recorder::default();
+        let options =
+            tick_only_options(&home, output.to_str().unwrap(), Platform::Launchd, &runner);
+        install(&options).expect("tick-only install");
+
+        let agent = home.join("Library/LaunchAgents/com.symeraseme.tick.plist");
+        let agent = fs::read_to_string(agent).unwrap();
+        for stream in ["log", "err"] {
+            let path = output.join(format!("com.symeraseme.tick.{stream}"));
+            let entry = format!("<string>{}</string>", path.display());
+            assert!(agent.contains(&entry), "{agent}");
+        }
+        let mode = fs::metadata(&output).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700);
     }
 
     #[test]

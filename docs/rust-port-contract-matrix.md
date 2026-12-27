@@ -178,6 +178,20 @@ The frozen transcripts stay untouched: `imap_transport_parity` undoes exactly th
 two changed arguments. Pinned by `crates/symeraseme-core/tests/imap_real_servers.rs`
 and `poll_inbox_stores_replies_and_continues_after_them`.
 
+## Post-cutover contract change: the scheduler logs next to its wrapper (2026-12-28)
+
+Go's launchd units sent the output of every job to `/tmp/<label>.log` and
+`/tmp/<label>.err`. Since v0.26.0 the scheduled `tick` prints the monitored
+email addresses, and every local account can read `/tmp`. The units now log to
+`<label>.log` and `<label>.err` next to their wrapper, and `schedule install`
+sets `<data_dir>/schedules` to mode `0700`, because launchd creates the files
+readable for everyone. The frozen Go records stay untouched:
+`crates/symeraseme-cli/tests/support/post_cutover_launchd_log.rs` undoes exactly
+the log directory before a written unit is compared with its recorded bytes or
+digest, and `install-dry-run-json` expects the six changed paths. Pinned by
+`tick_only_launchd_install_keeps_the_log_private` in
+`crates/symeraseme-engine/src/scheduler/install.rs`.
+
 ## Post-cutover contract change: the first steps work without help (2026-12-28, #1484, #1485)
 
 - `symeraseme` and every command that only groups others print their help and
