@@ -226,6 +226,9 @@ Close lifecycle and failure semantics:
   checkpoints the WAL, closes SQLite, atomically writes the encrypted V3
   replacement, syncs the containing directory after rename, and removes the
   decrypted temp plus its `-wal`/`-shm` siblings.
+- A process that is stopped before `Store.Close()` leaves its decrypted temp
+  behind. Opening an encrypted store first removes such temps once they are
+  older than 300 seconds and no live process holds their sibling lock.
 - `Store.CloseAt(path)` is the explicit equivalent when the encrypted path is
   supplied by the caller. It is safe to use instead of `Close`; the APIs do
   not recurse or double-close. `Store.Close()` on a plain `Open` store only

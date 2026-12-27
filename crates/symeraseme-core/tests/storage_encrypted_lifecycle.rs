@@ -393,6 +393,38 @@ fn scavenge_preserves_unregistered_decrypted_temp_for_other_process() {
     assert!(!lock_path_for(&temp).exists());
 }
 
+#[test]
+fn opening_removes_the_decrypted_copy_of_an_interrupted_process() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let tmp_dir = dir.path().join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
+    let old = SystemTime::now() - Duration::from_secs(301);
+    let leave = |name: &str, modified: SystemTime| {
+        let path = tmp_dir.join(name);
+        File::create(&path)
+            .unwrap()
+            .set_times(FileTimes::new().set_modified(modified))
+            .unwrap();
+        path
+    };
+    let orphan = leave("symeraseme_decrypted_orphan.db", old);
+    let orphan_wal = leave("symeraseme_decrypted_orphan.db-wal", old);
+    let recent = leave("symeraseme_decrypted_recent.db", SystemTime::now());
+    let in_use = leave("symeraseme_decrypted_in_use.db", old);
+    let _other_process_lock = DbLock::lock(&in_use, 1).unwrap();
+
+    let store = open_encrypted(dir.path().join("store.db"), &tmp_dir).unwrap();
+
+    assert!(!orphan.exists(), "a clear-text copy stays on disk");
+    assert!(!orphan_wal.exists());
+    assert!(recent.exists());
+    assert!(in_use.exists(), "another process still works on it");
+    store.close().unwrap();
+    clear_master_key();
+}
+
 // ---- failure and recovery paths ---------------------------------------------
 //
 // Every test below runs in its own temporary directory, forces a real

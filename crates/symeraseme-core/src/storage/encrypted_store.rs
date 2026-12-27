@@ -825,6 +825,9 @@ pub fn open_encrypted(
         ensure_parent_dir(parent)?;
     }
     ensure_private_dir(&tmp_dir)?;
+    // An interrupted process cannot remove its decrypted copy. A leftover that
+    // cannot be removed now must not block the store; the next open retries.
+    let _ = scavenge_stale_temps(&tmp_dir);
 
     let lock = DbLock::lock(&enc_path, 1)?;
     let master_key = match current_master_key() {
