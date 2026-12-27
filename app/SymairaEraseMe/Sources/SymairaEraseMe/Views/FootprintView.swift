@@ -208,7 +208,8 @@ struct FootprintView: View {
             }
             Spacer()
             SymairaBadge(profile.state, tone: profile.isActive ? .warning : .positive, icon: profile.isActive ? .info : .success)
-            if let url = URL(string: profile.url), !profile.url.isEmpty {
+            // Earlier releases stored any text here, for example a file: address.
+            if let url = URL(string: profile.url), ["https", "http"].contains(url.scheme?.lowercased()) {
                 Link(L("Open Profile"), destination: url)
                     .symairaText(.caption)
                     .lineLimit(1)

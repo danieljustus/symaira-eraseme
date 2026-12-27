@@ -1,6 +1,6 @@
 //! Offline HTML report generation and address/username redaction.
 
-use super::model::{Activity, CATEGORIES, Location, PlanStep, Profile, TimelineEvent};
+use super::model::{Activity, CATEGORIES, Location, PlanStep, Profile, TimelineEvent, is_web_url};
 use super::score::ScoreOutput;
 use regex::{Regex, RegexBuilder};
 use std::collections::BTreeMap;
@@ -105,6 +105,15 @@ impl Renderer<'_> {
             None => value.to_owned(),
         };
         escape_html(&raw)
+    }
+
+    fn link(&self, address: &str) -> String {
+        let text = self.text(address.trim());
+        if is_web_url(address) {
+            format!("<a href=\"{text}\">{text}</a>")
+        } else {
+            text
+        }
     }
 
     fn profile_label(&self, profile: &Profile) -> String {
@@ -272,10 +281,7 @@ pub fn render_report(data: &ReportData, redact: bool) -> String {
                     ));
                 }
                 if !profile.url.trim().is_empty() {
-                    html.push_str(&format!(
-                        ", profile: <a href=\"{0}\">{0}</a>",
-                        renderer.text(profile.url.trim())
-                    ));
+                    html.push_str(&format!(", profile: {}", renderer.link(&profile.url)));
                 }
                 if !profile.public_name.trim().is_empty() {
                     html.push_str(&format!(
@@ -285,8 +291,8 @@ pub fn render_report(data: &ReportData, redact: bool) -> String {
                 }
                 if !profile.public_photo_url.trim().is_empty() {
                     html.push_str(&format!(
-                        ", photo: <a href=\"{0}\">{0}</a>",
-                        renderer.text(profile.public_photo_url.trim())
+                        ", photo: {}",
+                        renderer.link(&profile.public_photo_url)
                     ));
                 }
                 if let Some(location) = &profile.location {
@@ -306,8 +312,8 @@ pub fn render_report(data: &ReportData, redact: bool) -> String {
                 }
                 if !profile.public_profile_url.trim().is_empty() {
                     html.push_str(&format!(
-                        ", public profile: <a href=\"{0}\">{0}</a>",
-                        renderer.text(profile.public_profile_url.trim())
+                        ", public profile: {}",
+                        renderer.link(&profile.public_profile_url)
                     ));
                 }
                 html.push_str("</li>");
@@ -388,7 +394,7 @@ pub fn render_report(data: &ReportData, redact: bool) -> String {
             if !step.links.is_empty() {
                 html.push_str(" <span class=\"links\">");
                 for link in &step.links {
-                    html.push_str(&format!("<a href=\"{0}\">{0}</a> ", renderer.text(link)));
+                    html.push_str(&format!("{} ", renderer.link(link)));
                 }
                 html.push_str("</span>");
             }

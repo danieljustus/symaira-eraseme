@@ -129,6 +129,15 @@ fn list(store: &Store, args: &Value, _alerts: &[Value]) -> Result<Value, String>
     Ok(json!({ "profiles": values }))
 }
 
+/// Reads an optional address that the report and the app turn into a link.
+fn arg_web_url(args: &Value, key: &str) -> Result<String, String> {
+    let value = arg_str(args, key)?.unwrap_or("").trim();
+    if !value.is_empty() && !model::is_web_url(value) {
+        return Err(format!("{key} must start with https:// or http://"));
+    }
+    Ok(value.to_owned())
+}
+
 fn add(store: &Store, args: &Value, now: i64) -> Result<Value, String> {
     let raw_platform = required_str(args, "platform")?;
     let platform = match platforms::find(&raw_platform) {
@@ -152,7 +161,7 @@ fn add(store: &Store, args: &Value, now: i64) -> Result<Value, String> {
         ));
     }
     let username = arg_str(args, "username")?.unwrap_or("").trim().to_owned();
-    let url = arg_str(args, "url")?.unwrap_or("").trim().to_owned();
+    let url = arg_web_url(args, "url")?;
     let source = arg_str(args, "source")?.unwrap_or("user").to_owned();
     if !valid_source(&source) {
         return Err(format!(
@@ -190,19 +199,13 @@ fn add(store: &Store, args: &Value, now: i64) -> Result<Value, String> {
             .unwrap_or("")
             .trim()
             .to_owned(),
-        public_photo_url: arg_str(args, "public_photo_url")?
-            .unwrap_or("")
-            .trim()
-            .to_owned(),
+        public_photo_url: arg_web_url(args, "public_photo_url")?,
         location,
         display_name: arg_str(args, "display_name")?
             .unwrap_or("")
             .trim()
             .to_owned(),
-        public_profile_url: arg_str(args, "public_profile_url")?
-            .unwrap_or("")
-            .trim()
-            .to_owned(),
+        public_profile_url: arg_web_url(args, "public_profile_url")?,
         created_at: now,
         updated_at: now,
     };
@@ -1274,6 +1277,42 @@ mod tests {
             .expect("completed task remains");
         assert_eq!(done_still, 1);
         assert_eq!(after_fix["created_tasks"].as_u64(), Some(0));
+    }
+
+    #[test]
+    fn only_web_addresses_are_accepted_and_linked() {
+        let (_dir, store) = open_store();
+        // A row an earlier release stored unchecked stays readable as text.
+        let profile = json!({
+            "platform": "github",
+            "username": "alice",
+            "url": "https://github.com/alice"
+        });
+        add_profile(&store, profile, 1_000);
+        store
+            .connection()
+            .execute(
+                "UPDATE footprint_profiles SET url = 'javascript:alert(1)'",
+                [],
+            )
+            .unwrap();
+        let report = execute(&store, "report", &json!({}), &[], 2_000).expect("report");
+        let html = report["report_html"].as_str().expect("html");
+        assert!(html.contains("javascript:alert(1)"));
+        assert!(!html.contains("href=\"javascript:"));
+
+        for key in ["url", "public_photo_url", "public_profile_url"] {
+            for address in [
+                "javascript:alert(1)",
+                "file:///etc/passwd",
+                "github.com/alice",
+            ] {
+                let mut args = json!({ "platform": "github", "username": "bob" });
+                args[key] = json!(address);
+                let error = execute(&store, "add", &args, &[], 1_000).expect_err(address);
+                assert!(error.contains("https://"), "{error}");
+            }
+        }
     }
 
     #[test]
