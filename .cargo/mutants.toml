@@ -28,5 +28,5 @@ exclude_re = [
     'pii\.rs:557:23: replace > with (==|>=) in redact_bytes',
     # The for iterator terminates naturally after the last item; no statement
     # follows the redundant early break inside the loop.
-    'review\.rs:99:18: replace \+ with \* in review_bytes',
+    'review\.rs:98:18: replace \+ with \* in review_bytes',
 ]
