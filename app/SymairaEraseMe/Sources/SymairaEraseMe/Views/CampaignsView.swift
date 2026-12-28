@@ -11,7 +11,10 @@ struct CampaignsView: View {
     @State private var pendingExecuteId: String?
 
     var body: some View {
-        SymairaPage(title: L("Campaigns"), subtitle: L("Removal campaigns and their progress")) {
+        SymairaPage(
+            title: L("Campaigns"), subtitle: L("Removal campaigns and their progress"),
+            maxWidth: PageLayout.maxWidth
+        ) {
             Spacer()
             Button {
                 showCreateSheet = true
@@ -35,7 +38,10 @@ struct CampaignsView: View {
                         message: L("Create your first campaign to start removing data from brokers.")
                     )
                 } else {
-                    campaignsTable(campaigns)
+                    CampaignsTable(campaigns: campaigns, selection: $selection) { id in
+                        pendingExecuteId = id
+                        showExecuteAlert = true
+                    }
                 }
             }
         }
@@ -65,65 +71,6 @@ struct CampaignsView: View {
             }
         }
     }
-
-    private func campaignsTable(_ campaigns: [DashboardCampaign]) -> some View {
-        VStack(alignment: .leading, spacing: SymairaSpacing.small) {
-            // Explicit widths: with the default column width the seven columns
-            // overflowed the card at the default window size and hid Execute
-            // behind a horizontal scroll. Each cell adds about 17 pt padding.
-            Table(campaigns, selection: $selection) {
-                TableColumn(L("ID")) { Text($0.id).lineLimit(1) }
-                    .width(min: 60, ideal: 92)
-                TableColumn(L("Kind")) { Text($0.kind ?? "—") }
-                    .width(min: 44, ideal: 52)
-                TableColumn(L("Total")) { Text("\($0.total.plainDigits)").monospacedDigit() }
-                    .width(min: 40, ideal: 46)
-                TableColumn(L("Planned")) { Text("\($0.planned.plainDigits)").monospacedDigit() }
-                    .width(min: 50, ideal: 58)
-                TableColumn(L("In Flight")) {
-                    Text("\($0.inProgress.plainDigits)").monospacedDigit()
-                }
-                .width(min: 56, ideal: 64)
-                TableColumn(L("Confirmed")) { Text("\($0.confirmed.plainDigits)").foregroundStyle(BrandColors.confirmed).monospacedDigit() }
-                    .width(min: 62, ideal: 68)
-                TableColumn(L("Rejected")) { Text("\($0.rejected.plainDigits)").foregroundStyle(BrandColors.rejected).monospacedDigit() }
-                    .width(min: 54, ideal: 60)
-                TableColumn(L("Send Failed")) { Text("\($0.sendFailed.plainDigits)").foregroundStyle(BrandColors.rejected).monospacedDigit() }
-                    .width(min: 70, ideal: 78)
-                // Overdue is a deadline flag on open requests, never an
-                // exclusive status column (#1408).
-                TableColumn(L("Overdue Flag")) { Text("\($0.overdue.plainDigits)").foregroundStyle(BrandColors.overdue).monospacedDigit() }
-                    .width(min: 74, ideal: 82)
-                TableColumn(L("Actions")) { campaign in
-                    Button(L("Execute")) {
-                        pendingExecuteId = campaign.id
-                        showExecuteAlert = true
-                    }
-                    .symairaButtonStyle(.secondary)
-                    .controlSize(.small)
-                }
-                .width(min: 72, ideal: 80)
-            }
-            // Execute keeps its confirmation alert; the context menu only
-            // opens the same path (POINTER-2, ACTION-9, #1412).
-            .contextMenu(forSelectionType: DashboardCampaign.ID.self) { ids in
-                if let id = ids.first {
-                    Button(L("Execute")) {
-                        pendingExecuteId = id
-                        showExecuteAlert = true
-                    }
-                }
-            } primaryAction: { ids in
-                if let id = ids.first {
-                    pendingExecuteId = id
-                    showExecuteAlert = true
-                }
-            }
-            .frame(minHeight: 200)
-        }
-        .symairaCard()
-    }
-
 
     private var createSheet: some View {
         NavigationStack {
@@ -195,6 +142,49 @@ struct CampaignsView: View {
         }
         .pickerStyle(.menu)
     }
+}
 
+/// Its own type, so a test can lay it out at the default window size.
+struct CampaignsTable: View {
+    let campaigns: [DashboardCampaign]
+    @Binding var selection: DashboardCampaign.ID?
+    /// Asks before it sends anything (ACTION-9, #1412).
+    let execute: (DashboardCampaign.ID) -> Void
 
+    var body: some View {
+        // Wider columns than the card hide Execute behind a horizontal scroll
+        // (#1364). Each cell adds about 17 pt padding. A figure per status took
+        // ten columns; the attention column names those that are not zero.
+        Table(campaigns, selection: $selection) {
+            TableColumn(L("ID")) { Text($0.id).lineLimit(1) }
+                .width(min: 60, ideal: 110)
+            TableColumn(L("Total")) { Text("\($0.total.plainDigits)").monospacedDigit() }
+                .width(min: 40, ideal: 54)
+            TableColumn(L("Planned")) { Text("\($0.planned.plainDigits)").monospacedDigit() }
+                .width(min: 50, ideal: 60)
+            TableColumn(L("In Flight")) {
+                Text("\($0.inProgress.plainDigits)").monospacedDigit()
+            }
+            .width(min: 56, ideal: 84)
+            TableColumn(L("Confirmed")) { Text("\($0.confirmed.plainDigits)").foregroundStyle(BrandColors.confirmed).monospacedDigit() }
+                .width(min: 62, ideal: 72)
+            TableColumn(L("Needs Attention")) { CampaignAttention(campaign: $0) }
+                .width(min: 160, ideal: 234)
+            TableColumn(L("Actions")) { campaign in
+                Button(L("Execute")) { execute(campaign.id) }
+                    .symairaButtonStyle(.secondary)
+                    .controlSize(.small)
+            }
+            .width(min: 72, ideal: 80)
+        }
+        .contextMenu(forSelectionType: DashboardCampaign.ID.self) { ids in
+            if let id = ids.first {
+                Button(L("Execute")) { execute(id) }
+            }
+        } primaryAction: { ids in
+            if let id = ids.first { execute(id) }
+        }
+        .frame(minHeight: 200)
+        .symairaCard()
+    }
 }

@@ -8,7 +8,10 @@ struct CalendarView: View {
     @ObservedObject private var commands = AppCommandCenter.shared
 
     var body: some View {
-        SymairaPage(title: L("Calendar"), subtitle: "Upcoming deadlines and next actions") {
+        SymairaPage(
+            title: L("Calendar"), subtitle: "Upcoming deadlines and next actions",
+            maxWidth: PageLayout.maxWidth
+        ) {
             SymairaSegmentedControl(
                 L("Weeks"), selection: $vm.weeks,
                 options: [(2, L("2 weeks")), (4, L("4 weeks")), (8, L("8 weeks")), (12, L("12 weeks"))])

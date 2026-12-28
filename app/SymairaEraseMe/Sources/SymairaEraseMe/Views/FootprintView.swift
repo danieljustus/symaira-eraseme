@@ -16,7 +16,8 @@ struct FootprintView: View {
     var body: some View {
         SymairaPage(
             title: L("Footprint"),
-            subtitle: L("Your digital footprint from the local inventory")
+            subtitle: L("Your digital footprint from the local inventory"),
+            maxWidth: PageLayout.maxWidth
         ) {
             Spacer()
             Button(L("Export Report")) { exportReport() }

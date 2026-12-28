@@ -1241,16 +1241,6 @@
         }
       }
     },
-    "Kind": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Art"
-          }
-        }
-      }
-    },
     "Laws": {
       "localizations": {
         "de": {
@@ -1627,16 +1617,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Überfällig"
-          }
-        }
-      }
-    },
-    "Overdue Flag": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Überfällig (Kennzeichen)"
           }
         }
       }

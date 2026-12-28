@@ -22,7 +22,8 @@ struct DashboardView: View {
         SymairaPage(
             title: L("Dashboard"),
             subtitle: vm.data.map { String(format: L("Generated %@"), $0.generatedAt.formattedDate) }
-                ?? L("Overview of your removal requests")
+                ?? L("Overview of your removal requests"),
+            maxWidth: PageLayout.maxWidth
         ) {
             Spacer()
             PageRefreshButton(title: L("Dashboard"), refresh: vm.refresh)
@@ -211,24 +212,7 @@ struct DashboardView: View {
                     }
                     .width(min: 70, ideal: 80, max: 100)
                     TableColumn(L("Needs Attention")) { campaign in
-                        HStack(spacing: SymairaSpacing.xSmall) {
-                            if campaign.rejected > 0 {
-                                Label(String(format: L("%d rejected"), campaign.rejected), symairaIcon: .failure, size: 12)
-                                    .foregroundStyle(BrandColors.rejected)
-                            }
-                            if campaign.sendFailed > 0 {
-                                Label(String(format: L("%d send failed"), campaign.sendFailed), symairaIcon: .failure, size: 12)
-                                    .foregroundStyle(BrandColors.rejected)
-                            }
-                            if campaign.overdue > 0 {
-                                Label(String(format: L("%d overdue"), campaign.overdue), symairaIcon: .warning, size: 12)
-                                    .foregroundStyle(BrandColors.overdue)
-                            }
-                            if campaign.rejected == 0 && campaign.sendFailed == 0 && campaign.overdue == 0 {
-                                Text("—").foregroundStyle(BrandColors.textMuted)
-                            }
-                        }
-                        .symairaText(.caption)
+                        CampaignAttention(campaign: campaign)
                     }
                     .width(min: 210)
                 }
@@ -308,6 +292,32 @@ struct DashboardView: View {
 }
 
 // MARK: - Subviews
+
+/// What needs a look in one campaign; every figure keeps its text label.
+struct CampaignAttention: View {
+    let campaign: DashboardCampaign
+
+    var body: some View {
+        HStack(spacing: SymairaSpacing.xSmall) {
+            if campaign.rejected > 0 {
+                Label(String(format: L("%d rejected"), campaign.rejected), symairaIcon: .failure, size: 12)
+                    .foregroundStyle(BrandColors.rejected)
+            }
+            if campaign.sendFailed > 0 {
+                Label(String(format: L("%d send failed"), campaign.sendFailed), symairaIcon: .failure, size: 12)
+                    .foregroundStyle(BrandColors.rejected)
+            }
+            if campaign.overdue > 0 {
+                Label(String(format: L("%d overdue"), campaign.overdue), symairaIcon: .warning, size: 12)
+                    .foregroundStyle(BrandColors.overdue)
+            }
+            if campaign.rejected == 0 && campaign.sendFailed == 0 && campaign.overdue == 0 {
+                Text("—").foregroundStyle(BrandColors.textMuted)
+            }
+        }
+        .symairaText(.caption)
+    }
+}
 
 /// A native `LabeledContent` summary value. CoreKit 0.28.0 deprecates
 /// `SymairaStatTile` (UI catalog E33), and `gui-review.py` flags every use.

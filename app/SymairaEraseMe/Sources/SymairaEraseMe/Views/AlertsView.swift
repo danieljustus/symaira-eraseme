@@ -14,7 +14,7 @@ struct AlertsView: View {
             title: L("Alerts"),
             subtitle: L("Breach alerts for your monitored addresses"),
             scrolls: false,
-            maxWidth: 1040
+            maxWidth: PageLayout.maxWidth
         ) {
             SymairaSegmentedControl(
                 L("Alert State"),

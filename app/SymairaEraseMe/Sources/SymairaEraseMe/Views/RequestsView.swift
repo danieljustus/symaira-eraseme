@@ -23,7 +23,8 @@ struct RequestsView: View {
         // Not HSplitView: its NSSplitView ignores the toolbar safe area and clips the header.
         HStack(spacing: 0) {
             SymairaPage(
-                title: L("Requests"), subtitle: String(format: L("%d total requests"), vm.total), scrolls: false
+                title: L("Requests"), subtitle: String(format: L("%d total requests"), vm.total),
+                scrolls: false, maxWidth: PageLayout.maxWidth
             ) {
                 filters
                 PageRefreshButton(title: L("Requests"), refresh: vm.refresh)

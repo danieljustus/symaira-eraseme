@@ -14,7 +14,7 @@ struct ManualTasksView: View {
         // pending tasks are reachable with one scroll surface (LAYOUT-5, #1410).
         SymairaPage(
             title: L("Manual Tasks"), subtitle: L("Tasks requiring human intervention"),
-            scrolls: false
+            scrolls: false, maxWidth: PageLayout.maxWidth
         ) {
             SymairaSegmentedControl(
                 "Filter", selection: $vm.filterStatus,

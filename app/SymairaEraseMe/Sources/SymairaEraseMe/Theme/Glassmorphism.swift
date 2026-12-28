@@ -1,6 +1,13 @@
 import SwiftUI
 import SymairaTheme
 
+/// One width for every page, so the title stays in place between destinations.
+/// CoreKit's 760 pt default is a column for cards and forms; it cut off the
+/// campaign and broker tables at every window size.
+enum PageLayout {
+    static let maxWidth: CGFloat = 1040
+}
+
 /// Shared status badge with a visible label and semantic tone.
 struct StatusBadge: View {
     let status: String

@@ -11,7 +11,7 @@ struct BrokersView: View {
     var body: some View {
         // The registry has 1,273 rows, so the table scrolls and the page does
         // not (LAYOUT-4, LAYOUT-5, #1415).
-        SymairaPage(title: L("Brokers"), subtitle: vm.subtitle, scrolls: false) {
+        SymairaPage(title: L("Brokers"), subtitle: vm.subtitle, scrolls: false, maxWidth: PageLayout.maxWidth) {
             filterFields
             Spacer(minLength: 0)
             PageRefreshButton(title: L("Brokers"), refresh: vm.refresh)
@@ -24,7 +24,9 @@ struct BrokersView: View {
                         message: L("Adjust filters or check the broker registry.")
                     )
                 } else {
-                    brokerTable
+                    BrokersTable(brokers: vm.filteredBrokers, selection: $selection, sortOrder: $sortOrder) {
+                        vm.selectedBroker = $0
+                    }
                 }
             }
         }
@@ -75,61 +77,6 @@ struct BrokersView: View {
         // field gives way instead of truncating the menu to "Jurisdic…" (ACTION-2).
         .fixedSize()
         .accessibilityLabel(title)
-    }
-
-    private var brokerTable: some View {
-        let brokers = vm.filteredBrokers.sorted(using: sortOrder)
-        return Table(brokers, selection: $selection, sortOrder: $sortOrder) {
-            TableColumn(L("Name"), value: \.name) { broker in
-                Text(broker.name)
-            }
-            .width(min: 140, ideal: 210)
-            TableColumn(L("Category"), value: \.categorySortKey) { broker in
-                Text(broker.categoryDisplay)
-            }
-            .width(min: 90, ideal: 130)
-            // Sorted by severity, not alphabetically.
-            TableColumn(L("Priority"), value: \.priorityRank) { broker in
-                if let priority = broker.priority {
-                    SymairaBadge(
-                        priority.capitalized,
-                        tone: priority == "high" ? .critical : .warning)
-                } else {
-                    Text("—").foregroundStyle(BrandColors.textMuted)
-                }
-            }
-            .width(min: 70, ideal: 84)
-            TableColumn(L("Jurisdictions"), value: \.jurisdictionsSortKey) { broker in
-                Text(broker.jurisdictionSummary)
-            }
-            .width(min: 90, ideal: 130)
-            TableColumn(L("Channels"), value: \.channelsSortKey) { broker in
-                Text(broker.channelSummary)
-            }
-            .width(min: 90, ideal: 130)
-        }
-        .contextMenu(forSelectionType: Broker.ID.self) { ids in
-            if let broker = broker(for: ids) {
-                Button(L("Show Details")) { vm.selectedBroker = broker }
-            }
-        } primaryAction: { ids in
-            // Double-click opens the same detail sheet as before.
-            if let broker = broker(for: ids) { vm.selectedBroker = broker }
-        }
-        .onKeyPress(.return) {
-            if let broker = broker(for: selection.map { [$0] } ?? []) {
-                vm.selectedBroker = broker
-                return .handled
-            }
-            return .ignored
-        }
-        .frame(maxHeight: .infinity)
-        .symairaCard()
-    }
-
-    private func broker(for ids: Set<Broker.ID>) -> Broker? {
-        guard let id = ids.first else { return nil }
-        return vm.filteredBrokers.first { $0.brokerId == id }
     }
 
     private func brokerDetailSheet(_ broker: Broker) -> some View {
@@ -214,5 +161,67 @@ struct BrokersView: View {
                 .symairaText(.callout)
                 .textSelection(.enabled)
         }
+    }
+}
+
+/// Its own type, so a test can lay it out at the default window size.
+struct BrokersTable: View {
+    let brokers: [Broker]
+    @Binding var selection: Broker.ID?
+    @Binding var sortOrder: [KeyPathComparator<Broker>]
+    let open: (Broker) -> Void
+
+    var body: some View {
+        Table(brokers.sorted(using: sortOrder), selection: $selection, sortOrder: $sortOrder) {
+            TableColumn(L("Name"), value: \.name) { broker in
+                Text(broker.name)
+            }
+            .width(min: 140, ideal: 210)
+            TableColumn(L("Category"), value: \.categorySortKey) { broker in
+                Text(broker.categoryDisplay)
+            }
+            .width(min: 90, ideal: 130)
+            // Sorted by severity, not alphabetically.
+            TableColumn(L("Priority"), value: \.priorityRank) { broker in
+                if let priority = broker.priority {
+                    SymairaBadge(
+                        priority.capitalized,
+                        tone: priority == "high" ? .critical : .warning)
+                } else {
+                    Text("—").foregroundStyle(BrandColors.textMuted)
+                }
+            }
+            .width(min: 70, ideal: 84)
+            TableColumn(L("Jurisdictions"), value: \.jurisdictionsSortKey) { broker in
+                Text(broker.jurisdictionSummary)
+            }
+            .width(min: 90, ideal: 130)
+            TableColumn(L("Channels"), value: \.channelsSortKey) { broker in
+                Text(broker.channelSummary)
+            }
+            .width(min: 90, ideal: 130)
+        }
+        .contextMenu(forSelectionType: Broker.ID.self) { ids in
+            if let broker = broker(for: ids) {
+                Button(L("Show Details")) { open(broker) }
+            }
+        } primaryAction: { ids in
+            // Double-click opens the same detail sheet as before.
+            if let broker = broker(for: ids) { open(broker) }
+        }
+        .onKeyPress(.return) {
+            if let broker = broker(for: selection.map { [$0] } ?? []) {
+                open(broker)
+                return .handled
+            }
+            return .ignored
+        }
+        .frame(maxHeight: .infinity)
+        .symairaCard()
+    }
+
+    private func broker(for ids: Set<Broker.ID>) -> Broker? {
+        guard let id = ids.first else { return nil }
+        return brokers.first { $0.brokerId == id }
     }
 }
