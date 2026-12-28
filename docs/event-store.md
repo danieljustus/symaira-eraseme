@@ -229,8 +229,10 @@ Close lifecycle and failure semantics:
 - `plan execute` writes the encrypted file after every request, not only at
   `Store.Close()`. An interrupted batch therefore remembers what it has sent.
 - A process that is stopped before `Store.Close()` leaves its decrypted temp
-  behind. Opening an encrypted store first removes such temps once they are
-  older than 300 seconds and no live process holds their sibling lock.
+  behind. Opening an encrypted store removes such temps once they are older
+  than 300 seconds and no live process holds their sibling lock, which is
+  taken before the temp is created. Changes that were never written to the
+  encrypted file are lost with the temp.
 - `Store.CloseAt(path)` is the explicit equivalent when the encrypted path is
   supplied by the caller. It is safe to use instead of `Close`; the APIs do
   not recurse or double-close. `Store.Close()` on a plain `Open` store only

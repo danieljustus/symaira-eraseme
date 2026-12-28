@@ -4,6 +4,7 @@ use std::fs::{self, File, FileTimes, OpenOptions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 use symeraseme_core::campaign::{ExecuteOpts, execute_campaign};
 use symeraseme_core::identity::Profile;
@@ -418,7 +419,13 @@ fn opening_removes_the_decrypted_copy_of_an_interrupted_process() {
     let in_use = leave("symeraseme_decrypted_in_use.db", old);
     let _other_process_lock = DbLock::lock(&in_use, 1).unwrap();
 
-    let store = open_encrypted(dir.path().join("store.db"), &tmp_dir).unwrap();
+    let canonical = dir.path().join("store.db");
+    let busy = DbLock::lock(&canonical, 1).unwrap();
+    assert!(open_encrypted(&canonical, &tmp_dir).is_err());
+    assert!(orphan.exists(), "a refused open must not change anything");
+    drop(busy);
+
+    let store = open_encrypted(&canonical, &tmp_dir).unwrap();
 
     assert!(!orphan.exists(), "a clear-text copy stays on disk");
     assert!(!orphan_wal.exists());
@@ -426,6 +433,45 @@ fn opening_removes_the_decrypted_copy_of_an_interrupted_process() {
     assert!(in_use.exists(), "another process still works on it");
     store.close().unwrap();
     clear_master_key();
+}
+
+/// A process that is suspended between creating and locking its copy, by a
+/// closed laptop lid for example, would lose it to the next one's clean-up. It
+/// would then go on with an empty database and encrypt that one.
+#[test]
+fn a_decrypted_copy_never_exists_without_its_lock() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let tmp_dir = dir.path().join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
+    let done = AtomicBool::new(false);
+    let unlocked = std::thread::scope(|scope| {
+        let observer = scope.spawn(|| {
+            while !done.load(Ordering::Relaxed) {
+                for entry in fs::read_dir(&tmp_dir).unwrap().flatten() {
+                    let copy = entry.path();
+                    let name = entry.file_name().into_string().unwrap();
+                    if name.starts_with("symeraseme_decrypted_")
+                        && name.ends_with(".db")
+                        && let Ok(_lock) = DbLock::lock_with_delay(&copy, 1, Duration::ZERO)
+                        && copy.exists()
+                    {
+                        return Some(name);
+                    }
+                }
+            }
+            None
+        });
+        let opened =
+            (0..5).try_for_each(|_| open_encrypted(dir.path().join("store.db"), &tmp_dir)?.close());
+        done.store(true, Ordering::Relaxed);
+        let unlocked = observer.join().unwrap();
+        assert!(unlocked.is_some() || opened.is_ok(), "{opened:?}");
+        unlocked
+    });
+    clear_master_key();
+    assert_eq!(unlocked, None);
 }
 
 #[test]
