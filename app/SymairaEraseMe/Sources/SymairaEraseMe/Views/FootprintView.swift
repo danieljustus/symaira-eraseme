@@ -30,7 +30,7 @@ struct FootprintView: View {
                 SymairaNotice(message: exportError, tone: .critical) { self.exportError = nil }
             }
             SymairaPageState(
-                state: vm.state.pageState, loading: "Loading footprint…",
+                state: vm.state.pageState, loading: L("Loading footprint…"),
                 retry: { Task { await vm.refresh() } }
             ) { overview in
                 scoreCard(overview)

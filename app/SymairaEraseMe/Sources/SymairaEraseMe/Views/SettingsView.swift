@@ -275,12 +275,12 @@ struct SettingsView: View {
                 .accessibilityLabel(L("Binary Path"))
 
             TextField(
-                "Data Directory", text: $serverManager.dataDir,
+                L("Data Directory"), text: $serverManager.dataDir,
                 prompt: Text(String(format: L("Default (%@)"), ServerManager.defaultDataDir))
             )
             .accessibilityLabel(L("Data Directory"))
 
-            SecureField("API Key", text: $serverManager.anthropicKey, prompt: Text(L("ANTHROPIC_API_KEY")))
+            SecureField(L("API Key"), text: $serverManager.anthropicKey, prompt: Text(L("ANTHROPIC_API_KEY")))
                 .accessibilityLabel(L("API Key"))
 
             if let error = serverManager.apiKeyStorageError {

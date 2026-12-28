@@ -45,7 +45,7 @@ struct AlertsView: View {
                 SymairaNotice(message: error, tone: .critical)
             }
             SymairaPageState(
-                state: vm.state.pageState, loading: "Loading alerts…",
+                state: vm.state.pageState, loading: L("Loading alerts…"),
                 retry: { Task { await vm.refresh() } }
             ) { _ in
                 if vm.displayedAlerts.isEmpty {

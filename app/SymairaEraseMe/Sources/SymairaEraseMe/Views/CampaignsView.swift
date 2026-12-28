@@ -103,9 +103,9 @@ struct CampaignsView: View {
                     TextField(L("Campaign ID"), text: $vm.newCampaignId, prompt: Text(L("e.g. q4-gdpr")))
                     // Menus offer only registry values; free text matched exactly and
                     // silently planned nothing for "eu" or "Germany" (#1318).
-                    filterRow("Jurisdiction", selection: $vm.newCampaignJurisdiction, values: vm.facets.jurisdictions)
-                    filterRow("Law", selection: $vm.newCampaignLaw, values: vm.facets.laws)
-                    filterRow("Priority", selection: $vm.newCampaignPriority, values: vm.facets.priorities)
+                    filterRow(L("Jurisdiction"), selection: $vm.newCampaignJurisdiction, values: vm.facets.jurisdictions)
+                    filterRow(L("Law"), selection: $vm.newCampaignLaw, values: vm.facets.laws)
+                    filterRow(L("Priority"), selection: $vm.newCampaignPriority, values: vm.facets.priorities)
                     LabeledContent(L("Max Brokers")) {
                         Stepper(
                             "\(vm.newCampaignMaxBrokers.plainDigits)", value: $vm.newCampaignMaxBrokers, in: 1...500
@@ -158,7 +158,7 @@ struct CampaignsView: View {
     }
 
     private func filterRow(_ label: String, selection: Binding<String>, values: [String]) -> some View {
-        let options = RegistryFacets.options(values, all: "Any")
+        let options = RegistryFacets.options(values, all: L("Any"))
         return Picker(label, selection: selection) {
             ForEach(options.indices, id: \.self) { index in
                 Text(options[index].label).tag(options[index].value)

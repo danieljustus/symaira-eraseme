@@ -26,7 +26,7 @@ struct ManualTasksView: View {
             if let success = vm.successMessage {
                 SymairaNotice(message: success, tone: .positive)
             }
-            SymairaPageState(state: vm.state.pageState, loading: "Loading tasks…", retry: { Task { await vm.refresh() } }) { _ in
+            SymairaPageState(state: vm.state.pageState, loading: L("Loading tasks…"), retry: { Task { await vm.refresh() } }) { _ in
                 // Counts only make sense for loaded data; failures start where every page's content starts.
                 VStack(spacing: SymairaSpacing.medium) {
                     summaryCards

@@ -29,7 +29,7 @@ struct RequestsView: View {
                 filters
                 PageRefreshButton(title: L("Requests"), refresh: vm.refresh)
             } content: {
-                SymairaPageState(state: vm.state.pageState, loading: "Loading requests…", retry: { Task { await vm.refresh() } }) { requests in
+                SymairaPageState(state: vm.state.pageState, loading: L("Loading requests…"), retry: { Task { await vm.refresh() } }) { requests in
                     if requests.isEmpty {
                         if vm.hasActiveFilters {
                             // A filter without matches must not look like an
@@ -233,7 +233,7 @@ struct RequestsView: View {
 
             switch vm.eventsState {
             case .idle, .loading:
-                ProgressView("Loading events…")
+                ProgressView(L("Loading events…"))
 
             case .failed(let message):
                 HStack {

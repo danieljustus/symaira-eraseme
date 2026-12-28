@@ -16,7 +16,7 @@ struct BrokersView: View {
             Spacer(minLength: 0)
             PageRefreshButton(title: L("Brokers"), refresh: vm.refresh)
         } content: {
-            SymairaPageState(state: vm.state.pageState, loading: "Loading brokers…", retry: { Task { await vm.refresh() } }) { _ in
+            SymairaPageState(state: vm.state.pageState, loading: L("Loading brokers…"), retry: { Task { await vm.refresh() } }) { _ in
                 if vm.filteredBrokers.isEmpty {
                     SymairaPageEmpty(
                         icon: .team,
@@ -49,14 +49,14 @@ struct BrokersView: View {
             // Options come from the registry: a fixed list offered law names as
             // jurisdictions and missed the "other" category (#1313).
             filterMenu(
-                "Jurisdiction", selection: $vm.filterJurisdiction,
-                options: RegistryFacets.options(vm.facets.jurisdictions, all: "Jurisdiction"))
+                L("Jurisdiction"), selection: $vm.filterJurisdiction,
+                options: RegistryFacets.options(vm.facets.jurisdictions, all: L("Jurisdiction")))
             filterMenu(
-                "Category", selection: $vm.filterCategory,
-                options: RegistryFacets.options(vm.facets.categories, all: "Category"))
+                L("Category"), selection: $vm.filterCategory,
+                options: RegistryFacets.options(vm.facets.categories, all: L("Category")))
             filterMenu(
-                "Priority", selection: $vm.filterPriority,
-                options: RegistryFacets.options(vm.facets.priorities, all: "Priority"))
+                L("Priority"), selection: $vm.filterPriority,
+                options: RegistryFacets.options(vm.facets.priorities, all: L("Priority")))
         }
     }
 

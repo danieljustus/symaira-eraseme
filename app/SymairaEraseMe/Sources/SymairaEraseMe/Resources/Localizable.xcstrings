@@ -4250,6 +4250,126 @@
           }
         }
       }
+    },
+    "Law": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesetz"
+          }
+        }
+      }
+    },
+    "Any": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle"
+          }
+        }
+      }
+    },
+    "Broker registry": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broker-Verzeichnis"
+          }
+        }
+      }
+    },
+    "%@ brokers in registry": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Broker im Verzeichnis"
+          }
+        }
+      }
+    },
+    "%@ of %@ brokers": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ von %@ Brokern"
+          }
+        }
+      }
+    },
+    "Loading brokers…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broker werden geladen…"
+          }
+        }
+      }
+    },
+    "Loading alerts…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warnmeldungen werden geladen…"
+          }
+        }
+      }
+    },
+    "Loading footprint…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fußabdruck wird geladen…"
+          }
+        }
+      }
+    },
+    "Loading requests…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragen werden geladen…"
+          }
+        }
+      }
+    },
+    "Loading events…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ereignisse werden geladen…"
+          }
+        }
+      }
+    },
+    "Loading tasks…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgaben werden geladen…"
+          }
+        }
+      }
+    },
+    "Loading calendar…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalender wird geladen…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -35,10 +35,10 @@ final class BrokersViewModel: ObservableObject {
 
     /// The registry total stays visible; filters and search add the share they show.
     var subtitle: String {
-        guard let total = registryTotal, state.value != nil else { return "Broker registry" }
+        guard let total = registryTotal, state.value != nil else { return L("Broker registry") }
         let shown = filteredBrokers.count
-        if shown == total && searchText.isEmpty { return "\(total.plainDigits) brokers in registry" }
-        return "\(shown.plainDigits) of \(total.plainDigits) brokers"
+        if shown == total && searchText.isEmpty { return String(format: L("%@ brokers in registry"), total.plainDigits) }
+        return String(format: L("%@ of %@ brokers"), shown.plainDigits, total.plainDigits)
     }
 
     func refresh() async {

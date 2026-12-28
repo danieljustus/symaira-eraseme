@@ -19,7 +19,7 @@ struct CalendarView: View {
             Spacer()
             PageRefreshButton(title: L("Calendar"), refresh: vm.refresh)
         } content: {
-            SymairaPageState(state: vm.state.pageState, loading: "Loading calendar…", retry: { Task { await vm.refresh() } }) { data in
+            SymairaPageState(state: vm.state.pageState, loading: L("Loading calendar…"), retry: { Task { await vm.refresh() } }) { data in
                 totalsSummary(data.totals)
                 if data.weeks.isEmpty {
                     SymairaPageEmpty(
