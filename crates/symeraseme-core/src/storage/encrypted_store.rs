@@ -1040,10 +1040,7 @@ fn close_store_inner(store: &mut Store) -> Result<(), EncryptedStoreError> {
         );
         drop(conn);
 
-        let plain = fs::read(&tmp_path)?;
-        let ciphertext = encrypt_v3(&plain, &master_key)?;
-
-        atomic_transition_with_recovery(&enc_path, &ciphertext)?;
+        write_encrypted(&enc_path, &tmp_path, &master_key)?;
         cleanup_recovery_paths(&registered_recovery_paths(&enc_path))?;
         remove_wal_siblings(&enc_path)?;
 
@@ -1054,6 +1051,27 @@ fn close_store_inner(store: &mut Store) -> Result<(), EncryptedStoreError> {
         unregister_temp(&enc_path);
     }
     Ok(())
+}
+
+fn write_encrypted(
+    enc_path: &Path,
+    tmp_path: &Path,
+    master_key: &[u8; 32],
+) -> Result<(), EncryptedStoreError> {
+    let ciphertext = encrypt_v3(&fs::read(tmp_path)?, master_key)?;
+    atomic_transition_with_recovery(enc_path, &ciphertext)
+}
+
+/// Writes the current state to the encrypted file while the store stays open.
+pub(crate) fn persist_store(store: &Store) -> Result<(), EncryptedStoreError> {
+    let Some(enc_path) = &store.encrypted_path else {
+        return Ok(());
+    };
+    store.checkpoint_wal()?;
+    let master_key = current_master_key().map_err(|_| EncryptedStoreError::MasterKeyUnavailable)?;
+    // The open store still holds this state, so a recovery copy is not needed.
+    write_encrypted(enc_path, &store.sqlite_path, &master_key)
+        .map_err(cleanup_unregistered_recovery)
 }
 
 /// Finalizes failed-close registrations whose SQLite handle is already closed.

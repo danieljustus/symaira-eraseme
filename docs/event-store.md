@@ -226,6 +226,8 @@ Close lifecycle and failure semantics:
   checkpoints the WAL, closes SQLite, atomically writes the encrypted V3
   replacement, syncs the containing directory after rename, and removes the
   decrypted temp plus its `-wal`/`-shm` siblings.
+- `plan execute` writes the encrypted file after every request, not only at
+  `Store.Close()`. An interrupted batch therefore remembers what it has sent.
 - A process that is stopped before `Store.Close()` leaves its decrypted temp
   behind. Opening an encrypted store first removes such temps once they are
   older than 300 seconds and no live process holds their sibling lock.

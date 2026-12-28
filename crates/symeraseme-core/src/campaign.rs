@@ -20,10 +20,10 @@ use time::OffsetDateTime;
 use crate::identity::Profile;
 use crate::jsonorder::go_map_order;
 use crate::registry::{Broker, BrokerFilter, Channel, RegistryError, Template, filter_brokers};
-use crate::storage::Store;
 use crate::storage::projection::ProjectionError;
 use crate::storage::repository::{ListRemovalRequestsOptions, Repository};
 use crate::storage::types::{EventType, RemovalRequest, Source};
+use crate::storage::{EncryptedStoreError, Store};
 
 /// Empty strings mean "no filter"; `status` defaults to `active`, matching the
 /// Python loader default. `max_brokers <= 0` disables the cap.
@@ -542,6 +542,7 @@ pub enum ExecuteError {
     EmailSend { request_id: i64, message: String },
     Database(rusqlite::Error),
     Projection(ProjectionError),
+    Persist(EncryptedStoreError),
 }
 
 impl std::fmt::Display for ExecuteError {
@@ -566,6 +567,10 @@ impl std::fmt::Display for ExecuteError {
             }
             Self::Database(error) => write!(formatter, "{error}"),
             Self::Projection(error) => write!(formatter, "{error}"),
+            Self::Persist(error) => write!(
+                formatter,
+                "campaign: stopped sending, the last request could not be recorded: {error}"
+            ),
         }
     }
 }
@@ -589,7 +594,8 @@ pub const BATCH_LIMIT: i64 = 10;
 
 /// Go's `ExecuteCampaign`: the PLANNED requests of a campaign, clamped to the
 /// batch limit, executed one by one. A failing request is captured as an
-/// unsuccessful result and never aborts the batch.
+/// unsuccessful result and never aborts the batch. Each sent mail is recorded
+/// durably before the next one, or an interrupted batch would send it again.
 pub fn execute_campaign(
     store: &Store,
     campaign_id: &str,
@@ -627,6 +633,9 @@ pub fn execute_campaign(
             }
         };
         results.push(Value::Object(result));
+        if !opts.dry_run {
+            store.persist().map_err(ExecuteError::Persist)?;
+        }
     }
 
     let mut out = Map::new();

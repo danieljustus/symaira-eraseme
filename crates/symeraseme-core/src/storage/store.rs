@@ -1,7 +1,7 @@
 //! SQLite database lifecycle and schema migration.
 
 use super::encrypted_store::{
-    CheckpointError, EncryptedStoreError, checkpoint_wal_conn, close_store,
+    CheckpointError, EncryptedStoreError, checkpoint_wal_conn, close_store, persist_store,
 };
 use super::locking::DbLock;
 use super::open;
@@ -102,6 +102,12 @@ impl Store {
 
     pub fn close(self) -> std::result::Result<(), EncryptedStoreError> {
         close_store(self)
+    }
+
+    /// Makes everything written so far survive an interruption. An encrypted
+    /// store otherwise keeps it in a working copy until it is closed.
+    pub fn persist(&self) -> std::result::Result<(), EncryptedStoreError> {
+        persist_store(self)
     }
 
     /// Reads SQLite's user_version pragma.

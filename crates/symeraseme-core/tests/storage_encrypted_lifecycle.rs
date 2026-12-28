@@ -1,9 +1,12 @@
+use serde_json::Map;
 use std::fs::{self, File, FileTimes, OpenOptions};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
+use symeraseme_core::campaign::{ExecuteOpts, execute_campaign};
+use symeraseme_core::identity::Profile;
 use symeraseme_core::storage::encrypted_store::{
     CheckpointError, EncryptedStoreError, clear_master_key, decrypt_existing, encrypt_existing,
     finalise_all, is_stale_temp_name, open_configured, open_encrypted, scavenge_stale_temps,
@@ -12,7 +15,7 @@ use symeraseme_core::storage::encrypted_store::{
 use symeraseme_core::storage::encryption::{
     EncryptionError, EnvelopeVersion, decrypt_v3, detect_version, encrypt_v3,
 };
-use symeraseme_core::storage::{DbLock, LockError, lock_path_for};
+use symeraseme_core::storage::{DbLock, EventType, LockError, Repository, Source, lock_path_for};
 use tempfile::tempdir;
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -422,6 +425,62 @@ fn opening_removes_the_decrypted_copy_of_an_interrupted_process() {
     assert!(recent.exists());
     assert!(in_use.exists(), "another process still works on it");
     store.close().unwrap();
+    clear_master_key();
+}
+
+#[test]
+fn a_sent_mail_is_on_disk_before_the_next_one_goes_out() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let canonical = dir.path().join("store.db");
+    let now = time::macros::datetime!(2026-12-28 12:00 UTC);
+    let store = open_encrypted(&canonical, dir.path().join("tmp")).unwrap();
+    let repository = Repository::new(&store);
+    for broker in ["first", "second"] {
+        let id = repository
+            .create_removal_request(broker, "email", "c", "GDPR", "", "")
+            .unwrap();
+        store
+            .append_and_project(id, &EventType::Planned, &Map::new(), &Source::System, now)
+            .unwrap();
+    }
+    store.close().unwrap();
+
+    let planned = |path: &Path, tmp: &str| {
+        let store = open_encrypted(path, dir.path().join(tmp)).unwrap();
+        let count = Repository::new(&store)
+            .count_removal_requests(Some("c"), Some("PLANNED"), None)
+            .unwrap();
+        store.close().unwrap();
+        count
+    };
+    // Reads what the next process would find if this one stopped right now.
+    let still_planned = std::cell::RefCell::new(Vec::new());
+    let sender = |_: &str, _: &str, _: &str| {
+        let copy = dir.path().join("copy.db");
+        fs::copy(&canonical, &copy).unwrap();
+        still_planned.borrow_mut().push(planned(&copy, "tmp-copy"));
+        Ok(Map::new())
+    };
+    let store = open_encrypted(&canonical, dir.path().join("tmp")).unwrap();
+    let profile = Profile {
+        full_name: "Alice Example".into(),
+        email_addresses: vec!["alice@example.invalid".into()],
+        ..Profile::default()
+    };
+    let options = ExecuteOpts {
+        email_sender: Some(&sender),
+        ..ExecuteOpts::default()
+    };
+    execute_campaign(&store, "c", &options, Ok(Some(&profile)), 5, now).unwrap();
+    assert_eq!(
+        still_planned.take(),
+        [2, 1],
+        "a sent mail would go out again"
+    );
+    store.close().unwrap();
+    assert_eq!(planned(&canonical, "tmp"), 0);
     clear_master_key();
 }
 
