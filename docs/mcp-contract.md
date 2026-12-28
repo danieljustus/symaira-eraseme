@@ -558,7 +558,7 @@ Privacy and read-only guarantees:
   enabled email address in full to XposedOrNot (and HIBP only when separately
   configured in the CLI) and requires the user's opt-in before its first
   network request. It performs no lookup for disabled assets.
-- Read-only monitoring/footprint tools project a private SQLite copy of the
+- Read-only monitoring/footprint tools project an in-memory copy of the
   existing store and actual identity profile addresses. They never initialize
   or seed `monitor_*`/`footprint_*` tables, and they never persist projection
   writes, including initialization and breach seeding. `get_dashboard_data`

@@ -827,6 +827,9 @@ pub fn open_encrypted(
     ensure_private_dir(&tmp_dir)?;
 
     let lock = DbLock::lock(&enc_path, 1)?;
+    // An interrupted process cannot remove its decrypted copy. A leftover that
+    // cannot be removed now must not block the store; the next open retries.
+    let _ = scavenge_stale_temps(&tmp_dir);
     let master_key = match current_master_key() {
         Ok(k) => k,
         Err(_) => return Err(EncryptedStoreError::MasterKeyUnavailable),
@@ -939,9 +942,12 @@ pub fn open_encrypted(
     // Read back the confirmed ciphertext and authenticate before touching temp storage.
     let plaintext = decrypt_any(&ciphertext, &master_key)?;
 
-    // Decrypt to private temp file
+    // Decrypt to private temp file. Its lock comes first: a copy without one is
+    // a leftover to every other process, which would remove it.
     let id = rand::rng().next_u64();
     let tmp_path = tmp_dir.join(format!("symeraseme_decrypted_{id:016x}.db"));
+    let temp_lock = DbLock::lock(&tmp_path, 1)
+        .map_err(|error| io::Error::other(format!("lock decrypted temp: {error}")))?;
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -949,10 +955,12 @@ pub fn open_encrypted(
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut temp = options.open(&tmp_path)?;
-    if let Err(error) = temp.write_all(&plaintext).and_then(|_| temp.sync_all()) {
-        drop(temp);
-        let cleanup = cleanup_plain_temp(&tmp_path);
+    let written = options.open(&tmp_path).and_then(|mut temp| {
+        temp.write_all(&plaintext)?;
+        temp.sync_all()
+    });
+    if let Err(error) = written {
+        let cleanup = cleanup_plain_temp_with_lock(&tmp_path, Some(temp_lock));
         return Err(match cleanup {
             Ok(()) => EncryptedStoreError::Io(error),
             Err(cleanup) => EncryptedStoreError::Io(io::Error::other(format!(
@@ -960,22 +968,6 @@ pub fn open_encrypted(
             ))),
         });
     }
-    drop(temp);
-
-    let temp_lock = match DbLock::lock(&tmp_path, 1) {
-        Ok(lock) => lock,
-        Err(error) => {
-            let cleanup = cleanup_plain_temp(&tmp_path);
-            return Err(match cleanup {
-                Ok(()) => EncryptedStoreError::Io(io::Error::other(format!(
-                    "lock decrypted temp: {error}"
-                ))),
-                Err(cleanup) => EncryptedStoreError::Io(io::Error::other(format!(
-                    "lock decrypted temp: {error}; cleanup: {cleanup}"
-                ))),
-            });
-        }
-    };
 
     let mut store = match Store::open(&tmp_path) {
         Ok(store) => store,
@@ -1037,10 +1029,7 @@ fn close_store_inner(store: &mut Store) -> Result<(), EncryptedStoreError> {
         );
         drop(conn);
 
-        let plain = fs::read(&tmp_path)?;
-        let ciphertext = encrypt_v3(&plain, &master_key)?;
-
-        atomic_transition_with_recovery(&enc_path, &ciphertext)?;
+        write_encrypted(&enc_path, &tmp_path, &master_key)?;
         cleanup_recovery_paths(&registered_recovery_paths(&enc_path))?;
         remove_wal_siblings(&enc_path)?;
 
@@ -1051,6 +1040,27 @@ fn close_store_inner(store: &mut Store) -> Result<(), EncryptedStoreError> {
         unregister_temp(&enc_path);
     }
     Ok(())
+}
+
+fn write_encrypted(
+    enc_path: &Path,
+    tmp_path: &Path,
+    master_key: &[u8; 32],
+) -> Result<(), EncryptedStoreError> {
+    let ciphertext = encrypt_v3(&fs::read(tmp_path)?, master_key)?;
+    atomic_transition_with_recovery(enc_path, &ciphertext)
+}
+
+/// Writes the current state to the encrypted file while the store stays open.
+pub(crate) fn persist_store(store: &Store) -> Result<(), EncryptedStoreError> {
+    let Some(enc_path) = &store.encrypted_path else {
+        return Ok(());
+    };
+    store.checkpoint_wal()?;
+    let master_key = current_master_key().map_err(|_| EncryptedStoreError::MasterKeyUnavailable)?;
+    // The open store still holds this state, so a recovery copy is not needed.
+    write_encrypted(enc_path, &store.sqlite_path, &master_key)
+        .map_err(cleanup_unregistered_recovery)
 }
 
 /// Finalizes failed-close registrations whose SQLite handle is already closed.

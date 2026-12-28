@@ -353,6 +353,19 @@ for Windows after #1281.
   `sha256:e8164c311c4292a7c20dd2552b7970a5a3ee8a5aeb4130e71e3390a8d44c10ac`)
   match their GitHub API digests. The import report accepted only the
   documented volatile categories for all 48 records.
+- `refresh-29110de6` captures candidate `29110de64138f5bbcde28c4c9439ef71490f43a3`
+  (zbus 5.19.1 for RUSTSEC-2026-0724) at snapshot
+  `36aad37729890573e780b82590e78ced5855b9d3` (tag
+  `frozen-go-captures/dependency-refresh-29110de6`), run `52238672440`; the
+  macOS job of attempt 1 was not acquired by a hosted runner and attempt 2
+  captured it. Artifacts `18029026290` (macOS arm64,
+  `sha256:ef4e8542191475d9ce7b53cf0db7d167cde2dd0d51d000b60bf604e7fd2ca3a4`),
+  `18027561157` (Linux amd64,
+  `sha256:b72d45c223fc19a4c14debd990de0f84767f6f43c6013d7aa5bac18ceb2c7d33`)
+  and `18026654215` (Linux arm64,
+  `sha256:c638b8d86446d43ca686add537ac8415fde5d1be9d91d1e23bbee783aa8e4d59`)
+  match their GitHub API digests. The import report accepted only the
+  documented volatile categories for all 48 records.
 
 ## Capture toolchain generation (#1423)
 

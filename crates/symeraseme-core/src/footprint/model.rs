@@ -208,6 +208,13 @@ pub fn valid_category(value: &str) -> bool {
     CATEGORIES.contains(&value)
 }
 
+/// Whether a stored address may become a clickable link. Anything else, such
+/// as `javascript:` or `file:`, stays plain text.
+pub fn is_web_url(value: &str) -> bool {
+    let value = value.trim_start().to_ascii_lowercase();
+    value.starts_with("https://") || value.starts_with("http://")
+}
+
 pub fn valid_source(value: &str) -> bool {
     PROFILE_SOURCES.contains(&value)
 }

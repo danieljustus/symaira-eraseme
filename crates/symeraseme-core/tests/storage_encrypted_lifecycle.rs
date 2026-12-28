@@ -1,9 +1,13 @@
+use serde_json::Map;
 use std::fs::{self, File, FileTimes, OpenOptions};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
+use symeraseme_core::campaign::{ExecuteOpts, execute_campaign};
+use symeraseme_core::identity::Profile;
 use symeraseme_core::storage::encrypted_store::{
     CheckpointError, EncryptedStoreError, clear_master_key, decrypt_existing, encrypt_existing,
     finalise_all, is_stale_temp_name, open_configured, open_encrypted, scavenge_stale_temps,
@@ -12,7 +16,7 @@ use symeraseme_core::storage::encrypted_store::{
 use symeraseme_core::storage::encryption::{
     EncryptionError, EnvelopeVersion, decrypt_v3, detect_version, encrypt_v3,
 };
-use symeraseme_core::storage::{DbLock, LockError, lock_path_for};
+use symeraseme_core::storage::{DbLock, EventType, LockError, Repository, Source, lock_path_for};
 use tempfile::tempdir;
 
 static TEST_LOCK: Mutex<()> = Mutex::new(());
@@ -391,6 +395,139 @@ fn scavenge_preserves_unregistered_decrypted_temp_for_other_process() {
     scavenge_stale_temps(&tmp_dir).unwrap();
     assert!(!temp.exists());
     assert!(!lock_path_for(&temp).exists());
+}
+
+#[test]
+fn opening_removes_the_decrypted_copy_of_an_interrupted_process() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let tmp_dir = dir.path().join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
+    let old = SystemTime::now() - Duration::from_secs(301);
+    let leave = |name: &str, modified: SystemTime| {
+        let path = tmp_dir.join(name);
+        File::create(&path)
+            .unwrap()
+            .set_times(FileTimes::new().set_modified(modified))
+            .unwrap();
+        path
+    };
+    let orphan = leave("symeraseme_decrypted_orphan.db", old);
+    let orphan_wal = leave("symeraseme_decrypted_orphan.db-wal", old);
+    let recent = leave("symeraseme_decrypted_recent.db", SystemTime::now());
+    let in_use = leave("symeraseme_decrypted_in_use.db", old);
+    let _other_process_lock = DbLock::lock(&in_use, 1).unwrap();
+
+    let canonical = dir.path().join("store.db");
+    let busy = DbLock::lock(&canonical, 1).unwrap();
+    assert!(open_encrypted(&canonical, &tmp_dir).is_err());
+    assert!(orphan.exists(), "a refused open must not change anything");
+    drop(busy);
+
+    let store = open_encrypted(&canonical, &tmp_dir).unwrap();
+
+    assert!(!orphan.exists(), "a clear-text copy stays on disk");
+    assert!(!orphan_wal.exists());
+    assert!(recent.exists());
+    assert!(in_use.exists(), "another process still works on it");
+    store.close().unwrap();
+    clear_master_key();
+}
+
+/// A process that is suspended between creating and locking its copy, by a
+/// closed laptop lid for example, would lose it to the next one's clean-up. It
+/// would then go on with an empty database and encrypt that one.
+#[test]
+fn a_decrypted_copy_never_exists_without_its_lock() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let tmp_dir = dir.path().join("tmp");
+    fs::create_dir_all(&tmp_dir).unwrap();
+    let done = AtomicBool::new(false);
+    let unlocked = std::thread::scope(|scope| {
+        let observer = scope.spawn(|| {
+            while !done.load(Ordering::Relaxed) {
+                for entry in fs::read_dir(&tmp_dir).unwrap().flatten() {
+                    let copy = entry.path();
+                    let name = entry.file_name().into_string().unwrap();
+                    if name.starts_with("symeraseme_decrypted_")
+                        && name.ends_with(".db")
+                        && let Ok(_lock) = DbLock::lock_with_delay(&copy, 1, Duration::ZERO)
+                        && copy.exists()
+                    {
+                        return Some(name);
+                    }
+                }
+            }
+            None
+        });
+        let opened =
+            (0..5).try_for_each(|_| open_encrypted(dir.path().join("store.db"), &tmp_dir)?.close());
+        done.store(true, Ordering::Relaxed);
+        let unlocked = observer.join().unwrap();
+        assert!(unlocked.is_some() || opened.is_ok(), "{opened:?}");
+        unlocked
+    });
+    clear_master_key();
+    assert_eq!(unlocked, None);
+}
+
+#[test]
+fn a_sent_mail_is_on_disk_before_the_next_one_goes_out() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let canonical = dir.path().join("store.db");
+    let now = time::macros::datetime!(2026-12-28 12:00 UTC);
+    let store = open_encrypted(&canonical, dir.path().join("tmp")).unwrap();
+    let repository = Repository::new(&store);
+    for broker in ["first", "second"] {
+        let id = repository
+            .create_removal_request(broker, "email", "c", "GDPR", "", "")
+            .unwrap();
+        store
+            .append_and_project(id, &EventType::Planned, &Map::new(), &Source::System, now)
+            .unwrap();
+    }
+    store.close().unwrap();
+
+    let planned = |path: &Path, tmp: &str| {
+        let store = open_encrypted(path, dir.path().join(tmp)).unwrap();
+        let count = Repository::new(&store)
+            .count_removal_requests(Some("c"), Some("PLANNED"), None)
+            .unwrap();
+        store.close().unwrap();
+        count
+    };
+    // Reads what the next process would find if this one stopped right now.
+    let still_planned = std::cell::RefCell::new(Vec::new());
+    let sender = |_: &str, _: &str, _: &str| {
+        let copy = dir.path().join("copy.db");
+        fs::copy(&canonical, &copy).unwrap();
+        still_planned.borrow_mut().push(planned(&copy, "tmp-copy"));
+        Ok(Map::new())
+    };
+    let store = open_encrypted(&canonical, dir.path().join("tmp")).unwrap();
+    let profile = Profile {
+        full_name: "Alice Example".into(),
+        email_addresses: vec!["alice@example.invalid".into()],
+        ..Profile::default()
+    };
+    let options = ExecuteOpts {
+        email_sender: Some(&sender),
+        ..ExecuteOpts::default()
+    };
+    execute_campaign(&store, "c", &options, Ok(Some(&profile)), 5, now).unwrap();
+    assert_eq!(
+        still_planned.take(),
+        [2, 1],
+        "a sent mail would go out again"
+    );
+    store.close().unwrap();
+    assert_eq!(planned(&canonical, "tmp"), 0);
+    clear_master_key();
 }
 
 // ---- failure and recovery paths ---------------------------------------------

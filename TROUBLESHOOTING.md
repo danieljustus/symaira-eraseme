@@ -70,6 +70,10 @@ wrappers do). It then waits at most 10 seconds for the Keychain and fails with
 that reads the profile once interactively, or set
 `SYMERASEME_IDENTITY_MASTER_KEY` for that run.
 
+The same message appears when you refuse the prompt or the Keychain is locked.
+Your key is still there: run the command again and allow the access. Do not
+initialize a new profile, because its new key cannot open an encrypted database.
+
 On Linux, the keyring uses the Secret Service. Without a running Secret Service,
 set `SYMERASEME_IDENTITY_MASTER_KEY` (a hex master key) or
 `SYMVAULT_PASSPHRASE` before initializing a profile. Explicit initialization

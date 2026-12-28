@@ -1,13 +1,12 @@
 //! Read-only monitoring and footprint MCP tools (#1448-#1461).
 //!
-//! Reads project the real store through a private SQLite copy, so listing
+//! Reads project the real store through an in-memory copy, so listing
 //! assets or footprint data never creates monitor/footprint tables, seeds
 //! profiles or changes data in the canonical store. Writes use the real store
 //! and require explicit confirmation for every action. All footprint reads
 //! force `summary: false`; no MCP tool performs a breach lookup.
 
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::Path;
 
 use serde_json::{Map, Value};
 use symeraseme_core::footprint;
@@ -17,8 +16,6 @@ use symeraseme_core::storage::Store;
 
 use super::envelope::sanitize_error;
 use super::handler::{ContractHandler, ToolError};
-
-static PROJECTION_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 fn error(message: impl ToString) -> ToolError {
     ToolError(sanitize_error(&message.to_string()))
@@ -59,151 +56,8 @@ fn unix_now(handler: &ContractHandler) -> Result<i64, ToolError> {
     Ok(handler.recorded_instant()?.unix_timestamp())
 }
 
-/// A private temporary directory holding a SQLite copy of the store. Drop
-/// removes it, including after errors.
-struct ProjectionCopy {
-    directory: PathBuf,
-    database: PathBuf,
-}
-
-impl ProjectionCopy {
-    fn empty() -> Result<Self, ToolError> {
-        let base = std::env::temp_dir();
-        for _ in 0..32 {
-            let sequence = PROJECTION_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-            let directory = base.join(format!(
-                "symeraseme-mcp-projection-{}-{sequence}",
-                std::process::id()
-            ));
-            match std::fs::create_dir(&directory) {
-                Ok(()) => {
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        let _ = std::fs::set_permissions(
-                            &directory,
-                            std::fs::Permissions::from_mode(0o700),
-                        );
-                    }
-                    let database = directory.join("projection.db");
-                    return Ok(Self {
-                        directory,
-                        database,
-                    });
-                }
-                Err(io_error) if io_error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(io_error) => {
-                    return Err(error(format!(
-                        "cannot create private projection directory: {io_error}"
-                    )));
-                }
-            }
-        }
-        Err(error(
-            "cannot create private projection directory: name collision",
-        ))
-    }
-
-    fn from_store(source: &Store) -> Result<Self, ToolError> {
-        let base = std::env::temp_dir();
-        let mut last_error = None;
-        for _ in 0..32 {
-            let sequence = PROJECTION_SEQUENCE.fetch_add(1, Ordering::Relaxed);
-            let directory = base.join(format!(
-                "symeraseme-mcp-projection-{}-{sequence}",
-                std::process::id()
-            ));
-            match std::fs::create_dir(&directory) {
-                Ok(()) => {
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        let _ = std::fs::set_permissions(
-                            &directory,
-                            std::fs::Permissions::from_mode(0o700),
-                        );
-                    }
-                    let database = directory.join("projection.db");
-                    let result = {
-                        let path = database
-                            .to_str()
-                            .ok_or_else(|| error("projection path is not UTF-8"))?;
-                        source
-                            .connection()
-                            .execute("VACUUM INTO ?1", [path])
-                            .map_err(error)
-                    };
-                    match result {
-                        Ok(_) => {
-                            #[cfg(unix)]
-                            {
-                                use std::os::unix::fs::PermissionsExt;
-                                if database.exists() {
-                                    let _ = std::fs::set_permissions(
-                                        &database,
-                                        std::fs::Permissions::from_mode(0o600),
-                                    );
-                                }
-                            }
-                            return Ok(Self {
-                                directory,
-                                database,
-                            });
-                        }
-                        Err(projection_error) => {
-                            let _ = std::fs::remove_dir_all(&directory);
-                            return Err(projection_error);
-                        }
-                    }
-                }
-                Err(io_error) if io_error.kind() == std::io::ErrorKind::AlreadyExists => {
-                    last_error = Some(io_error);
-                    continue;
-                }
-                Err(io_error) => {
-                    return Err(error(format!(
-                        "cannot create private projection directory: {io_error}"
-                    )));
-                }
-            }
-        }
-        Err(error(format!(
-            "cannot create private projection directory: {}",
-            last_error
-                .map(|io_error| io_error.to_string())
-                .unwrap_or_else(|| "name collision".to_owned())
-        )))
-    }
-
-    fn database(&self) -> &Path {
-        &self.database
-    }
-}
-
-impl Drop for ProjectionCopy {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.directory);
-    }
-}
-
-fn finish_projection(
-    copy: ProjectionCopy,
-    store: Store,
-    result: Result<Value, ToolError>,
-) -> Result<Value, ToolError> {
-    let close = store.close();
-    drop(copy);
-    match (result, close) {
-        (Ok(value), Ok(())) => Ok(value),
-        (Err(operation_error), Ok(())) => Err(operation_error),
-        (Ok(_), Err(close_error)) => Err(error(format!("eventstore: close: {close_error}"))),
-        (Err(operation_error), Err(close_error)) => Err(error(format!(
-            "{}; eventstore: close: {close_error}",
-            operation_error
-        ))),
-    }
-}
-
+/// Runs a read against an in-memory copy, so it can neither change the
+/// canonical store nor leave its contents on disk.
 fn with_projection(
     handler: &ContractHandler,
     operation: impl FnOnce(&Store) -> Result<Value, ToolError>,
@@ -214,17 +68,10 @@ fn with_projection(
         .ok_or_else(|| error("the store-backed tools need a configuration"))?;
     let storage = symeraseme_core::config::resolve_storage(config).map_err(error)?;
     if !storage.db_path.exists() {
-        let copy = ProjectionCopy::empty()?;
-        let store = Store::open(copy.database()).map_err(error)?;
-        let result = operation(&store);
-        return finish_projection(copy, store, result);
+        return operation(&Store::in_memory_copy(None).map_err(error)?);
     }
-    handler.with_open_store(|source| {
-        let copy = ProjectionCopy::from_store(source)?;
-        let store = Store::open(copy.database()).map_err(error)?;
-        let result = operation(&store);
-        finish_projection(copy, store, result)
-    })
+    handler
+        .with_open_store(|source| operation(&Store::in_memory_copy(Some(source)).map_err(error)?))
 }
 
 fn monitor_assets(
@@ -340,26 +187,10 @@ pub(crate) fn call(
 /// compact default stays byte-stable for historical comparisons and the
 /// summary-only response stays minimal.
 pub(crate) fn monitoring_projection(source: &Store, emails: &[String]) -> Result<Value, ToolError> {
-    let copy = ProjectionCopy::from_store(source)?;
-    let store = Store::open(copy.database()).map_err(error)?;
-    let result = {
-        let monitor = Monitor::open(&store, emails).map_err(error)?;
-        monitor
-            .assets()
-            .map_err(error)
-            .map(|assets| assets.get("monitoring").cloned().unwrap_or(Value::Null))
-    };
-    let close = store.close();
-    drop(copy);
-    match (result, close) {
-        (Ok(monitoring), Ok(())) => Ok(monitoring),
-        (Err(operation_error), Ok(())) => Err(operation_error),
-        (Ok(_), Err(close_error)) => Err(error(format!("eventstore: close: {close_error}"))),
-        (Err(operation_error), Err(close_error)) => Err(error(format!(
-            "{}; eventstore: close: {close_error}",
-            operation_error
-        ))),
-    }
+    let store = Store::in_memory_copy(Some(source)).map_err(error)?;
+    let monitor = Monitor::open(&store, emails).map_err(error)?;
+    let assets = monitor.assets().map_err(error)?;
+    Ok(assets.get("monitoring").cloned().unwrap_or(Value::Null))
 }
 
 #[cfg(test)]
@@ -795,6 +626,26 @@ mod tests {
                 .table_exists(None, "footprint_profiles")
                 .unwrap()
         );
+    }
+
+    #[test]
+    fn read_projection_never_reaches_the_disk() {
+        // A stopped process cannot run Drop, so a file copy of an encrypted
+        // store would stay behind in clear text.
+        let dir = tempfile::tempdir().unwrap();
+        let (data, handler) = setup(dir.path(), Some(profile()));
+        let projected_file = || {
+            let mut file = None;
+            with_projection(&handler, |store| {
+                file = store.connection().path().map(str::to_owned);
+                Ok(Value::Null)
+            })
+            .unwrap();
+            file.unwrap_or_default()
+        };
+        assert_eq!(projected_file(), "", "before the first store exists");
+        seed_alert(&data);
+        assert_eq!(projected_file(), "", "copy of an existing store");
     }
 
     #[test]
