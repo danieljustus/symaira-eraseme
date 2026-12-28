@@ -906,8 +906,8 @@ fn mutate(
                         } else {
                             o.scheduler_config.output_dir.clone()
                         };
-                        data = String::from_utf8_lossy(&data)
-                            .replace("__WRAPPER_DIR__", &wrapper)
+                        let content = String::from_utf8_lossy(&data);
+                        data = scheduler::set_wrapper_dir(&a.destination, &content, &wrapper)
                             .into_bytes();
                     }
                     write_atomic(&a.destination, &data, mode)

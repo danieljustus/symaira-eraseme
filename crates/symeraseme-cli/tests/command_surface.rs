@@ -1611,11 +1611,21 @@ fn schedule_commands_match_the_go_oracle() {
             post_cutover_1302::schedule_status_text(&expected_stdout, &recorded_json)
         } else if id == "install-dry-run-json" {
             // Post-cutover contract change: launchd units log next to their
-            // wrapper instead of in /tmp.
+            // wrapper instead of in /tmp. The preview is JSON as Go escapes it.
+            let json = |text: &str| {
+                let quoted = serde_json::to_string(text).expect("JSON text");
+                quoted[1..quoted.len() - 1]
+                    .replace('<', "\\u003c")
+                    .replace('>', "\\u003e")
+                    .replace('&', "\\u0026")
+            };
             let recorded = String::from_utf8(expected_stdout).expect("recorded preview");
-            assert_eq!(recorded.matches("/tmp/com.symeraseme.").count(), 6);
-            recorded
-                .replace("/tmp/com.symeraseme.", "__WRAPPER_DIR__/com.symeraseme.")
+            post_cutover_1374::post_cutover_launchd_log::CHANGES
+                .iter()
+                .fold(recorded, |preview, (go, now)| {
+                    assert!(preview.contains(&json(go)), "{go}");
+                    preview.replace(&json(go), &json(now))
+                })
                 .into_bytes()
         } else {
             expected_stdout

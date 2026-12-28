@@ -150,10 +150,10 @@ symeraseme schedule status --platform launchd
 (#1374). See `skills/daily-tick.md` for adding a polling job.
 
 On macOS the job writes `com.symeraseme.tick.log` and `com.symeraseme.tick.err`
-into the same directory, which only you can read. Units installed by v0.27.0 or
+into the same directory, readable only for you. Units installed by v0.27.0 or
 earlier keep logging to `/tmp`, readable for every local account, until you run
-`symeraseme schedule install` again; delete `/tmp/com.symeraseme.tick.*` after
-that.
+`symeraseme schedule install` again (units of the Python version also need
+`--replace-legacy`). Delete `/tmp/com.symeraseme.tick.*` after that.
 
 The scheduler supports cron, launchd, and systemd. Activation can affect future
 outbound actions; use `--dry-run` wherever available and preserve generated

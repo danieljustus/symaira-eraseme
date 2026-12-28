@@ -195,10 +195,8 @@ fn rust_generate_matches_frozen_go_fixture_byte_for_byte() {
         let cfg = rust_case_config(name);
         let mut actual_files = scheduler::generate(&cfg)
             .unwrap_or_else(|error| panic!("generate case {name}: {error}"));
-        for (file, text) in &mut actual_files {
-            if file.ends_with(".plist") {
-                *text = post_cutover_launchd_log::undo_log_directory(text, "__WRAPPER_DIR__");
-            }
+        for text in actual_files.values_mut() {
+            *text = post_cutover_launchd_log::undo(text, "__WRAPPER_DIR__");
         }
         assert_eq!(
             &actual_files, expected_files,

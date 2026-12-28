@@ -89,7 +89,7 @@ fn quarterly(hour: i32, minute: i32) -> String {
 /// character references; characters outside the XML 1.0 legal range (or a
 /// lone encoded U+FFFD) become the literal replacement character; every
 /// other codepoint, including all other Unicode, passes through unchanged.
-fn plist_escape(value: &str) -> String {
+pub(super) fn plist_escape(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len());
     for ch in value.chars() {
         match ch {
@@ -127,7 +127,7 @@ fn plist(label: &str, wrapper_path: &str, intervals: &str, array: bool) -> Strin
     };
     let label = plist_escape(label);
     let wrapper_path = plist_escape(wrapper_path);
-    let lines: [String; 30] = [
+    let lines: [String; 32] = [
         r#"<?xml version="1.0" encoding="UTF-8"?>"#.to_string(),
         r#"<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN""#.to_string(),
         r#"  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">"#.to_string(),
@@ -152,6 +152,9 @@ fn plist(label: &str, wrapper_path: &str, intervals: &str, array: bool) -> Strin
         format!("    <string>{WRAPPER_DIR_PLACEHOLDER}/{label}.log</string>"),
         "    <key>StandardErrorPath</key>".to_string(),
         format!("    <string>{WRAPPER_DIR_PLACEHOLDER}/{label}.err</string>"),
+        // Makes the two files private, however the unit gets installed.
+        "    <key>Umask</key>".to_string(),
+        format!("    <integer>{}</integer>", 0o077),
         "    <key>EnvironmentVariables</key>".to_string(),
         "    <dict>".to_string(),
         "        <key>SYMERASEME_HEADLESS</key>".to_string(),
@@ -173,12 +176,14 @@ fn install_script() -> &'static str {
     "#!/usr/bin/env bash\n\
      set -euo pipefail\n\
      SCRIPT_DIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
+     # Escaped for XML, then for the sed replacement below.\n\
+     UNIT_DIR=$(printf '%s' \"$SCRIPT_DIR\" | sed 's/&/\\&amp;/g; s/</\\&lt;/g; s/>/\\&gt;/g; s/[\\&|]/\\\\&/g')\n\
      DEST=\"$HOME/Library/LaunchAgents\"\n\
      mkdir -p \"$DEST\"\n\
      for plist in \"$SCRIPT_DIR\"/*.plist; do\n  \
      [ -f \"$plist\" ] || continue\n  \
      name=$(basename \"$plist\")\n  \
-     sed \"s|__WRAPPER_DIR__|$SCRIPT_DIR|g\" \"$plist\" > \"$DEST/$name\"\n  \
+     sed \"s|__WRAPPER_DIR__|$UNIT_DIR|g\" \"$plist\" > \"$DEST/$name\"\n  \
      chmod 644 \"$DEST/$name\"\n  \
      launchctl unload \"$DEST/$name\" 2>/dev/null || true\n  \
      launchctl load \"$DEST/$name\"\n\

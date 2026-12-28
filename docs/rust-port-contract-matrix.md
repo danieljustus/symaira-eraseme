@@ -183,13 +183,20 @@ and `poll_inbox_stores_replies_and_continues_after_them`.
 Go's launchd units sent the output of every job to `/tmp/<label>.log` and
 `/tmp/<label>.err`. Since v0.26.0 the scheduled `tick` prints the monitored
 email addresses, and every local account can read `/tmp`. The units now log to
-`<label>.log` and `<label>.err` next to their wrapper, and `schedule install`
-sets `<data_dir>/schedules` to mode `0700`, because launchd creates the files
-readable for everyone. The frozen Go records stay untouched:
-`crates/symeraseme-cli/tests/support/post_cutover_launchd_log.rs` undoes exactly
-the log directory before a written unit is compared with its recorded bytes or
-digest, and `install-dry-run-json` expects the six changed paths. Pinned by
-`tick_only_launchd_install_keeps_the_log_private` in
+`<label>.log` and `<label>.err` next to their wrapper. launchd creates such
+files readable for everyone, so the units set `Umask` to `077`, and
+`schedule install` also sets `<data_dir>/schedules` to mode `0700`.
+
+The wrapper directory is now escaped where a launchd unit names it, by
+`schedule install`, `migrate` and the generated `install.sh`. Go inserted it as
+is, and a `&` in the path broke the unit.
+
+The frozen Go records stay untouched:
+`crates/symeraseme-cli/tests/support/post_cutover_launchd_log.rs` lists the four
+changed texts, and the tests undo exactly those before they compare a written
+file with its recorded bytes or digest. Pinned by
+`tick_only_launchd_install_keeps_the_log_private` and
+`a_launchd_unit_names_any_directory_correctly` in
 `crates/symeraseme-engine/src/scheduler/install.rs`.
 
 ## Post-cutover contract change: the first steps work without help (2026-12-28, #1484, #1485)

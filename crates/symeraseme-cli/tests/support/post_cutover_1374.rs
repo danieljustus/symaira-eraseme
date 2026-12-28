@@ -10,9 +10,9 @@
 #![allow(dead_code)] // Each including test target uses a subset.
 
 #[path = "post_cutover_launchd_log.rs"]
-mod post_cutover_launchd_log;
+pub mod post_cutover_launchd_log;
 
-use post_cutover_launchd_log::undo_log_directory;
+use post_cutover_launchd_log::undo;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
@@ -103,22 +103,17 @@ pub fn launchd_install_files(
     };
     let schedules = format!("{}/schedules", DATA_DIR.trim_start_matches("<CASE>/"));
     let mut expected = BTreeMap::new();
-    for name in ["install.sh", "uninstall.sh"] {
-        expected.insert(
-            format!("{schedules}/{name}"),
+    for name in ["com.symeraseme.tick.plist", "install.sh", "uninstall.sh"] {
+        let path = format!("{schedules}/{name}");
+        let written = folded(&path);
+        let undone = undo(&String::from_utf8_lossy(&written), "__WRAPPER_DIR__");
+        assert_eq!(
+            digest(undone.as_bytes()),
             go(&format!("schedules/{name}")),
+            "{name} differs from Go beyond its log files"
         );
+        expected.insert(path, digest(&written));
     }
-
-    let unit_path = format!("{schedules}/com.symeraseme.tick.plist");
-    let unit = folded(&unit_path);
-    let undone = undo_log_directory(&String::from_utf8_lossy(&unit), "__WRAPPER_DIR__");
-    assert_eq!(
-        digest(undone.as_bytes()),
-        go("schedules/com.symeraseme.tick.plist"),
-        "the generated tick unit differs from Go beyond its log directory"
-    );
-    expected.insert(unit_path, digest(&unit));
 
     let wrapper_path = format!("{schedules}/symeraseme-tick.sh");
     let wrapper = folded(&wrapper_path);
@@ -135,7 +130,7 @@ pub fn launchd_install_files(
     expected.insert(wrapper_path, digest(&wrapper));
 
     let agent = folded(AGENT_TICK);
-    let undone = undo_log_directory(
+    let undone = undo(
         &String::from_utf8_lossy(&agent),
         &format!("{DATA_DIR}/schedules"),
     )
@@ -147,7 +142,7 @@ pub fn launchd_install_files(
     assert_eq!(
         digest(undone.as_bytes()),
         go(AGENT_TICK),
-        "the tick unit differs from Go beyond its wrapper path and log directory"
+        "the tick unit differs from Go beyond its wrapper path and log files"
     );
     expected.insert(AGENT_TICK.to_owned(), digest(&agent));
     expected
@@ -183,6 +178,8 @@ fn launchd_install_transform_is_narrow() {
             plist(&installed, &installed).into_bytes()
         } else if path.ends_with(".plist") {
             plist("__WRAPPER_DIR__", "__WRAPPER_DIR__").into_bytes()
+        } else if path.ends_with("install.sh") {
+            path.rsplit('/').next().unwrap().into()
         } else {
             wrapper(DATA_DIR).into_bytes()
         }

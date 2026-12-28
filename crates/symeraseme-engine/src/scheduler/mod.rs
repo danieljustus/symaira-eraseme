@@ -24,7 +24,17 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Component, Path, PathBuf};
 
-pub(crate) const WRAPPER_DIR_PLACEHOLDER: &str = "__WRAPPER_DIR__";
+const WRAPPER_DIR_PLACEHOLDER: &str = "__WRAPPER_DIR__";
+
+/// Names the wrapper directory in the generated file `name`. Launchd units are
+/// XML.
+pub(crate) fn set_wrapper_dir(name: &str, content: &str, directory: &str) -> String {
+    if name.ends_with(".plist") {
+        content.replace(WRAPPER_DIR_PLACEHOLDER, &launchd::plist_escape(directory))
+    } else {
+        content.replace(WRAPPER_DIR_PLACEHOLDER, directory)
+    }
+}
 
 /// A supported scheduler backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

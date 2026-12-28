@@ -432,11 +432,9 @@ fn capture(
                 Err(_) => continue,
             };
             let mut data = fs::read_to_string(&path).unwrap_or_default();
-            if relative.ends_with(".plist") {
-                let schedules = case_root.join("schedules");
-                for directory in ["__WRAPPER_DIR__", &schedules.to_string_lossy()] {
-                    data = post_cutover_launchd_log::undo_log_directory(&data, directory);
-                }
+            let schedules = case_root.join("schedules");
+            for directory in ["__WRAPPER_DIR__", &schedules.to_string_lossy()] {
+                data = post_cutover_launchd_log::undo(&data, directory);
             }
             let normalized = normalize(&data, case_root, temp_root);
             let mut hasher = Sha256::new();

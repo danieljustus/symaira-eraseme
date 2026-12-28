@@ -22,10 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use super::scan_legacy_python_units;
-use super::{
-    Config, LegacyUnit, Platform, SchedulerError, WRAPPER_DIR_PLACEHOLDER, write_files,
-    write_with_mode,
-};
+use super::{Config, LegacyUnit, Platform, SchedulerError, write_files, write_with_mode};
 
 /// Executes platform commands. Tests inject a recording runner; production uses
 /// [`ExecRunner`].
@@ -498,7 +495,7 @@ fn install_native_units(
     names.sort();
     for name in names {
         let path = root.join(name);
-        let content = generated[name].replace(WRAPPER_DIR_PLACEHOLDER, output_dir);
+        let content = super::set_wrapper_dir(name, &generated[name], output_dir);
         write_with_mode(&path, content.as_bytes(), 0o644)
             .map_err(|source| SchedulerError::WriteNativeUnit { path, source })?;
     }
@@ -659,6 +656,7 @@ fn remove_native_unit(
 
 #[cfg(test)]
 mod tests {
+    use super::super::WRAPPER_DIR_PLACEHOLDER;
     use super::*;
     use std::sync::Mutex;
 
@@ -770,6 +768,35 @@ mod tests {
         }
         let mode = fs::metadata(&output).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o700);
+        // The generated script and `migrate` install the unit without that.
+        assert!(agent.contains("<key>Umask</key>\n    <integer>63</integer>\n"));
+    }
+
+    /// `&` means something in XML and in `sed`.
+    #[test]
+    fn a_launchd_unit_names_any_directory_correctly() {
+        let temp = tempfile::tempdir().unwrap();
+        let home = temp.path().join("home");
+        let output = temp.path().join("R&D <1>|2").join("schedules");
+        let runner = Recorder::default();
+        let options =
+            tick_only_options(&home, output.to_str().unwrap(), Platform::Launchd, &runner);
+        install(&options).expect("tick-only install");
+        let agent = home.join("Library/LaunchAgents/com.symeraseme.tick.plist");
+        let installed = fs::read_to_string(&agent).unwrap();
+        let entry = "/R&amp;D &lt;1&gt;|2/schedules/com.symeraseme.tick.log</string>";
+        assert!(installed.contains(entry), "{installed}");
+
+        fs::remove_file(&agent).unwrap();
+        // The shell function shadows the real launchctl.
+        let script = std::process::Command::new("bash")
+            .args(["-c", r#"launchctl() { :; }; source "$0""#])
+            .arg(output.join("install.sh"))
+            .env("HOME", &home)
+            .output()
+            .unwrap();
+        assert!(script.status.success(), "{script:?}");
+        assert_eq!(fs::read_to_string(&agent).unwrap(), installed);
     }
 
     #[test]
