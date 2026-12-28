@@ -8,75 +8,33 @@ use super::*;
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use symeraseme_core::footprint;
 
-fn stderr(message: impl AsRef<str>) -> Outcome {
-    Outcome::Stderr(format!("{}\n", message.as_ref()).into_bytes())
-}
-
-fn emit(parsed: &Parsed, value: &Value, render: impl FnOnce(&Value) -> String) -> Outcome {
-    match output_format(parsed) {
-        Ok("json") => match json_line(value) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => stderr(error.to_string()),
-        },
-        Ok(_) => Outcome::Stdout(format!("{}\n", render(value)).into_bytes()),
-        Err(outcome) => outcome,
-    }
-}
-
-fn run_action(
-    _parsed: &Parsed,
-    action: &str,
-    args: Value,
-    handle: impl FnOnce(&Value) -> Outcome,
-) -> Outcome {
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return stderr(error),
-    };
-    with_store_outcome(store, |store| {
-        let emails = match super::monitor::profile_emails() {
-            Ok(emails) => emails,
-            Err(error) => return stderr(error),
-        };
-        let monitor = match symeraseme_core::monitor::Monitor::open(store, &emails) {
-            Ok(monitor) => monitor,
-            Err(error) => return stderr(error),
-        };
-        let alerts = match monitor.alerts("", "date") {
-            Ok(payload) => payload["alerts"].as_array().cloned().unwrap_or_default(),
-            Err(error) => return stderr(error),
-        };
-        let result =
-            match footprint::execute(store, action, &args, &alerts, now_utc().unix_timestamp()) {
-                Ok(result) => result,
-                Err(error) => return stderr(error),
-            };
-        handle(&result)
+fn run_action(action: &str, args: Value, handle: impl FnOnce(&Value) -> Answer) -> Answer {
+    super::monitor::with_monitor(|store, monitor, _| {
+        let alerts = super::monitor::all_alerts(monitor)?;
+        let now = now_utc().unix_timestamp();
+        handle(&footprint::execute(store, action, &args, &alerts, now)?)
     })
 }
 
-fn provided<'a>(parsed: &'a Parsed, name: &str) -> Option<&'a String> {
-    parsed.flags.get(name)
-}
-
-fn insert_string(args: &mut Map<String, Value>, key: &str, parsed: &Parsed, flag: &str) {
-    if let Some(value) = provided(parsed, flag) {
-        args.insert(key.to_owned(), json!(value));
+/// Passes the given flags on under their core names.
+fn insert_strings(args: &mut Value, parsed: &Parsed, flags: &[&str]) {
+    for flag in flags {
+        if let Some(value) = parsed.flags.get(*flag) {
+            args[flag.replace('-', "_")] = json!(value);
+        }
     }
 }
 
-fn positional_target(parsed: &Parsed, flag: &str, label: &str) -> Result<String, String> {
-    parsed
-        .positional
-        .first()
-        .cloned()
-        .or_else(|| parsed.flags.get(flag).cloned())
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| format!("{label} is required"))
+fn insert_bools(args: &mut Value, parsed: &Parsed, flags: &[&str]) {
+    for flag in flags {
+        if parsed.flags.contains_key(*flag) {
+            args[flag.replace('-', "_")] = json!(bool_flag(parsed, flag));
+        }
+    }
 }
 
 fn render_profile(profile: &Value) -> String {
@@ -112,8 +70,8 @@ fn render_profile_change(payload: &Value) -> String {
     format!("{}\nactive profiles: {profiles}", render_profile(profile))
 }
 
-pub(super) fn overview(parsed: &Parsed) -> Outcome {
-    run_action(parsed, "overview", json!({}), |result| {
+pub(super) fn overview(parsed: &Parsed) -> Answer {
+    run_action("overview", json!({}), |result| {
         emit(parsed, result, |value| {
             let mut text = format!(
                 "footprint score: {} ({})\nsummary: {}",
@@ -140,112 +98,69 @@ pub(super) fn overview(parsed: &Parsed) -> Outcome {
     })
 }
 
-pub(super) fn profiles_list(parsed: &Parsed) -> Outcome {
-    let mut args = Map::new();
-    insert_string(&mut args, "state", parsed, "state");
-    if provided(parsed, "include-dismissed").is_some() {
-        args.insert(
-            "include_dismissed".to_owned(),
-            json!(bool_flag(parsed, "include-dismissed")),
-        );
-    }
-    if provided(parsed, "detail").is_some() {
-        args.insert("detail".to_owned(), json!(bool_flag(parsed, "detail")));
-    }
-    run_action(parsed, "list", Value::Object(args), |result| {
-        emit(parsed, result, render_profiles)
-    })
+pub(super) fn profiles_list(parsed: &Parsed) -> Answer {
+    let mut args = json!({});
+    insert_strings(&mut args, parsed, &["state"]);
+    insert_bools(&mut args, parsed, &["include-dismissed", "detail"]);
+    run_action("list", args, |result| emit(parsed, result, render_profiles))
 }
 
-pub(super) fn profiles_add(parsed: &Parsed) -> Outcome {
-    let mut args = Map::new();
-    let platform = provided(parsed, "platform")
-        .cloned()
-        .or_else(|| parsed.positional.first().cloned())
-        .unwrap_or_default();
-    let username = provided(parsed, "username")
-        .cloned()
-        .or_else(|| parsed.positional.get(1).cloned())
-        .unwrap_or_default();
-    args.insert("platform".to_owned(), json!(platform));
-    if !username.is_empty() || provided(parsed, "username").is_some() {
-        args.insert("username".to_owned(), json!(username));
-    }
-    insert_string(&mut args, "category", parsed, "category");
-    insert_string(&mut args, "url", parsed, "url");
-    insert_string(&mut args, "source", parsed, "source");
-    insert_string(&mut args, "state", parsed, "state");
-    insert_string(&mut args, "id", parsed, "id");
-    insert_string(&mut args, "public_name", parsed, "public-name");
-    insert_string(&mut args, "public_photo_url", parsed, "public-photo-url");
-    insert_string(&mut args, "display_name", parsed, "display-name");
-    insert_string(
-        &mut args,
-        "public_profile_url",
-        parsed,
-        "public-profile-url",
-    );
-    if let Some(raw) = provided(parsed, "latitude") {
-        match raw.parse::<f64>() {
-            Ok(value) => {
-                args.insert("latitude".to_owned(), json!(value));
-            }
-            Err(_) => return stderr(format!("invalid --latitude value: {raw}")),
-        }
-    }
-    if let Some(raw) = provided(parsed, "longitude") {
-        match raw.parse::<f64>() {
-            Ok(value) => {
-                args.insert("longitude".to_owned(), json!(value));
-            }
-            Err(_) => return stderr(format!("invalid --longitude value: {raw}")),
-        }
-    }
-    insert_string(&mut args, "precision", parsed, "precision");
-    insert_string(&mut args, "label", parsed, "label");
-    if let Some(raw) = provided(parsed, "location-json") {
-        match serde_json::from_str::<Value>(raw) {
-            Ok(value) => {
-                args.insert("location".to_owned(), value);
-            }
-            Err(error) => return stderr(format!("invalid --location-json: {error}")),
-        }
-    }
-    if let Some(raw) = provided(parsed, "activity-json") {
-        match serde_json::from_str::<Value>(raw) {
-            Ok(value) => {
-                args.insert("activity".to_owned(), value);
-            }
-            Err(error) => return stderr(format!("invalid --activity-json: {error}")),
-        }
-    }
-    run_action(parsed, "add", Value::Object(args), |result| {
-        emit(parsed, result, render_profile_change)
-    })
-}
-
-fn profile_state_action(parsed: &Parsed, action: &'static str) -> Outcome {
-    let id = match positional_target(parsed, "id", "profile id") {
-        Ok(value) => value,
-        Err(error) => return stderr(error),
+pub(super) fn profiles_add(parsed: &Parsed) -> Answer {
+    let given = |flag: &str, position: usize| {
+        let value = parsed.flags.get(flag);
+        value.or_else(|| parsed.positional.get(position)).cloned()
     };
-    run_action(parsed, action, json!({"id": id}), |result| {
+    let mut args = json!({"platform": given("platform", 0).unwrap_or_default()});
+    if let Some(username) = given("username", 1)
+        && (!username.is_empty() || parsed.flags.contains_key("username"))
+    {
+        args["username"] = json!(username);
+    }
+    insert_strings(
+        &mut args,
+        parsed,
+        &[
+            "category",
+            "url",
+            "source",
+            "state",
+            "id",
+            "public-name",
+            "public-photo-url",
+            "display-name",
+            "public-profile-url",
+            "precision",
+            "label",
+        ],
+    );
+    for key in ["latitude", "longitude"] {
+        if let Some(raw) = parsed.flags.get(key) {
+            let value = raw.parse::<f64>();
+            args[key] = json!(value.map_err(|_| format!("invalid --{key} value: {raw}"))?);
+        }
+    }
+    for (flag, key) in [("location-json", "location"), ("activity-json", "activity")] {
+        if let Some(raw) = parsed.flags.get(flag) {
+            args[key] =
+                serde_json::from_str(raw).map_err(|error| format!("invalid --{flag}: {error}"))?;
+        }
+    }
+    run_action("add", args, |result| {
         emit(parsed, result, render_profile_change)
     })
 }
 
-pub(super) fn profiles_confirm(parsed: &Parsed) -> Outcome {
-    profile_state_action(parsed, "confirm")
+pub(super) fn profile_state_action(parsed: &Parsed, action: &'static str) -> Answer {
+    let id = positional_target(parsed, "id", "profile id")?;
+    run_action(action, json!({"id": id}), |result| {
+        emit(parsed, result, render_profile_change)
+    })
 }
 
-pub(super) fn profiles_dismiss(parsed: &Parsed) -> Outcome {
-    profile_state_action(parsed, "dismiss")
-}
-
-pub(super) fn timeline(parsed: &Parsed) -> Outcome {
-    let mut args = Map::new();
-    insert_string(&mut args, "type", parsed, "type");
-    run_action(parsed, "timeline", Value::Object(args), |result| {
+pub(super) fn timeline(parsed: &Parsed) -> Answer {
+    let mut args = json!({});
+    insert_strings(&mut args, parsed, &["type"]);
+    run_action("timeline", args, |result| {
         emit(parsed, result, |value| {
             let events = value["timeline"].as_array().cloned().unwrap_or_default();
             let mut text = format!("timeline: {}", events.len());
@@ -263,12 +178,10 @@ pub(super) fn timeline(parsed: &Parsed) -> Outcome {
     })
 }
 
-pub(super) fn score(parsed: &Parsed) -> Outcome {
-    let mut args = Map::new();
-    if provided(parsed, "summary").is_some() {
-        args.insert("summary".to_owned(), json!(bool_flag(parsed, "summary")));
-    }
-    run_action(parsed, "score", Value::Object(args), |result| {
+pub(super) fn score(parsed: &Parsed) -> Answer {
+    let mut args = json!({});
+    insert_bools(&mut args, parsed, &["summary"]);
+    run_action("score", args, |result| {
         emit(parsed, result, |value| {
             let mut text = format!(
                 "score: {} ({})\nsummary: {}",
@@ -304,12 +217,10 @@ pub(super) fn score(parsed: &Parsed) -> Outcome {
     })
 }
 
-pub(super) fn plan(parsed: &Parsed) -> Outcome {
-    let create_tasks = bool_flag(parsed, "create-tasks");
+pub(super) fn plan(parsed: &Parsed) -> Answer {
     run_action(
-        parsed,
         "plan",
-        json!({"create_tasks": create_tasks}),
+        json!({"create_tasks": bool_flag(parsed, "create-tasks")}),
         |result| {
             emit(parsed, result, |value| {
                 let steps = value["plan"].as_array().cloned().unwrap_or_default();
@@ -347,42 +258,28 @@ pub(super) fn plan(parsed: &Parsed) -> Outcome {
     )
 }
 
-pub(super) fn report(parsed: &Parsed) -> Outcome {
-    let mut args = Map::new();
-    args.insert("redact".to_owned(), json!(bool_flag(parsed, "redact")));
-    if provided(parsed, "summary").is_some() {
-        args.insert("summary".to_owned(), json!(bool_flag(parsed, "summary")));
-    }
+pub(super) fn report(parsed: &Parsed) -> Answer {
+    let mut args = json!({"redact": bool_flag(parsed, "redact")});
+    insert_bools(&mut args, parsed, &["summary"]);
     let format = if bool_flag(parsed, "json") {
         Ok("json")
     } else {
         persistent_format(parsed)
     };
     let file = parsed.local_output.clone().unwrap_or_default();
-    run_action(parsed, "report", Value::Object(args), |result| {
+    run_action("report", args, |result| {
         let html = result["report_html"].as_str().unwrap_or_default();
-        if !file.is_empty()
-            && let Err(error) = write_private_report(Path::new(&file), html.as_bytes())
-        {
-            return stderr(format!("cannot write report {file}: {error}"));
+        if !file.is_empty() {
+            write_private_report(Path::new(&file), html.as_bytes())
+                .map_err(|error| format!("cannot write report {file}: {error}"))?;
         }
-        match format {
-            Err(outcome) => outcome,
-            Ok("json") => match json_line(result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => stderr(error.to_string()),
-            },
-            Ok(_) if !file.is_empty() => {
-                Outcome::Stdout(format!("wrote report to {file}\n").into_bytes())
+        emit_as(format?, result, |_| {
+            if file.is_empty() {
+                html.strip_suffix('\n').unwrap_or(html).to_owned()
+            } else {
+                format!("wrote report to {file}")
             }
-            Ok(_) => {
-                let mut text = html.to_owned();
-                if !text.ends_with('\n') {
-                    text.push('\n');
-                }
-                Outcome::Stdout(text.into_bytes())
-            }
-        }
+        })
     })
 }
 
@@ -390,135 +287,83 @@ fn write_private_report(path: &Path, content: &[u8]) -> io::Result<()> {
     let file_name = path.file_name().ok_or_else(|| {
         io::Error::new(io::ErrorKind::InvalidInput, "report path has no file name")
     })?;
-    let parent = path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_nanos());
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let mut temp = None;
-    let mut file = None;
-    for attempt in 0..16u32 {
-        let mut name = OsString::from(".");
-        name.push(file_name);
-        name.push(format!(".{}.{nanos}.{attempt}.tmp", std::process::id()));
-        let candidate = parent.join(name);
-        match options.open(&candidate) {
-            Ok(opened) => {
-                temp = Some(candidate);
-                file = Some(opened);
-                break;
-            }
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
-        }
-    }
-    let (temp, mut file) = match (temp, file) {
-        (Some(temp), Some(file)) => (temp, file),
-        _ => {
-            return Err(io::Error::new(
-                io::ErrorKind::AlreadyExists,
-                "could not create a private temporary report file",
-            ));
-        }
-    };
-    let result = (|| -> io::Result<()> {
-        file.write_all(content)?;
-        file.sync_all()?;
-        drop(file);
-        fs::rename(&temp, path)
-    })();
+    let mut name = OsString::from(".");
+    name.push(file_name);
+    name.push(format!(".{:016x}.tmp", rand::random::<u64>()));
+    let temp = path.with_file_name(name);
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&temp)?;
+    let result = file
+        .write_all(content)
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&temp, path));
     if result.is_err() {
         let _ = fs::remove_file(&temp);
     }
     result
 }
 
-pub(super) fn scan(parsed: &Parsed) -> Outcome {
-    let usernames = provided(parsed, "usernames").filter(|value| !value.trim().is_empty());
-    let raw = match (usernames, bool_flag(parsed, "registrations")) {
-        (Some(_), true) => {
-            return stderr("--usernames and --registrations are separate checks; use one per run");
+pub(super) fn scan(parsed: &Parsed) -> Answer {
+    let usernames = string_flag(parsed, "usernames");
+    match (
+        usernames.trim().is_empty(),
+        bool_flag(parsed, "registrations"),
+    ) {
+        (false, true) => {
+            return Err(
+                "--usernames and --registrations are separate checks; use one per run".into(),
+            );
         }
-        (None, true) => return scan_registrations(parsed),
-        (Some(value), false) => value.clone(),
-        (None, false) => return stderr("--usernames or --registrations is required"),
-    };
-    let usernames: Vec<String> = raw.split(',').map(str::trim).map(str::to_owned).collect();
-    let mut clean = Vec::new();
-    for username in &usernames {
-        match footprint::validate_username(username) {
-            Ok(username) => clean.push(username),
-            Err(error) => return stderr(error),
-        }
+        (true, true) => return scan_registrations(parsed),
+        (false, false) => {}
+        (true, false) => return Err("--usernames or --registrations is required".into()),
     }
-    let dry_run = bool_flag(parsed, "dry-run");
-    let sites = match footprint::site_names() {
-        Ok(sites) => sites,
-        Err(error) => return stderr(error),
-    };
-    if dry_run {
+    let mut clean = Vec::new();
+    for username in usernames.split(',') {
+        clean.push(footprint::validate_username(username.trim())?);
+    }
+    let sites = footprint::site_names()?;
+    if bool_flag(parsed, "dry-run") {
         let payload = json!({
             "dry_run": true,
             "usernames": clean,
             "sites": sites,
             "requests": 0,
         });
-        return emit(parsed, &payload, |value| {
+        return emit(parsed, &payload, |_| {
             format!(
                 "dry run: {} username(s), {} site(s), no network requests and no writes",
-                value["usernames"].as_array().map(Vec::len).unwrap_or(0),
-                value["sites"].as_array().map(Vec::len).unwrap_or(0)
+                clean.len(),
+                sites.len()
             )
         });
     }
     if !bool_flag(parsed, "confirm") {
-        return stderr("explicit confirmation required for live public HTTPS lookups");
+        return Err("explicit confirmation required for live public HTTPS lookups".into());
     }
-    let outcome = match footprint::scan_with_transport(&clean, &footprint::LiveScanTransport) {
-        Ok(outcome) => outcome,
-        Err(error) => return stderr(error),
-    };
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return stderr(error),
-    };
-    with_store_outcome(store, |store| {
-        let profiles =
-            match footprint::record_hits(store, &outcome.hits, now_utc().unix_timestamp()) {
-                Ok(profiles) => profiles,
-                Err(error) => return stderr(error),
-            };
-        let mut payload = match serde_json::to_value(&outcome) {
-            Ok(value) => value,
-            Err(error) => return stderr(error.to_string()),
-        };
-        let profiles: Vec<Value> = profiles
-            .iter()
-            .map(footprint::Profile::summary_value)
-            .collect();
-        if let Some(object) = payload.as_object_mut() {
-            object.insert("recorded".to_owned(), json!(profiles.len()));
-            object.insert("profiles".to_owned(), json!(profiles));
-        }
+    let outcome = footprint::scan_with_transport(&clean, &footprint::LiveScanTransport)?;
+    with_store(|store| {
+        let profiles = footprint::record_hits(store, &outcome.hits, now_utc().unix_timestamp())?;
+        let mut payload = serde_json::to_value(&outcome)?;
+        payload["recorded"] = json!(profiles.len());
+        payload["profiles"] = summaries(&profiles);
         emit(parsed, &payload, render_scan)
     })
 }
 
+fn summaries(profiles: &[footprint::Profile]) -> Value {
+    profiles
+        .iter()
+        .map(footprint::Profile::summary_value)
+        .collect()
+}
+
 /// Checks the enabled monitored email addresses at the curated services.
-fn scan_registrations(parsed: &Parsed) -> Outcome {
-    let services = match footprint::registrations::services() {
-        Ok(services) => services,
-        Err(error) => return stderr(error),
-    };
+fn scan_registrations(parsed: &Parsed) -> Answer {
+    let services = footprint::registrations::services()?;
     let names: Vec<&str> = services
         .iter()
         .map(|service| service.name.as_str())
@@ -538,16 +383,14 @@ fn scan_registrations(parsed: &Parsed) -> Outcome {
         });
     }
     if !bool_flag(parsed, "confirm") {
-        return stderr(format!(
+        return Err(format!(
             "Privacy notice: this check sends every enabled monitored email address in full to {}.\nexplicit confirmation required: re-run with --confirm to contact these services",
             names.join(", ")
-        ));
+        )
+        .into());
     }
     super::monitor::with_monitor(|store, monitor, _| {
-        let assets = match monitor.assets() {
-            Ok(payload) => payload,
-            Err(error) => return stderr(error),
-        };
+        let assets = monitor.assets()?;
         let addresses: Vec<String> = assets["assets"]
             .as_array()
             .into_iter()
@@ -556,35 +399,23 @@ fn scan_registrations(parsed: &Parsed) -> Outcome {
             .filter_map(|asset| asset["value"].as_str().map(str::to_owned))
             .collect();
         if addresses.is_empty() {
-            return stderr(
-                "no enabled monitored email address; enable one with `symeraseme monitor assets enable`",
+            return Err(
+                "no enabled monitored email address; enable one with `symeraseme monitor assets enable`".into(),
             );
         }
-        let recorded = footprint::registrations::check_with_transport(
+        let results = footprint::registrations::check_with_transport(
             &addresses,
             &footprint::LiveRegistrationTransport,
-        )
-        .and_then(|results| {
-            let now = now_utc().unix_timestamp();
-            footprint::record_registrations(store, &results, now)
-                .map(|profiles| (results, profiles))
+        )?;
+        let profiles =
+            footprint::record_registrations(store, &results, now_utc().unix_timestamp())?;
+        let payload = json!({
+            "services": names,
+            "results": results,
+            "recorded": profiles.len(),
+            "profiles": summaries(&profiles),
         });
-        match recorded {
-            Ok((results, profiles)) => {
-                let profiles: Vec<Value> = profiles
-                    .iter()
-                    .map(footprint::Profile::summary_value)
-                    .collect();
-                let payload = json!({
-                    "services": names,
-                    "results": results,
-                    "recorded": profiles.len(),
-                    "profiles": profiles,
-                });
-                emit(parsed, &payload, render_registrations)
-            }
-            Err(error) => stderr(error),
-        }
+        emit(parsed, &payload, render_registrations)
     })
 }
 
@@ -630,23 +461,15 @@ fn render_scan(payload: &Value) -> String {
     text
 }
 
-pub(super) fn import_google_takeout(parsed: &Parsed) -> Outcome {
-    let path = match positional_target(parsed, "path", "Google Takeout path") {
-        Ok(path) => path,
-        Err(error) => return stderr(error),
-    };
-    run_action(
-        parsed,
-        "import_google_takeout",
-        json!({"path": path}),
-        |result| {
-            emit(parsed, result, |value| {
-                format!(
-                    "imported {} profile(s), skipped {} item(s)",
-                    value["imported"].as_i64().unwrap_or(0),
-                    value["skipped"].as_i64().unwrap_or(0)
-                )
-            })
-        },
-    )
+pub(super) fn import_google_takeout(parsed: &Parsed) -> Answer {
+    let path = positional_target(parsed, "path", "Google Takeout path")?;
+    run_action("import_google_takeout", json!({"path": path}), |result| {
+        emit(parsed, result, |value| {
+            format!(
+                "imported {} profile(s), skipped {} item(s)",
+                value["imported"].as_i64().unwrap_or(0),
+                value["skipped"].as_i64().unwrap_or(0)
+            )
+        })
+    })
 }

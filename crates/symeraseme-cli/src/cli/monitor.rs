@@ -9,10 +9,6 @@ use super::*;
 
 const MASTER_PRIVACY_NOTICE: &str = "Privacy notice: enabling monitoring sends each enabled email address to XposedOrNot (https://xposedornot.com/api_doc) for breach lookups. If you configure the optional SYMERASEME_HIBP_KEY_REF API key reference, those complete addresses are also sent to Have I Been Pwned. Individual addresses are only sent after you enable them; phone numbers, payment cards and credentials are not looked up.\nRe-run with --confirm to confirm that you have read this notice and want to send the complete email addresses to these providers.";
 
-fn stderr(message: impl AsRef<str>) -> Outcome {
-    Outcome::Stderr(format!("{}\n", message.as_ref()).into_bytes())
-}
-
 pub(super) fn profile_emails() -> Result<Vec<String>, String> {
     let paths = ProfilePaths::from_process();
     let mut keys = MasterKeyResolver::from_process();
@@ -24,45 +20,20 @@ pub(super) fn profile_emails() -> Result<Vec<String>, String> {
 }
 
 pub(super) fn with_monitor(
-    operation: impl FnOnce(&Store, &symeraseme_core::monitor::Monitor<'_>, &[String]) -> Outcome,
-) -> Outcome {
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return stderr(error),
-    };
-    with_store_outcome(store, |store| {
-        let emails = match profile_emails() {
-            Ok(emails) => emails,
-            Err(error) => return stderr(error),
-        };
-        let monitor = match symeraseme_core::monitor::Monitor::open(store, &emails) {
-            Ok(monitor) => monitor,
-            Err(error) => return stderr(error),
-        };
+    operation: impl FnOnce(&Store, &symeraseme_core::monitor::Monitor<'_>, &[String]) -> Answer,
+) -> Answer {
+    with_store(|store| {
+        let emails = profile_emails()?;
+        let monitor = symeraseme_core::monitor::Monitor::open(store, &emails)?;
         operation(store, &monitor, &emails)
     })
 }
 
-fn emit(parsed: &Parsed, value: &Value, render: impl FnOnce(&Value) -> String) -> Outcome {
-    match output_format(parsed) {
-        Ok("json") => match json_line(value) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => stderr(error.to_string()),
-        },
-        Ok(_) => Outcome::Stdout(format!("{}\n", render(value)).into_bytes()),
-        Err(outcome) => outcome,
-    }
-}
-
-fn target(parsed: &Parsed) -> Result<String, String> {
-    parsed
-        .positional
-        .first()
-        .cloned()
-        .or_else(|| parsed.flags.get("id").cloned())
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty())
-        .ok_or_else(|| "asset or alert id is required".to_owned())
+pub(super) fn all_alerts(
+    monitor: &symeraseme_core::monitor::Monitor<'_>,
+) -> Result<Vec<Value>, String> {
+    let payload = monitor.alerts("", "date")?;
+    Ok(payload["alerts"].as_array().cloned().unwrap_or_default())
 }
 
 fn resolve_asset(
@@ -96,17 +67,6 @@ fn individual_privacy_notice(asset: &Value) -> String {
     format!(
         "Privacy notice: enabling {kind} {value} sends the complete address to XposedOrNot (https://xposedornot.com/api_doc) for breach lookups {hibp}. No phone numbers, payment cards or credentials are looked up by this channel.\nRe-run with --confirm to send this complete address to the lookup providers."
     )
-}
-
-fn update_and_render(
-    parsed: &Parsed,
-    monitor: &symeraseme_core::monitor::Monitor<'_>,
-    args: Value,
-) -> Outcome {
-    match monitor.update(&args) {
-        Ok(payload) => emit(parsed, &payload, render_assets),
-        Err(error) => stderr(error),
-    }
 }
 
 fn render_assets(payload: &Value) -> String {
@@ -161,73 +121,41 @@ fn render_assets(payload: &Value) -> String {
     text.trim_end_matches('\n').to_owned()
 }
 
-pub(super) fn assets_list(parsed: &Parsed) -> Outcome {
-    with_monitor(|_, monitor, _| match monitor.assets() {
-        Ok(payload) => emit(parsed, &payload, render_assets),
-        Err(error) => stderr(error),
-    })
+pub(super) fn assets_list(parsed: &Parsed) -> Answer {
+    with_monitor(|_, monitor, _| emit(parsed, &monitor.assets()?, render_assets))
 }
 
-pub(super) fn assets_add(parsed: &Parsed) -> Outcome {
+pub(super) fn assets_add(parsed: &Parsed) -> Answer {
     let value = parsed
         .positional
         .first()
         .cloned()
-        .or_else(|| parsed.flags.get("value").cloned())
-        .unwrap_or_default();
-    let kind = string_flag_or(parsed, "kind", "email");
+        .unwrap_or_else(|| string_flag(parsed, "value"));
     with_monitor(|_, monitor, _| {
-        let mut args = Map::new();
-        args.insert("action".to_owned(), json!("add"));
-        args.insert("kind".to_owned(), json!(kind));
-        args.insert("value".to_owned(), json!(value.trim()));
-        args.insert("confirm".to_owned(), json!(true));
-        update_and_render(parsed, monitor, Value::Object(args))
+        let args = json!({
+            "action": "add",
+            "kind": string_flag_or(parsed, "kind", "email"),
+            "value": value.trim(),
+            "confirm": true,
+        });
+        emit(parsed, &monitor.update(&args)?, render_assets)
     })
 }
 
-fn asset_id_action(parsed: &Parsed, action: &'static str) -> Outcome {
-    let wanted = match target(parsed) {
-        Ok(value) => value,
-        Err(error) => return stderr(error),
-    };
+pub(super) fn asset_id_action(parsed: &Parsed, action: &'static str) -> Answer {
+    let wanted = positional_target(parsed, "id", "asset or alert id")?;
     with_monitor(|_, monitor, _| {
-        let asset = match resolve_asset(monitor, &wanted) {
-            Ok(Some(asset)) => asset,
-            Ok(None) => return stderr("unknown asset"),
-            Err(error) => return stderr(error),
-        };
+        let asset = resolve_asset(monitor, &wanted)?.ok_or("unknown asset")?;
         if action == "enable" && !bool_flag(parsed, "confirm") {
-            return stderr(individual_privacy_notice(&asset));
+            return Err(individual_privacy_notice(&asset).into());
         }
-        let mut args = Map::new();
-        args.insert("action".to_owned(), json!(action));
-        args.insert("id".to_owned(), asset["id"].clone());
-        args.insert("confirm".to_owned(), json!(true));
-        update_and_render(parsed, monitor, Value::Object(args))
+        let args = json!({"action": action, "id": asset["id"], "confirm": true});
+        emit(parsed, &monitor.update(&args)?, render_assets)
     })
 }
 
-pub(super) fn assets_remove(parsed: &Parsed) -> Outcome {
-    asset_id_action(parsed, "remove")
-}
-
-pub(super) fn assets_enable(parsed: &Parsed) -> Outcome {
-    asset_id_action(parsed, "enable")
-}
-
-pub(super) fn assets_disable(parsed: &Parsed) -> Outcome {
-    asset_id_action(parsed, "disable")
-}
-
-pub(super) fn assets_set_primary(parsed: &Parsed) -> Outcome {
-    asset_id_action(parsed, "set-primary")
-}
-
-pub(super) fn settings(parsed: &Parsed) -> Outcome {
-    let mut args = Map::new();
-    args.insert("action".to_owned(), json!("settings"));
-    args.insert("confirm".to_owned(), json!(true));
+pub(super) fn settings(parsed: &Parsed) -> Answer {
+    let mut args = json!({"action": "settings", "confirm": true});
     let mut supplied = false;
     for (flag, field) in [
         ("enabled", "enabled"),
@@ -235,26 +163,24 @@ pub(super) fn settings(parsed: &Parsed) -> Outcome {
         ("mac-notifications", "mac_notifications"),
         ("monthly", "monthly"),
     ] {
-        if let Some(value) = parsed.flags.get(flag) {
-            args.insert(field.to_owned(), json!(value == "true"));
+        if parsed.flags.contains_key(flag) {
+            args[field] = json!(bool_flag(parsed, flag));
             supplied = true;
         }
     }
     if !supplied {
-        return stderr(
-            "no monitoring setting supplied: use --enabled true|false, --email-notifications true|false, --mac-notifications true|false, or --monthly true|false",
+        return Err(
+            "no monitoring setting supplied: use --enabled true|false, --email-notifications true|false, --mac-notifications true|false, or --monthly true|false".into(),
         );
     }
     if !bool_flag(parsed, "confirm") {
-        if args.get("enabled") == Some(&json!(true)) {
-            return stderr(MASTER_PRIVACY_NOTICE);
-        }
-        return stderr("explicit confirmation required: re-run with --confirm");
+        return Err(if bool_flag(parsed, "enabled") {
+            MASTER_PRIVACY_NOTICE.into()
+        } else {
+            "explicit confirmation required: re-run with --confirm".into()
+        });
     }
-    with_monitor(|_, monitor, _| {
-        let payload = Value::Object(args);
-        update_and_render(parsed, monitor, payload)
-    })
+    with_monitor(|_, monitor, _| emit(parsed, &monitor.update(&args)?, render_assets))
 }
 
 fn pending_email_count(store: &Store) -> Result<i64, String> {
@@ -343,26 +269,18 @@ pub(super) fn deliver_pending_notifications(
     })
 }
 
-pub(super) fn check(parsed: &Parsed) -> Outcome {
+pub(super) fn check(parsed: &Parsed) -> Answer {
     let dry_run = bool_flag(parsed, "dry-run");
     let scheduled = bool_flag(parsed, "scheduled");
     with_monitor(|store, monitor, emails| {
         let now = now_utc().unix_timestamp();
-        let mut result = match monitor.check(now, dry_run, scheduled) {
-            Ok(result) => result,
-            Err(error) => return stderr(error),
-        };
+        let mut result = monitor.check(now, dry_run, scheduled)?;
         let sent = if dry_run {
             0
         } else {
-            match deliver_pending_notifications(store, monitor, parsed, now, emails) {
-                Ok(sent) => sent,
-                Err(error) => return stderr(error),
-            }
+            deliver_pending_notifications(store, monitor, parsed, now, emails)?
         };
-        if let Some(object) = result.as_object_mut() {
-            object.insert("notifications_sent".to_owned(), json!(sent));
-        }
+        result["notifications_sent"] = json!(sent);
         emit(parsed, &result, render_check)
     })
 }
@@ -411,13 +329,10 @@ pub(super) fn render_check(result: &Value) -> String {
     text
 }
 
-pub(super) fn alerts_list(parsed: &Parsed) -> Outcome {
+pub(super) fn alerts_list(parsed: &Parsed) -> Answer {
     let state = string_flag(parsed, "state");
     let sort = string_flag_or(parsed, "sort", "date");
-    with_monitor(|_, monitor, _| match monitor.alerts(&state, &sort) {
-        Ok(payload) => emit(parsed, &payload, render_alerts),
-        Err(error) => stderr(error),
-    })
+    with_monitor(|_, monitor, _| emit(parsed, &monitor.alerts(&state, &sort)?, render_alerts))
 }
 
 fn render_alerts(payload: &Value) -> String {
@@ -440,15 +355,9 @@ fn render_alerts(payload: &Value) -> String {
     text
 }
 
-pub(super) fn alerts_show(parsed: &Parsed) -> Outcome {
-    let id = match target(parsed) {
-        Ok(value) => value,
-        Err(error) => return stderr(error),
-    };
-    with_monitor(|_, monitor, _| match monitor.show(&id) {
-        Ok(alert) => emit(parsed, &alert, render_alert),
-        Err(error) => stderr(error),
-    })
+pub(super) fn alerts_show(parsed: &Parsed) -> Answer {
+    let id = positional_target(parsed, "id", "asset or alert id")?;
+    with_monitor(|_, monitor, _| emit(parsed, &monitor.show(&id)?, render_alert))
 }
 
 fn render_alert(alert: &Value) -> String {
@@ -490,53 +399,28 @@ fn render_alert(alert: &Value) -> String {
     text
 }
 
-fn alert_state_action(parsed: &Parsed, action: &'static str) -> Outcome {
-    let id = match target(parsed) {
-        Ok(value) => value,
-        Err(error) => return stderr(error),
-    };
+pub(super) fn alert_state_action(parsed: &Parsed, action: &'static str) -> Answer {
+    let id = positional_target(parsed, "id", "asset or alert id")?;
     with_monitor(|_, monitor, _| {
-        let mut args = Map::new();
-        args.insert("id".to_owned(), json!(id));
-        args.insert("action".to_owned(), json!(action));
-        args.insert("note".to_owned(), json!(string_flag(parsed, "note")));
-        args.insert("confirm".to_owned(), json!(true));
-        match monitor.update_alert(&Value::Object(args), now_utc().unix_timestamp()) {
-            Ok(alert) => emit(parsed, &alert, render_alert),
-            Err(error) => stderr(error),
-        }
+        let args = json!({
+            "id": id,
+            "action": action,
+            "note": string_flag(parsed, "note"),
+            "confirm": true,
+        });
+        let alert = monitor.update_alert(&args, now_utc().unix_timestamp())?;
+        emit(parsed, &alert, render_alert)
     })
 }
 
-pub(super) fn alerts_resolve(parsed: &Parsed) -> Outcome {
-    alert_state_action(parsed, "resolve")
-}
-
-pub(super) fn alerts_reopen(parsed: &Parsed) -> Outcome {
-    alert_state_action(parsed, "reopen")
-}
-
-pub(super) fn alerts_fix(parsed: &Parsed) -> Outcome {
-    let id = match target(parsed) {
-        Ok(value) => value,
-        Err(error) => return stderr(error),
-    };
-    let create_tasks = bool_flag(parsed, "create-tasks");
+pub(super) fn alerts_fix(parsed: &Parsed) -> Answer {
+    if !bool_flag(parsed, "create-tasks") {
+        return alerts_show(parsed);
+    }
+    let id = positional_target(parsed, "id", "asset or alert id")?;
     with_monitor(|_, monitor, _| {
-        if !create_tasks {
-            return match monitor.show(&id) {
-                Ok(alert) => emit(parsed, &alert, render_alert),
-                Err(error) => stderr(error),
-            };
-        }
-        let args = json!({
-            "id": id,
-            "action": "create_tasks",
-            "confirm": true,
-        });
-        match monitor.update_alert(&args, now_utc().unix_timestamp()) {
-            Ok(alert) => emit(parsed, &alert, render_alert),
-            Err(error) => stderr(error),
-        }
+        let args = json!({"id": id, "action": "create_tasks", "confirm": true});
+        let alert = monitor.update_alert(&args, now_utc().unix_timestamp())?;
+        emit(parsed, &alert, render_alert)
     })
 }

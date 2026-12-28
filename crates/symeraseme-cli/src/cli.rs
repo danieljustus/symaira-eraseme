@@ -7,7 +7,7 @@ use crate::command_surface::{self, CommandSpec, FlagSpec};
 use crate::mcp::handler::{ContractHandler, ToolHandler};
 use crate::text_render;
 use serde::Serialize;
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::env;
 use std::path::Path;
@@ -26,7 +26,7 @@ use symeraseme_core::registry::{
 };
 use symeraseme_core::reporting;
 use symeraseme_core::storage::Store;
-use symeraseme_core::templating::{Address, RenderContext, list_template_names, render};
+use symeraseme_core::templating::{RenderContext, list_template_names, render};
 use symeraseme_core::triage_service::{self, ClassifyRequest, LlmResponse, RebuttalRequest};
 use symeraseme_core::version;
 use symeraseme_engine::scheduler::install::{self, InstallOptions};
@@ -54,6 +54,15 @@ pub enum Outcome {
         allow_remote: bool,
         notice: Option<Vec<u8>>,
     },
+}
+
+/// What a command returns. `?` ends it with the error on stderr.
+pub(crate) type Answer = Result<Outcome, Outcome>;
+
+impl<E: std::fmt::Display> From<E> for Outcome {
+    fn from(error: E) -> Self {
+        Self::Stderr(format!("{error}\n").into_bytes())
+    }
 }
 
 /// Build the complete native Clap surface for debug assertions and tooling.
@@ -196,7 +205,7 @@ pub fn execute(args: &[String]) -> Outcome {
         Ok(parsed) if parsed.help => {
             Outcome::Stdout(render_help(&specs, &parsed.help_path).into_bytes())
         }
-        Ok(parsed) => dispatch(&specs, &parsed),
+        Ok(parsed) => dispatch(&parsed).unwrap_or_else(|error| error),
         Err(message) => Outcome::Stderr(message.into_bytes()),
     }
 }
@@ -541,23 +550,15 @@ static GLOBAL_OUTPUT: FlagSpec = FlagSpec {
     usage: "output format: text or json",
 };
 
-fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
+fn dispatch(parsed: &Parsed) -> Answer {
     let path = parsed.path.join(" ");
     match path.as_str() {
-        "version" => {
-            if parsed
-                .flags
-                .get("json")
-                .is_some_and(|value| value == "true")
-            {
-                match version::json_line(&version::current()) {
-                    Ok(bytes) => Outcome::Stdout(bytes),
-                    Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-                }
-            } else {
-                Outcome::Stdout(format!("{}\n", version::text(&version::current())).into_bytes())
-            }
+        "version" if bool_flag(parsed, "json") => {
+            Ok(Outcome::Stdout(version::json_line(&version::current())?))
         }
+        "version" => Ok(Outcome::Stdout(
+            format!("{}\n", version::text(&version::current())).into_bytes(),
+        )),
         "config show" => config_show(parsed),
         "brokers list" => brokers_list(parsed),
         "brokers show" => brokers_show(parsed),
@@ -567,61 +568,40 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
         "render-template" => render_template(parsed),
         "init-profile" => init_profile_command(parsed),
         "show-profile" => show_profile_command(parsed),
-        "serve"
-            if parsed
-                .flags
-                .get("stdio")
-                .is_some_and(|value| value == "true") =>
-        {
-            // Go prints the banner and then serves; only the banner was
-            // reproduced before, which made `serve` exit instead of serving.
-            Outcome::ServeStdio(Some(
+        "serve" | "mcp" => {
+            // Go prints the banner of the deprecated name and then serves.
+            let notice = (path == "serve").then(|| {
                 b"symeraseme serve is deprecated and will be removed. Please use symeraseme mcp instead.\n"
-                    .to_vec(),
-            ))
+                    .to_vec()
+            });
+            Ok(if bool_flag(parsed, "stdio") {
+                Outcome::ServeStdio(notice)
+            } else {
+                Outcome::ServeHttp {
+                    host: string_flag_or(parsed, "host", "127.0.0.1"),
+                    port: int_flag(parsed, "port", 8000),
+                    allow_remote: bool_flag(parsed, "allow-remote"),
+                    notice,
+                }
+            })
         }
-        "serve" => Outcome::ServeHttp {
-            host: string_flag_or(parsed, "host", "127.0.0.1"),
-            port: int_flag(parsed, "port", 8000),
-            allow_remote: bool_flag(parsed, "allow-remote"),
-            notice: Some(
-                b"symeraseme serve is deprecated and will be removed. Please use symeraseme mcp instead.\n"
-                    .to_vec(),
-            ),
-        },
-        "mcp"
-            if parsed
-                .flags
-                .get("stdio")
-                .is_some_and(|value| value == "true") =>
-        {
-            Outcome::ServeStdio(None)
-        }
-        "mcp" => Outcome::ServeHttp {
-            host: string_flag_or(parsed, "host", "127.0.0.1"),
-            port: int_flag(parsed, "port", 8000),
-            allow_remote: bool_flag(parsed, "allow-remote"),
-            notice: None,
-        },
-        "status" => {
-            let campaign = parsed.flags.get("campaign").cloned().unwrap_or_default();
-            campaign_status(parsed, &campaign)
-        }
+        "status" => campaign_status(parsed, &string_flag(parsed, "campaign")),
         "plan create" => plan_create(parsed),
         "plan delete" => plan_delete(parsed),
         "plan show" => plan_show(parsed),
         // #1392: record a request the person sent outside EraseMe.
         "requests record-sent" => record_sent_command(parsed),
         "plan execute" => plan_execute(parsed),
-        "plan status" => plan_status(parsed),
+        // `plan status` declares no `--campaign` flag at all, so it always
+        // reports every campaign.
+        "plan status" => campaign_status(parsed, ""),
         // Go's bare `tick` and `plan tick` are `tickCommandWith` with the same
         // `--dry-run` pointer; the recorded oracle bytes for `operate-tick` and
         // `operate-plan-tick` are identical, so they share one implementation.
-        "tick" => plan_tick(parsed),
-        "plan tick" => plan_tick(parsed),
+        "tick" | "plan tick" => plan_tick(parsed),
         "dashboard" => contract_command_text(
             "get_dashboard_data",
-            Map::new(),
+            json!({}),
             parsed,
             text_render::dashboard,
         ),
@@ -631,75 +611,69 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
             parsed,
             text_render::calendar,
         ),
+        // Go's `PreRunE`: every flag is always sent, defaults included.
         "requests list" => contract_command_text(
             "list_requests",
-            requests_arguments(parsed),
+            json!({
+                "campaign_id": string_flag(parsed, "campaign-id"),
+                "status": string_flag(parsed, "status"),
+                "broker_id": string_flag(parsed, "broker-id"),
+                "page": int_flag(parsed, "page", 1),
+                "page_size": int_flag(parsed, "page-size", 100),
+            }),
             parsed,
             text_render::requests_list,
         ),
         "manual-tasks list" => contract_command_text(
             "manual_tasks_list",
-            manual_tasks_arguments(parsed),
+            json!({
+                "status": string_flag(parsed, "status"),
+                "request_id": int_flag(parsed, "request-id", 0),
+            }),
             parsed,
             text_render::message,
         ),
-        "manual-tasks show" => match int_argument(parsed, "task-id", "task ID") {
-            Ok(task_id) => {
-                let mut arguments = Map::new();
-                arguments.insert("task_id".to_owned(), json!(task_id));
-                contract_command_text("manual_tasks_show", arguments, parsed, text_render::message)
-            }
-            Err(outcome) => outcome,
-        },
-        "manual-tasks complete" => match int_argument(parsed, "task-id", "task ID") {
-            Ok(task_id) => {
-                let mut arguments = Map::new();
-                arguments.insert("task_id".to_owned(), json!(task_id));
-                arguments.insert("notes".to_owned(), json!(string_flag(parsed, "notes")));
-                contract_command("manual_tasks_complete", arguments, parsed)
-            }
-            Err(outcome) => outcome,
-        },
-        "manual-tasks send" => match int_argument(parsed, "task-id", "task ID") {
-            Ok(task_id) => {
-                let mut arguments = Map::new();
-                arguments.insert("task_id".to_owned(), json!(task_id));
-                arguments.insert("dry_run".to_owned(), json!(bool_flag(parsed, "dry-run")));
-                arguments.insert(
-                    "consent_token".to_owned(),
-                    json!(string_flag(parsed, "consent")),
-                );
-                arguments.insert(
-                    "consent_file".to_owned(),
-                    json!(string_flag(parsed, "consent-file")),
-                );
-                contract_command_text("manual_tasks_send", arguments, parsed, text_render::reminder)
-            }
-            Err(outcome) => outcome,
-        },
-        "manual-tasks cleanup" => {
-            let mut arguments = Map::new();
-            arguments.insert(
-                "dry_run".to_owned(),
-                json!(
-                    parsed
-                        .flags
-                        .get("dry-run")
-                        .is_some_and(|value| value == "true")
-                ),
-            );
-            contract_command("manual_tasks_cleanup", arguments, parsed)
-        }
-        "events show" => match int_argument(parsed, "request-id", "request ID") {
-            Ok(request_id) => contract_command_text(
-                "get_events",
-                events_arguments(parsed, request_id),
-                parsed,
-                text_render::events,
-            ),
-            Err(outcome) => outcome,
-        },
-        "grant" => contract_command_rendered("grant", grant_arguments(parsed), parsed),
+        "manual-tasks show" => contract_command_text(
+            "manual_tasks_show",
+            json!({"task_id": int_argument(parsed, "task-id", "task ID")?}),
+            parsed,
+            text_render::message,
+        ),
+        "manual-tasks complete" => contract_command(
+            "manual_tasks_complete",
+            json!({
+                "task_id": int_argument(parsed, "task-id", "task ID")?,
+                "notes": string_flag(parsed, "notes"),
+            }),
+            parsed,
+        ),
+        "manual-tasks send" => contract_command_text(
+            "manual_tasks_send",
+            json!({
+                "task_id": int_argument(parsed, "task-id", "task ID")?,
+                "dry_run": bool_flag(parsed, "dry-run"),
+                "consent_token": string_flag(parsed, "consent"),
+                "consent_file": string_flag(parsed, "consent-file"),
+            }),
+            parsed,
+            text_render::reminder,
+        ),
+        "manual-tasks cleanup" => contract_command(
+            "manual_tasks_cleanup",
+            json!({"dry_run": bool_flag(parsed, "dry-run")}),
+            parsed,
+        ),
+        // Go's `PreRunE`: the positional overrides `--request-id`.
+        "events show" => contract_command_text(
+            "get_events",
+            json!({
+                "request_id": int_argument(parsed, "request-id", "request ID")?,
+                "after_event_id": int_flag(parsed, "after-event-id", 0),
+            }),
+            parsed,
+            text_render::events,
+        ),
+        "grant" => contract_command_text("grant", grant_arguments(parsed), parsed, success),
         "poll-inbox" => poll_inbox_command(parsed),
         "classify-reply" => classify_reply_command(parsed),
         "generate-rebuttal" => generate_rebuttal_command(parsed),
@@ -716,8 +690,8 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
         "footprint overview" => footprint::overview(parsed),
         "footprint profiles list" => footprint::profiles_list(parsed),
         "footprint profiles add" => footprint::profiles_add(parsed),
-        "footprint profiles confirm" => footprint::profiles_confirm(parsed),
-        "footprint profiles dismiss" => footprint::profiles_dismiss(parsed),
+        "footprint profiles confirm" => footprint::profile_state_action(parsed, "confirm"),
+        "footprint profiles dismiss" => footprint::profile_state_action(parsed, "dismiss"),
         "footprint timeline" => footprint::timeline(parsed),
         "footprint score" => footprint::score(parsed),
         "footprint plan" => footprint::plan(parsed),
@@ -726,23 +700,37 @@ fn dispatch(_specs: &[CommandSpec], parsed: &Parsed) -> Outcome {
         "footprint import google-takeout" => footprint::import_google_takeout(parsed),
         "monitor assets list" => monitor::assets_list(parsed),
         "monitor assets add" => monitor::assets_add(parsed),
-        "monitor assets remove" => monitor::assets_remove(parsed),
-        "monitor assets enable" => monitor::assets_enable(parsed),
-        "monitor assets disable" => monitor::assets_disable(parsed),
-        "monitor assets set-primary" => monitor::assets_set_primary(parsed),
+        "monitor assets remove" => monitor::asset_id_action(parsed, "remove"),
+        "monitor assets enable" => monitor::asset_id_action(parsed, "enable"),
+        "monitor assets disable" => monitor::asset_id_action(parsed, "disable"),
+        "monitor assets set-primary" => monitor::asset_id_action(parsed, "set-primary"),
         "monitor settings" => monitor::settings(parsed),
         "monitor check" => monitor::check(parsed),
         "monitor alerts list" => monitor::alerts_list(parsed),
         "monitor alerts show" => monitor::alerts_show(parsed),
-        "monitor alerts resolve" => monitor::alerts_resolve(parsed),
-        "monitor alerts reopen" => monitor::alerts_reopen(parsed),
+        "monitor alerts resolve" => monitor::alert_state_action(parsed, "resolve"),
+        "monitor alerts reopen" => monitor::alert_state_action(parsed, "reopen"),
         "monitor alerts fix" => monitor::alerts_fix(parsed),
-        _ => deferred(&path),
+        _ => Err(format!("deferred command: {path} is not implemented in Rust").into()),
     }
 }
 
-fn deferred(path: &str) -> Outcome {
-    Outcome::Stderr(format!("deferred command: {path} is not implemented in Rust\n").into_bytes())
+/// Prints `value` as one JSON line or the text `render` makes of it.
+fn emit<T: Serialize>(parsed: &Parsed, value: &T, render: impl FnOnce(&T) -> String) -> Answer {
+    emit_as(output_format(parsed)?, value, render)
+}
+
+fn emit_as<T: Serialize>(format: &str, value: &T, render: impl FnOnce(&T) -> String) -> Answer {
+    Ok(Outcome::Stdout(if format == "json" {
+        json_line(value)?
+    } else {
+        format!("{}\n", render(value)).into_bytes()
+    }))
+}
+
+/// The text of a command that has nothing else to say.
+fn success<T>(_: &T) -> String {
+    "success".to_owned()
 }
 
 #[derive(Serialize)]
@@ -799,144 +787,61 @@ fn schedule_options(parsed: &Parsed) -> InstallOptions<'static> {
     let platform_name = parsed.flags.get("platform").cloned().unwrap_or_default();
     let mut config = SchedulerConfig::default();
     if parsed.path.join(" ") == "schedule install" {
-        config.tick_hour = flag_int(parsed, "tick-hour", 10) as i32;
-        config.tick_minute = flag_int(parsed, "tick-minute", 0) as i32;
+        config.tick_hour = int_flag(parsed, "tick-hour", 10) as i32;
+        config.tick_minute = int_flag(parsed, "tick-minute", 0) as i32;
     }
     let mut options = InstallOptions::new(config);
     options.platform_name = Some(platform_name);
     // Go threads `replace_legacy` straight into InstallOptions; it is what
     // grants consent to replace a detected legacy or foreign unit.
-    options.replace_legacy = parsed
-        .flags
-        .get("replace-legacy")
-        .is_some_and(|value| value == "true");
+    options.replace_legacy = bool_flag(parsed, "replace-legacy");
     options
-}
-
-/// Reads an integer flag, falling back to the declared default. Go's cobra does
-/// the same for a flag the caller did not set.
-fn flag_int(parsed: &Parsed, name: &str, default: i64) -> i64 {
-    parsed
-        .flags
-        .get(name)
-        .and_then(|value| value.parse::<i64>().ok())
-        .unwrap_or(default)
 }
 
 /// Go's `schedule install`: the dry run renders the files, a real install also
 /// writes the wrappers and loads the native units.
-fn schedule_install(parsed: &Parsed) -> Outcome {
-    let options = schedule_options(parsed);
-    let dry_run = parsed
-        .flags
-        .get("dry-run")
-        .is_some_and(|value| value == "true");
-    if dry_run {
+fn schedule_install(parsed: &Parsed) -> Answer {
+    let mut options = schedule_options(parsed);
+    if bool_flag(parsed, "dry-run") {
         // Go's dry run goes through `Generate` on a config whose platform is
         // still the raw string, so the rejection message carries Generate's
         // longer hint. `Config::platform` is empty here, which auto-detects
         // exactly like Go's empty string does.
         let mut config = options.config.clone();
-        config.platform = match &options.platform_name {
-            Some(name) if !name.is_empty() => match Platform::parse(name) {
-                Some(platform) => Some(platform),
-                None => {
-                    return Outcome::Stderr(
-                        format!(
-                            "unsupported platform: {} (choose cron, launchd, or systemd)\n",
-                            name.to_ascii_lowercase()
-                        )
-                        .into_bytes(),
-                    );
-                }
-            },
-            _ => Some(symeraseme_engine::scheduler::detect_platform()),
-        };
-        let files = match symeraseme_engine::scheduler::generate(&config) {
-            Ok(files) => files,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let format = match output_format(parsed) {
-            Ok(format) => format,
-            Err(outcome) => return outcome,
-        };
-        if format == "json" {
-            // Go writes a `map[string]any`, so the keys come out sorted.
-            let payload = go_map_order(json!({
-                "success": true,
-                "files": files,
-                "dry_run": true,
-            }));
-            return match json_line(&payload) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        return Outcome::Stdout(b"success\n".to_vec());
+        config.platform = Some(match &options.platform_name {
+            Some(name) if !name.is_empty() => Platform::parse(name).ok_or_else(|| {
+                format!(
+                    "unsupported platform: {} (choose cron, launchd, or systemd)",
+                    name.to_ascii_lowercase()
+                )
+            })?,
+            _ => symeraseme_engine::scheduler::detect_platform(),
+        });
+        let files = symeraseme_engine::scheduler::generate(&config)?;
+        // Go writes a `map[string]any`, so the keys come out sorted.
+        let payload = go_map_order(json!({
+            "success": true,
+            "files": files,
+            "dry_run": true,
+        }));
+        return emit(parsed, &payload, success);
     }
-    let mut options = options;
-    if let Err(error) = crate::store::prepare_installed_schedule(&mut options, &process_context()) {
-        return Outcome::Stderr(format!("{error}\n").into_bytes());
-    }
-    if let Err(error) = install::install(&options) {
-        return Outcome::Stderr(format!("{error}\n").into_bytes());
-    }
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        return match json_line(&json!({"success": true})) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(b"success\n".to_vec())
+    crate::store::prepare_installed_schedule(&mut options, &process_context())?;
+    install::install(&options)?;
+    emit(parsed, &json!({"success": true}), success)
 }
 
 /// Go's `schedule uninstall`.
-fn schedule_uninstall(parsed: &Parsed) -> Outcome {
-    let options = schedule_options(parsed);
-    if let Err(error) = install::uninstall(&options) {
-        return Outcome::Stderr(format!("{error}\n").into_bytes());
-    }
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        return match json_line(&json!({"success": true})) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(b"success\n".to_vec())
+fn schedule_uninstall(parsed: &Parsed) -> Answer {
+    install::uninstall(&schedule_options(parsed))?;
+    emit(parsed, &json!({"success": true}), success)
 }
 
 /// Go's `schedule status`. JSON is Go's payload; text mode lists one line per
 /// scheduler unit instead of Go's bare `success` (#1302).
-fn schedule_status(parsed: &Parsed) -> Outcome {
-    let options = schedule_options(parsed);
-    let result = match install::status(&options) {
-        Ok(result) => result,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        return match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    match serde_json::to_value(&result) {
-        Ok(value) => {
-            Outcome::Stdout(format!("{}\n", text_render::schedule_status(&value)).into_bytes())
-        }
-        Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-    }
+fn schedule_status(parsed: &Parsed) -> Answer {
+    let result = serde_json::to_value(install::status(&schedule_options(parsed))?)?;
+    emit(parsed, &result, text_render::schedule_status)
 }
 
 /// The wall clock, as Go's `time.Now().UTC()`. The `time` crate is built
@@ -961,13 +866,15 @@ fn open_store() -> Result<Store, String> {
     crate::store::open(&process_context())
 }
 
-fn with_store_outcome(store: Store, operation: impl FnOnce(&Store) -> Outcome) -> Outcome {
-    let (outcome, close) = crate::store::with_store(store, operation);
+/// Runs `operation` on the open event store; a failed close is reported even
+/// after a successful command.
+fn with_store(operation: impl FnOnce(&Store) -> Answer) -> Answer {
+    let (answer, close) = crate::store::with_store(open_store()?, operation);
     let Err(close) = close else {
-        return outcome;
+        return answer;
     };
     let close = format!("eventstore: close: {close}\n").into_bytes();
-    match outcome {
+    Err(match answer.unwrap_or_else(|error| error) {
         Outcome::Stdout(stdout) => Outcome::StdoutStderr(stdout, close),
         Outcome::StdoutStderr(stdout, mut stderr) => {
             stderr.extend_from_slice(&close);
@@ -978,7 +885,7 @@ fn with_store_outcome(store: Store, operation: impl FnOnce(&Store) -> Outcome) -
             Outcome::Stderr(stderr)
         }
         _ => Outcome::Stderr(close),
-    }
+    })
 }
 
 /// Go's `%v` rendering of a string-keyed map: sorted keys, plain values.
@@ -1011,27 +918,14 @@ fn planning_profile(parsed: &Parsed) -> Result<Option<Profile>, String> {
 }
 
 /// `plan create` — Go's `realPlanCommand`'s `create`.
-fn plan_create(parsed: &Parsed) -> Outcome {
-    let campaign_id = string_flag(parsed, "campaign");
-    if campaign_id.is_empty() {
-        return Outcome::Stderr(b"--campaign is required\n".to_vec());
-    }
-    let identity_hash = match planning_profile(parsed) {
-        Ok(profile) => profile
-            .as_ref()
-            .map(symeraseme_core::identity::hash_profile)
-            .unwrap_or_default(),
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let brokers = match load_brokers() {
-        Ok(brokers) => brokers,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
+fn plan_create(parsed: &Parsed) -> Answer {
+    let campaign_id = required_campaign(parsed)?;
+    let identity_hash = planning_profile(parsed)?
+        .as_ref()
+        .map(symeraseme_core::identity::hash_profile)
+        .unwrap_or_default();
+    let brokers = load_brokers()?;
+    with_store(|store| {
         let options = campaign::PlanOpts {
             campaign_id,
             jurisdiction: string_flag(parsed, "jurisdiction"),
@@ -1046,39 +940,30 @@ fn plan_create(parsed: &Parsed) -> Outcome {
             // #1392: `--broker` (repeatable) plans exactly these brokers.
             broker_ids: repeated_flag(parsed, "broker"),
         };
-        let result =
-            match campaign::plan_campaign(store, &brokers, &identity_hash, &options, now_utc()) {
-                Ok(result) => result,
-                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+        let result = campaign::plan_campaign(store, &brokers, &identity_hash, &options, now_utc())?;
+        emit(parsed, &result, |result| {
+            // #1360: name the brokers left out because the campaign already has
+            // a request for them; a first plan prints exactly Go's line.
+            let skipped = if result.skipped > 0 {
+                format!(
+                    ", skipped {} broker(s) already in the campaign",
+                    result.skipped
+                )
+            } else {
+                String::new()
             };
-        let format = match output_format(parsed) {
-            Ok(format) => format,
-            Err(outcome) => return outcome,
-        };
-        if format == "json" {
-            return match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        // #1360: name the brokers left out because the campaign already has a
-        // request for them; a first plan prints exactly Go's line.
-        let skipped = if result.skipped > 0 {
             format!(
-                ", skipped {} broker(s) already in the campaign",
-                result.skipped
-            )
-        } else {
-            String::new()
-        };
-        Outcome::Stdout(
-            format!(
-                "planned {} request(s) for campaign {}{skipped}\n",
+                "planned {} request(s) for campaign {}{skipped}",
                 result.planned, result.campaign_id
             )
-            .into_bytes(),
-        )
+        })
     })
+}
+
+fn required_campaign(parsed: &Parsed) -> Result<String, &'static str> {
+    Some(string_flag(parsed, "campaign"))
+        .filter(|campaign| !campaign.is_empty())
+        .ok_or("--campaign is required")
 }
 
 /// `plan delete` — post-cutover addition (#1297), no Go counterpart.
@@ -1086,46 +971,28 @@ fn plan_create(parsed: &Parsed) -> Outcome {
 /// Deletes a campaign whose requests are all still PLANNED and carry no
 /// evidence; see [`symeraseme_core::storage::delete_never_sent_campaign`].
 /// `--output` is validated before the store is touched.
-fn plan_delete(parsed: &Parsed) -> Outcome {
-    let campaign_id = string_flag(parsed, "campaign");
-    if campaign_id.is_empty() {
-        return Outcome::Stderr(b"--campaign is required\n".to_vec());
-    }
-    let format = match output_format(parsed) {
-        Ok(format) => format.to_owned(),
-        Err(outcome) => return outcome,
-    };
+fn plan_delete(parsed: &Parsed) -> Answer {
+    let campaign_id = required_campaign(parsed)?;
+    output_format(parsed)?;
     let dry_run = bool_flag(parsed, "dry-run");
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let result = match symeraseme_core::storage::delete_never_sent_campaign(
-            store,
-            &campaign_id,
-            dry_run,
-        ) {
-            Ok(result) => result,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        if format == "json" {
-            return match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        let counts = &result.counts;
-        let rows = format!(
-            "{} request(s), {} event(s), {} state row(s), {} campaign row(s)",
-            counts.removal_requests, counts.request_events, counts.request_state, counts.campaigns
-        );
-        let line = if result.dry_run {
-            format!("dry run: would delete campaign {campaign_id}: {rows}\n")
-        } else {
-            format!("deleted campaign {campaign_id}: {rows}\n")
-        };
-        Outcome::Stdout(line.into_bytes())
+    with_store(|store| {
+        let result =
+            symeraseme_core::storage::delete_never_sent_campaign(store, &campaign_id, dry_run)?;
+        emit(parsed, &result, |result| {
+            let counts = &result.counts;
+            let rows = format!(
+                "{} request(s), {} event(s), {} state row(s), {} campaign row(s)",
+                counts.removal_requests,
+                counts.request_events,
+                counts.request_state,
+                counts.campaigns
+            );
+            if result.dry_run {
+                format!("dry run: would delete campaign {campaign_id}: {rows}")
+            } else {
+                format!("deleted campaign {campaign_id}: {rows}")
+            }
+        })
     })
 }
 
@@ -1135,79 +1002,50 @@ fn plan_delete(parsed: &Parsed) -> Outcome {
 /// the request stops being `SEND_FAILED`, gets its deadline and rejoins the
 /// reminder/escalation schedule. Output follows the sibling `plan delete`
 /// shapes: one text line, or the same record as one JSON line.
-fn record_sent_command(parsed: &Parsed) -> Outcome {
-    let Some(argument) = parsed.positional.first() else {
-        return Outcome::Stderr(b"accepts 1 arg(s), received 0\n".to_vec());
-    };
-    let request_id = match argument.parse::<i64>() {
-        Ok(request_id) => request_id,
-        Err(_) => {
-            return Outcome::Stderr(format!("invalid request ID {argument:?}\n").into_bytes());
-        }
-    };
+fn record_sent_command(parsed: &Parsed) -> Answer {
+    let argument = required_argument(parsed)?;
+    let request_id = argument
+        .parse::<i64>()
+        .map_err(|_| format!("invalid request ID {argument:?}"))?;
     let to = string_flag(parsed, "to");
     if to.trim().is_empty() {
-        return Outcome::Stderr(b"--to is required\n".to_vec());
+        return Err("--to is required".into());
     }
     // The format is validated before the store is touched, as `plan delete` does.
-    let format = match output_format(parsed) {
-        Ok(format) => format.to_owned(),
-        Err(outcome) => return outcome,
-    };
+    output_format(parsed)?;
     let message_id = string_flag(parsed, "message-id");
-    let message_id = message_id.trim();
-    let message_id = (!message_id.is_empty()).then_some(message_id);
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let recorded = match campaign::record_sent(store, request_id, &to, message_id, now_utc()) {
-            Ok(recorded) => recorded,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        if format == "json" {
-            return match json_line(&recorded) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        Outcome::Stdout(
+    let message_id = Some(message_id.trim()).filter(|id| !id.is_empty());
+    with_store(|store| {
+        let recorded = campaign::record_sent(store, request_id, &to, message_id, now_utc())?;
+        emit(parsed, &recorded, |recorded| {
             format!(
-                "recorded SENT for request {} ({}): to={}, deadline_at={}\n",
+                "recorded SENT for request {} ({}): to={}, deadline_at={}",
                 recorded.request_id, recorded.broker_id, recorded.to, recorded.deadline_at
             )
-            .into_bytes(),
-        )
+        })
     })
 }
 
+fn required_argument(parsed: &Parsed) -> Result<&String, &'static str> {
+    parsed
+        .positional
+        .first()
+        .ok_or("accepts 1 arg(s), received 0")
+}
+
 /// `plan show` — Go's `campaign.GetPlan` behind the `show` subcommand.
-fn plan_show(parsed: &Parsed) -> Outcome {
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let campaign_id = string_flag(parsed, "campaign");
-        let status = string_flag(parsed, "status");
-        let result = match campaign::get_plan(store, &campaign_id, &status) {
-            Ok(result) => Value::Object(result),
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let label = result["campaign_id"].as_str().unwrap_or("all");
-        let total = result["total"].as_u64().unwrap_or_default();
-        let format = match output_format(parsed) {
-            Ok(format) => format,
-            Err(outcome) => return outcome,
-        };
-        if format == "json" {
-            return match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        Outcome::Stdout(format!("campaign {label}: {total} request(s)\n").into_bytes())
+fn plan_show(parsed: &Parsed) -> Answer {
+    with_store(|store| {
+        let result = campaign::get_plan(
+            store,
+            &string_flag(parsed, "campaign"),
+            &string_flag(parsed, "status"),
+        )?;
+        emit(parsed, &Value::Object(result), |result| {
+            let label = result["campaign_id"].as_str().unwrap_or("all");
+            let total = result["total"].as_u64().unwrap_or_default();
+            format!("campaign {label}: {total} request(s)")
+        })
     })
 }
 
@@ -1217,24 +1055,14 @@ fn plan_show(parsed: &Parsed) -> Outcome {
 /// adapter with no `FormExecutor` and leaves the email sender nil. Since #1376
 /// the letters are rendered from their templates and a live run sends them
 /// through the SMTP sender configured with `SYMERASEME_SMTP_*`.
-fn plan_execute(parsed: &Parsed) -> Outcome {
-    let campaign_id = string_flag(parsed, "campaign");
-    if campaign_id.is_empty() {
-        return Outcome::Stderr(b"--campaign is required\n".to_vec());
-    }
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
+fn plan_execute(parsed: &Parsed) -> Answer {
+    let campaign_id = required_campaign(parsed)?;
+    with_store(|store| {
         let dry_run = bool_flag(parsed, "dry-run");
-        if !dry_run && let Err(error) = consent_gate(parsed) {
-            return Outcome::Stderr(format!("{error}\n").into_bytes());
+        if !dry_run {
+            consent_gate(parsed)?;
         }
-        let brokers = match load_brokers() {
-            Ok(brokers) => brokers,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
+        let brokers = load_brokers()?;
         let profile = planning_profile(parsed);
         let now = now_utc();
         let renderer = campaign::letter_renderer(&brokers);
@@ -1243,21 +1071,18 @@ fn plan_execute(parsed: &Parsed) -> Outcome {
         let smtp = if dry_run {
             None
         } else {
-            match symeraseme_core::email::config::load_smtp_config() {
-                Ok(config) => config.map(|config| {
-                    let from = config.from.clone();
-                    (
-                        symeraseme_core::email::smtp::NetSmtpTransport::new(config),
-                        from,
-                    )
-                }),
-                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-            }
+            symeraseme_core::email::config::load_smtp_config()?.map(|config| {
+                let from = config.from.clone();
+                (
+                    symeraseme_core::email::smtp::NetSmtpTransport::new(config),
+                    from,
+                )
+            })
         };
         let sender = smtp
             .as_ref()
             .map(|(transport, from)| campaign::smtp_sender(transport, from, now));
-        let result = match campaign::execute_campaign(
+        let result = campaign::execute_campaign(
             store,
             &campaign_id,
             &campaign::ExecuteOpts {
@@ -1272,22 +1097,10 @@ fn plan_execute(parsed: &Parsed) -> Outcome {
             profile.as_ref().map(Option::as_ref).map_err(String::as_str),
             int_flag(parsed, "batch-size", 5),
             now,
-        ) {
-            Ok(result) => result,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let format = match output_format(parsed) {
-            Ok(format) => format,
-            Err(outcome) => return outcome,
-        };
-        if format == "json" {
-            return match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        let text = text_render::plan_execute(&Value::Object(result), dry_run);
-        Outcome::Stdout(format!("{text}\n").into_bytes())
+        )?;
+        emit(parsed, &Value::Object(result), |result| {
+            text_render::plan_execute(result, dry_run)
+        })
     })
 }
 
@@ -1308,17 +1121,6 @@ fn consent_gate(parsed: &Parsed) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-/// `plan status` — Go's `planStatusCommand`.
-///
-/// The order is Go's and it is observable: the store is opened first, the status
-/// is computed second, and only then is `--output` validated. A broken store
-/// therefore wins over a bad `--output` value.
-fn plan_status(parsed: &Parsed) -> Outcome {
-    // `plan status` declares no `--campaign` flag at all, so it always reports
-    // every campaign.
-    campaign_status(parsed, "")
-}
-
 /// Go's `status` and `plan status` are the same body.
 ///
 /// `realStatusCommand` and `planStatusCommand` both call
@@ -1326,38 +1128,33 @@ fn plan_status(parsed: &Parsed) -> Outcome {
 /// `Total: %v`; only the top-level `status` declares a `--campaign` flag. The
 /// recorded oracle bytes are identical for both commands, which is what makes
 /// this a shared function rather than two implementations.
-fn campaign_status(parsed: &Parsed, campaign_id: &str) -> Outcome {
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let result = match reporting::get_campaign_status(store, campaign_id, now_utc()) {
-            Ok(result) => result,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let format = match output_format(parsed) {
-            Ok(format) => format,
-            Err(outcome) => return outcome,
-        };
-        if format == "json" {
-            return match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        // Post-cutover (#1295): was Go's `map[open:A requests:B resolved:C]`.
-        let totals = &result["totals"];
-        Outcome::Stdout(
+///
+/// The order is Go's and it is observable: the store is opened first, the status
+/// is computed second, and only then is `--output` validated. A broken store
+/// therefore wins over a bad `--output` value.
+fn campaign_status(parsed: &Parsed, campaign_id: &str) -> Answer {
+    with_store(|store| {
+        let result = reporting::get_campaign_status(store, campaign_id, now_utc())?;
+        emit(parsed, &result, |result| {
+            // Post-cutover (#1295): was Go's `map[open:A requests:B resolved:C]`.
+            let totals = &result["totals"];
             format!(
-                "Total: {} requests, {} open, {} resolved\n",
+                "Total: {} requests, {} open, {} resolved",
                 go_value(&totals["requests"]),
                 go_value(&totals["open"]),
                 go_value(&totals["resolved"]),
             )
-            .into_bytes(),
-        )
+        })
     })
+}
+
+/// The positional argument or its flag, without surrounding space.
+fn positional_target(parsed: &Parsed, flag: &str, label: &str) -> Result<String, String> {
+    let value = parsed.positional.first().or(parsed.flags.get(flag));
+    value
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| format!("{label} is required"))
 }
 
 /// One string flag as the command saw it; `""` when it was not given.
@@ -1406,24 +1203,17 @@ fn contract_handler_for(root: std::path::PathBuf, config: ConfigContext) -> Cont
 
 /// The `mcp --stdio` / `serve --stdio` body: an optional banner on stderr,
 /// then Go's `ServeStdio` loop over the process pipes. Clean EOF exits 0.
-pub(crate) fn serve_stdio(notice: Option<Vec<u8>>) -> Outcome {
+pub(crate) fn serve_stdio(notice: Option<Vec<u8>>) -> Answer {
     use std::io::Write as _;
 
     if let Some(bytes) = &notice {
         let _ = std::io::stderr().write_all(bytes);
     }
-    let handler = match contract_handler() {
-        Ok(handler) => handler,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let stdin = std::io::stdin();
-    let stdout = std::io::stdout();
-    let mut input = stdin.lock();
-    let mut output = stdout.lock();
-    match crate::mcp::stream::serve_stdio(&mut input, &mut output, &handler) {
-        Ok(()) => Outcome::Stdout(Vec::new()),
-        Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-    }
+    let handler = contract_handler()?;
+    let mut input = std::io::stdin().lock();
+    let mut output = std::io::stdout().lock();
+    crate::mcp::stream::serve_stdio(&mut input, &mut output, &handler)?;
+    Ok(Outcome::Stdout(Vec::new()))
 }
 
 /// Starts the production MCP HTTP server after the command surface has been
@@ -1433,69 +1223,52 @@ pub(crate) fn serve_http(
     port: i64,
     allow_remote: bool,
     notice: Option<Vec<u8>>,
-) -> Outcome {
+) -> Answer {
     use std::io::Write as _;
 
     if let Some(bytes) = notice {
         let _ = std::io::stderr().write_all(&bytes);
     }
-    match crate::mcp::http::serve(host, port, allow_remote, || {
+    crate::mcp::http::serve(host, port, allow_remote, || {
         contract_handler().map(|handler| std::sync::Arc::new(handler) as std::sync::Arc<_>)
-    }) {
-        Ok(()) => Outcome::Stdout(Vec::new()),
-        Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-    }
+    })?;
+    Ok(Outcome::Stdout(Vec::new()))
 }
 
 /// The CLI commands that are thin wrappers over a mutating MCP tool share Go's
 /// body: call the tool, print its result as JSON, or `success` in text mode.
 /// Read-only commands use [`contract_command_text`] instead (#1302).
-fn contract_command(tool: &str, arguments: Map<String, Value>, parsed: &Parsed) -> Outcome {
-    match contract_result(tool, &arguments, parsed) {
-        Err(outcome) => outcome,
-        Ok(None) => Outcome::Stdout(b"success\n".to_vec()),
-        Ok(Some(result)) => match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        },
-    }
+/// Like Go's `RunE`, the tool runs before the format is validated, so a tool
+/// error takes precedence over a format error.
+fn contract_command(tool: &str, arguments: Value, parsed: &Parsed) -> Answer {
+    emit(parsed, &contract_call(tool, arguments)?, success)
 }
 
 /// [`contract_command`] for the read-only tools: JSON mode is unchanged, text
 /// mode prints the payload through `render` instead of `success` (#1302). A
-/// `success: false` payload prints its `error`. Like Go's `RunE`, the tool
-/// runs before the format is validated.
+/// `success: false` payload prints its `error`.
 fn contract_command_text(
     tool: &str,
-    arguments: Map<String, Value>,
+    arguments: Value,
     parsed: &Parsed,
     render: fn(&Value) -> String,
-) -> Outcome {
-    let result = match contract_call(tool, &arguments) {
-        Ok(result) => result,
-        Err(outcome) => return outcome,
-    };
-    match output_format(parsed) {
-        Err(outcome) => outcome,
-        Ok("json") => match result {
-            // Pre-rendered Go struct JSON (`get_events`) is written verbatim.
-            Value::String(rendered) => Outcome::Stdout(format!("{rendered}\n").into_bytes()),
-            result => match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            },
-        },
-        Ok(_) => {
-            let text = text_render::failure(&result).unwrap_or_else(|| render(&result));
-            Outcome::Stdout(format!("{text}\n").into_bytes())
-        }
+) -> Answer {
+    let result = contract_call(tool, arguments)?;
+    let format = output_format(parsed)?;
+    if let ("json", Value::String(rendered)) = (format, &result) {
+        // Go marshals a struct here (`get_events`, `grant --list-tokens`) and
+        // keeps its field order, so the tool returns the finished JSON text.
+        return Ok(Outcome::Stdout(format!("{rendered}\n").into_bytes()));
     }
+    emit_as(format, &result, |result| {
+        text_render::failure(result).unwrap_or_else(|| render(result))
+    })
 }
 
 /// Go's `poll-inbox` CLI adapter: forward only explicitly supplied flags and
 /// print the handler's message in text mode.
-fn poll_inbox_command(parsed: &Parsed) -> Outcome {
-    let mut arguments = Map::new();
+fn poll_inbox_command(parsed: &Parsed) -> Answer {
+    let mut arguments = json!({});
     for (flag, key) in [
         ("host", "host"),
         ("username", "username"),
@@ -1505,63 +1278,23 @@ fn poll_inbox_command(parsed: &Parsed) -> Outcome {
         ("folders", "folders"),
     ] {
         if let Some(value) = parsed.flags.get(flag) {
-            arguments.insert(key.to_owned(), json!(value));
+            arguments[key] = json!(value);
         }
     }
-    for flag in ["port", "since", "since-days"] {
-        if let Some(value) = parsed.flags.get(flag) {
-            let number = match value.parse::<i64>() {
-                Ok(number) => number,
-                Err(_) => {
-                    let parse_error = if value.parse::<i64>().is_err_and(|error| {
-                        matches!(
-                            error.kind(),
-                            std::num::IntErrorKind::PosOverflow
-                                | std::num::IntErrorKind::NegOverflow
-                        )
-                    }) {
-                        "value out of range"
-                    } else {
-                        "invalid syntax"
-                    };
-                    return Outcome::Stderr(format!(
-                        "invalid argument {value:?} for \"--{flag}\" flag: strconv.ParseInt: parsing {value:?}: {parse_error}\n"
-                    ).into_bytes());
-                }
-            };
-            if flag == "port" {
-                arguments.insert("port".to_owned(), json!(number));
-            } else {
-                arguments.insert("since_days".to_owned(), json!(number));
-            }
+    // `parse` rejects anything but an integer and gives both names of the
+    // window the same value.
+    for (flag, key) in [("port", "port"), ("since", "since_days")] {
+        if parsed.flags.contains_key(flag) {
+            arguments[key] = json!(int_flag(parsed, flag, 0));
         }
     }
-    if let Some(value) = parsed.flags.get("ssl") {
-        arguments.insert("ssl".to_owned(), json!(value == "true"));
+    if parsed.flags.contains_key("ssl") {
+        arguments["ssl"] = json!(bool_flag(parsed, "ssl"));
     }
-
-    let handler = match contract_handler() {
-        Ok(handler) => handler,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let result = match handler.call("poll_inbox", &arguments) {
-        Ok(result) => result,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    match output_format(parsed) {
-        Err(outcome) => outcome,
-        Ok("json") => match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        },
-        Ok(_) => Outcome::Stdout(
-            result
-                .get("message")
-                .and_then(Value::as_str)
-                .map(|message| format!("{message}\n").into_bytes())
-                .unwrap_or_else(|| b"success\n".to_vec()),
-        ),
-    }
+    let result = contract_call("poll_inbox", arguments)?;
+    emit(parsed, &result, |result| {
+        result["message"].as_str().unwrap_or("success").to_owned()
+    })
 }
 
 /// Build the provider client selected by Go's `llm.Create`, including CoreKit's
@@ -1606,14 +1339,14 @@ fn triage_agent_call<'a>(
     }
 }
 
-fn triage_error_bytes(raw_error: &std::sync::Mutex<Option<Vec<u8>>>, message: &str) -> Vec<u8> {
+fn triage_error(raw_error: &std::sync::Mutex<Option<Vec<u8>>>, message: &str) -> Outcome {
     let mut bytes = raw_error
         .lock()
         .expect("triage error mutex")
         .take()
         .unwrap_or_else(|| message.as_bytes().to_vec());
     bytes.push(b'\n');
-    bytes
+    Outcome::Stderr(bytes)
 }
 
 /// The identity profile (when one exists) and the registry for reply triage.
@@ -1625,91 +1358,46 @@ fn triage_context(parsed: &Parsed) -> Result<(Option<Profile>, Vec<Broker>), Str
     Ok((profile, brokers))
 }
 
-fn classify_reply_command(parsed: &Parsed) -> Outcome {
-    let request_id = match triage_request_id(parsed) {
-        Ok(request_id) => request_id,
-        Err(outcome) => return outcome,
-    };
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let agent = match triage_agent(parsed) {
-            Ok(agent) => agent,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let (profile, request) = match triage_context(parsed) {
-            Ok((profile, brokers)) => {
-                match ClassifyRequest::for_request(store, &brokers, request_id) {
-                    Ok(request) => (profile, request),
-                    Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-                }
-            }
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
+fn classify_reply_command(parsed: &Parsed) -> Answer {
+    let request_id = triage_request_id(parsed)?;
+    with_store(|store| {
+        let agent = triage_agent(parsed)?;
+        let (profile, brokers) = triage_context(parsed)?;
+        let request = ClassifyRequest::for_request(store, &brokers, request_id)?;
         let redaction = profile.as_ref().map(triage_service::redaction_profile);
         let raw_error = std::sync::Mutex::new(None);
-        let call = triage_agent_call(&agent, &raw_error);
-        let outcome = match triage_service::Service::new(store).classify_reply(
-            request_id,
-            &request,
-            redaction.as_ref(),
-            Some(&call),
-            bool_flag(parsed, "save") || !parsed.flags.contains_key("save"),
-        ) {
-            Ok(outcome) => outcome,
-            Err(error) => return Outcome::Stderr(triage_error_bytes(&raw_error, &error)),
-        };
+        let outcome = triage_service::Service::new(store)
+            .classify_reply(
+                request_id,
+                &request,
+                redaction.as_ref(),
+                Some(&triage_agent_call(&agent, &raw_error)),
+                string_flag(parsed, "save") != "false",
+            )
+            .map_err(|error| triage_error(&raw_error, &error))?;
         if let Some(error) = outcome.error {
-            return Outcome::Stderr(triage_error_bytes(&raw_error, &error));
+            return Err(triage_error(&raw_error, &error));
         }
-        match output_format(parsed) {
-            Ok("json") => match json_line(&outcome.result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            },
-            Ok(_) => Outcome::Stdout(b"success\n".to_vec()),
-            Err(outcome) => outcome,
-        }
+        emit(parsed, &outcome.result, success)
     })
 }
 
-fn generate_rebuttal_command(parsed: &Parsed) -> Outcome {
-    let request_id = match triage_request_id(parsed) {
-        Ok(request_id) => request_id,
-        Err(outcome) => return outcome,
-    };
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let agent = match triage_agent(parsed) {
-            Ok(agent) => agent,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let (profile, request) = match triage_context(parsed) {
-            Ok((profile, brokers)) => {
-                match RebuttalRequest::for_request(store, &brokers, request_id) {
-                    Ok(request) => (profile, request),
-                    Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-                }
-            }
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
+fn generate_rebuttal_command(parsed: &Parsed) -> Answer {
+    let request_id = triage_request_id(parsed)?;
+    with_store(|store| {
+        let agent = triage_agent(parsed)?;
+        let (profile, brokers) = triage_context(parsed)?;
+        let request = RebuttalRequest::for_request(store, &brokers, request_id)?;
         let raw_error = std::sync::Mutex::new(None);
-        let call = triage_agent_call(&agent, &raw_error);
-        let result = match triage_service::Service::new(store).generate_rebuttal(
-            request_id,
-            &request,
-            profile.as_ref(),
-            Some(&call),
-            bool_flag(parsed, "save") || !parsed.flags.contains_key("save"),
-        ) {
-            Ok(result) => result,
-            Err(error) => return Outcome::Stderr(triage_error_bytes(&raw_error, &error)),
-        };
+        let result = triage_service::Service::new(store)
+            .generate_rebuttal(
+                request_id,
+                &request,
+                profile.as_ref(),
+                Some(&triage_agent_call(&agent, &raw_error)),
+                string_flag(parsed, "save") != "false",
+            )
+            .map_err(|error| triage_error(&raw_error, &error))?;
         let result = json!({
             "template_name": result.template_name,
             "label": result.label,
@@ -1722,100 +1410,31 @@ fn generate_rebuttal_command(parsed: &Parsed) -> Outcome {
             "llm_used": result.llm_used,
             "usage": result.usage.record(),
         });
-        match output_format(parsed) {
-            Ok("json") => match json_line(&result) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            },
-            Ok(_) => Outcome::Stdout(b"success\n".to_vec()),
-            Err(outcome) => outcome,
-        }
+        emit(parsed, &result, success)
     })
 }
 
-/// The tool result when the command asked for JSON, `None` for text mode.
-fn contract_result(
-    tool: &str,
-    arguments: &Map<String, Value>,
-    parsed: &Parsed,
-) -> Result<Option<Value>, Outcome> {
-    contract_result_with_format(tool, arguments, output_format(parsed))
-}
-
-/// [`contract_result`] with an explicit format: `generate-dashboard` and
-/// `generate-report` declare their own `--output` file flag, so Go reads the
-/// format from the root persistent flag instead of the merged value. Like
-/// Go's `RunE`, the tool runs before the format is validated, so a tool
-/// error takes precedence over a format error.
-fn contract_result_with_format(
-    tool: &str,
-    arguments: &Map<String, Value>,
-    format: Result<&str, Outcome>,
-) -> Result<Option<Value>, Outcome> {
-    let result = contract_call(tool, arguments)?;
-    Ok((format? == "json").then_some(result))
-}
-
-/// Runs one contract tool; a failure becomes the stderr outcome.
-fn contract_call(tool: &str, arguments: &Map<String, Value>) -> Result<Value, Outcome> {
-    let handler =
-        contract_handler().map_err(|error| Outcome::Stderr(format!("{error}\n").into_bytes()))?;
-    handler
-        .call(tool, arguments)
-        .map_err(|error| Outcome::Stderr(format!("{error}\n").into_bytes()))
-}
-
-/// `contract_command` for the tools whose JSON result is carried as pre-rendered
-/// text because Go marshals a *struct* there and keeps its field order:
-/// `grant --list-tokens`' `[]ConsentToken` (`get_events` has its own text form).
-fn contract_command_rendered(
-    tool: &str,
-    arguments: Map<String, Value>,
-    parsed: &Parsed,
-) -> Outcome {
-    match contract_result(tool, &arguments, parsed) {
-        Err(outcome) => outcome,
-        Ok(None) => Outcome::Stdout(b"success\n".to_vec()),
-        Ok(Some(Value::String(rendered))) => Outcome::Stdout(format!("{rendered}\n").into_bytes()),
-        Ok(Some(result)) => match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        },
-    }
-}
-
-/// Go's `events show` `PreRunE`: the positional overrides `--request-id`.
-fn events_arguments(parsed: &Parsed, request_id: i64) -> Map<String, Value> {
-    let mut arguments = Map::new();
-    arguments.insert("request_id".to_owned(), json!(request_id));
-    arguments.insert(
-        "after_event_id".to_owned(),
-        json!(int_flag(parsed, "after-event-id", 0)),
-    );
-    arguments
+/// Runs one contract tool; `arguments` is a JSON object.
+fn contract_call(tool: &str, arguments: Value) -> Result<Value, Outcome> {
+    let arguments = arguments.as_object().cloned().unwrap_or_default();
+    Ok(contract_handler()?.call(tool, &arguments)?)
 }
 
 /// Go's `grant` `PreRunE`: every flag is sent, the positional overrides
 /// `--command`, and `--list` is a second name for `--list-tokens`.
-fn grant_arguments(parsed: &Parsed) -> Map<String, Value> {
+fn grant_arguments(parsed: &Parsed) -> Value {
     let command = match parsed.positional.first() {
         Some(positional) => positional.clone(),
         None => string_flag_or(parsed, "command", "execute"),
     };
-    let mut arguments = Map::new();
-    arguments.insert("command".to_owned(), json!(command));
-    arguments.insert("ttl".to_owned(), json!(int_flag(parsed, "ttl", 86_400)));
-    arguments.insert("revoke".to_owned(), json!(string_flag(parsed, "revoke")));
-    arguments.insert(
-        "revoke_all".to_owned(),
-        json!(bool_flag(parsed, "revoke-all")),
-    );
-    arguments.insert(
-        "list_tokens".to_owned(),
-        json!(bool_flag(parsed, "list-tokens") || bool_flag(parsed, "list")),
-    );
-    arguments.insert("dry_run".to_owned(), json!(bool_flag(parsed, "dry-run")));
-    arguments
+    json!({
+        "command": command,
+        "ttl": int_flag(parsed, "ttl", 86_400),
+        "revoke": string_flag(parsed, "revoke"),
+        "revoke_all": bool_flag(parsed, "revoke-all"),
+        "list_tokens": bool_flag(parsed, "list-tokens") || bool_flag(parsed, "list"),
+        "dry_run": bool_flag(parsed, "dry-run"),
+    })
 }
 
 /// Go's `generate-dashboard` `PreRunE`: every flag is sent, `--open` and
@@ -1823,33 +1442,15 @@ fn grant_arguments(parsed: &Parsed) -> Map<String, Value> {
 /// `report.html`. The format comes from the root persistent `--output`
 /// because the local `--output` names the file, exactly like cobra's
 /// shadowing.
-fn generate_dashboard_command(parsed: &Parsed) -> Outcome {
-    let mut arguments = Map::new();
-    arguments.insert(
-        "output".to_owned(),
-        json!(
-            parsed
-                .local_output
-                .clone()
-                .unwrap_or("report.html".to_owned())
-        ),
-    );
-    arguments.insert(
-        "auto_open".to_owned(),
-        json!(bool_flag(parsed, "open") || bool_flag(parsed, "auto-open")),
-    );
-    arguments.insert(
-        "auto_refresh".to_owned(),
-        json!(int_flag(parsed, "auto-refresh", 0)),
-    );
-    match contract_result_with_format("generate_dashboard", &arguments, persistent_format(parsed)) {
-        Err(outcome) => outcome,
-        Ok(None) => Outcome::Stdout(b"success\n".to_vec()),
-        Ok(Some(result)) => match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        },
-    }
+fn generate_dashboard_command(parsed: &Parsed) -> Answer {
+    let output = parsed.local_output.as_deref().unwrap_or("report.html");
+    let arguments = json!({
+        "output": output,
+        "auto_open": bool_flag(parsed, "open") || bool_flag(parsed, "auto-open"),
+        "auto_refresh": int_flag(parsed, "auto-refresh", 0),
+    });
+    let result = contract_call("generate_dashboard", arguments)?;
+    emit_as(persistent_format(parsed)?, &result, success)
 }
 
 /// Go's `generate-report` `PreRunE`: every flag is sent, `--all` and
@@ -1859,268 +1460,150 @@ fn generate_dashboard_command(parsed: &Parsed) -> Outcome {
 /// Post-cutover change #1366: text mode prints the report when no file was
 /// named, or the written path, instead of Go's bare `success` (which dropped
 /// the report). As in Go, the tool runs before the format is validated.
-fn generate_report_command(parsed: &Parsed) -> Outcome {
-    let mut arguments = Map::new();
-    arguments.insert(
-        "campaign_id".to_owned(),
-        json!(string_flag(parsed, "campaign-id")),
-    );
-    arguments.insert(
-        "format".to_owned(),
-        json!(string_flag_or(parsed, "format", "html")),
-    );
-    arguments.insert(
-        "output".to_owned(),
-        json!(parsed.local_output.clone().unwrap_or_default()),
-    );
-    arguments.insert(
-        "all_campaigns".to_owned(),
-        json!(bool_flag(parsed, "all-campaigns") || bool_flag(parsed, "all")),
-    );
-    let result = match contract_call("generate_report", &arguments) {
-        Ok(result) => result,
-        Err(outcome) => return outcome,
-    };
-    match persistent_format(parsed) {
-        Err(outcome) => outcome,
-        Ok("json") => match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        },
-        Ok(_) => Outcome::Stdout(text_render::generated_report(&result).into_bytes()),
-    }
+fn generate_report_command(parsed: &Parsed) -> Answer {
+    let arguments = json!({
+        "campaign_id": string_flag(parsed, "campaign-id"),
+        "format": string_flag_or(parsed, "format", "html"),
+        "output": parsed.local_output.clone().unwrap_or_default(),
+        "all_campaigns": bool_flag(parsed, "all-campaigns") || bool_flag(parsed, "all"),
+    });
+    let result = contract_call("generate_report", arguments)?;
+    Ok(Outcome::Stdout(match persistent_format(parsed)? {
+        "json" => json_line(&result)?,
+        _ => text_render::generated_report(&result).into_bytes(),
+    }))
 }
 
 /// Go's `outputFormat`: the root persistent `--output`, defaulting to text.
 /// A value set after the subcommand belongs to a shadowing local flag and
 /// never reaches the format.
-fn persistent_format(parsed: &Parsed) -> Result<&str, Outcome> {
-    let value = parsed.root_output.as_deref().unwrap_or("text");
+fn persistent_format(parsed: &Parsed) -> Result<&str, String> {
+    known_format(parsed.root_output.as_deref().unwrap_or("text"))
+}
+
+fn known_format(value: &str) -> Result<&str, String> {
     match value {
         "text" | "json" => Ok(value),
-        _ => Err(Outcome::Stderr(
-            format!("invalid output format {value:?}: use text or json\n").into_bytes(),
-        )),
+        _ => Err(format!("invalid output format {value:?}: use text or json")),
     }
 }
 
 /// Go's `generate-scheduler` `PreRunE`: every flag is sent. This command has
 /// no local `--output`, so the merged format applies directly.
-fn generate_scheduler_command(parsed: &Parsed) -> Outcome {
-    let mut arguments = Map::new();
-    arguments.insert(
-        "platform".to_owned(),
-        json!(string_flag(parsed, "platform")),
-    );
-    arguments.insert(
-        "output_dir".to_owned(),
-        json!(string_flag(parsed, "output-dir")),
-    );
-    arguments.insert(
-        "tick_hour".to_owned(),
-        json!(int_flag(parsed, "tick-hour", 10)),
-    );
-    arguments.insert(
-        "tick_minute".to_owned(),
-        json!(int_flag(parsed, "tick-minute", 0)),
-    );
-    arguments.insert(
-        "poll_hours".to_owned(),
-        json!(string_flag(parsed, "poll-hours")),
-    );
-    arguments.insert(
-        "project_dir".to_owned(),
-        json!(string_flag(parsed, "project-dir")),
-    );
-    arguments.insert(
-        "symeraseme_bin".to_owned(),
-        json!(string_flag(parsed, "symeraseme-bin")),
-    );
-    arguments.insert(
-        "venv_activate".to_owned(),
-        json!(string_flag(parsed, "venv-activate")),
-    );
-    arguments.insert("dry_run".to_owned(), json!(bool_flag(parsed, "dry-run")));
+fn generate_scheduler_command(parsed: &Parsed) -> Answer {
+    let arguments = json!({
+        "platform": string_flag(parsed, "platform"),
+        "output_dir": string_flag(parsed, "output-dir"),
+        "tick_hour": int_flag(parsed, "tick-hour", 10),
+        "tick_minute": int_flag(parsed, "tick-minute", 0),
+        "poll_hours": string_flag(parsed, "poll-hours"),
+        "project_dir": string_flag(parsed, "project-dir"),
+        "symeraseme_bin": string_flag(parsed, "symeraseme-bin"),
+        "venv_activate": string_flag(parsed, "venv-activate"),
+        "dry_run": bool_flag(parsed, "dry-run"),
+    });
     contract_command("generate_scheduler", arguments, parsed)
 }
 
 /// Go's `calendar` `PreRunE`: `--campaign` and `--campaign-id` feed one key.
-fn calendar_arguments(parsed: &Parsed) -> Map<String, Value> {
-    let campaign = {
-        let named = string_flag(parsed, "campaign-id");
-        if named.is_empty() {
-            string_flag(parsed, "campaign")
-        } else {
-            named
-        }
-    };
-    let mut arguments = Map::new();
-    arguments.insert("weeks".to_owned(), json!(int_flag(parsed, "weeks", 4)));
-    arguments.insert("campaign_id".to_owned(), json!(campaign));
-    arguments
-}
-
-/// Go's `requests list` `PreRunE`: every flag is always sent, defaults included.
-fn requests_arguments(parsed: &Parsed) -> Map<String, Value> {
-    let mut arguments = Map::new();
-    arguments.insert(
-        "campaign_id".to_owned(),
-        json!(string_flag(parsed, "campaign-id")),
-    );
-    arguments.insert("status".to_owned(), json!(string_flag(parsed, "status")));
-    arguments.insert(
-        "broker_id".to_owned(),
-        json!(string_flag(parsed, "broker-id")),
-    );
-    arguments.insert("page".to_owned(), json!(int_flag(parsed, "page", 1)));
-    arguments.insert(
-        "page_size".to_owned(),
-        json!(int_flag(parsed, "page-size", 100)),
-    );
-    arguments
-}
-
-/// Go's `manual-tasks list` `PreRunE`.
-fn manual_tasks_arguments(parsed: &Parsed) -> Map<String, Value> {
-    let mut arguments = Map::new();
-    arguments.insert("status".to_owned(), json!(string_flag(parsed, "status")));
-    arguments.insert(
-        "request_id".to_owned(),
-        json!(int_flag(parsed, "request-id", 0)),
-    );
-    arguments
+fn calendar_arguments(parsed: &Parsed) -> Value {
+    let mut campaign = string_flag(parsed, "campaign-id");
+    if campaign.is_empty() {
+        campaign = string_flag(parsed, "campaign");
+    }
+    json!({"weeks": int_flag(parsed, "weeks", 4), "campaign_id": campaign})
 }
 
 /// Go's `intArgument`: the positional `TASK_ID` wins over `--task-id`.
-fn int_argument(parsed: &Parsed, flag: &str, name: &str) -> Result<i64, Outcome> {
+fn int_argument(parsed: &Parsed, flag: &str, name: &str) -> Result<i64, String> {
     let Some(argument) = parsed.positional.first() else {
         return Ok(int_flag(parsed, flag, 0));
     };
     argument
         .parse()
-        .map_err(|_| Outcome::Stderr(format!("invalid {name} {argument:?}\n").into_bytes()))
+        .map_err(|_| format!("invalid {name} {argument:?}"))
 }
 
-fn triage_request_id(parsed: &Parsed) -> Result<i64, Outcome> {
-    if let Some(argument) = parsed.positional.first() {
-        return argument.parse().map_err(|_| {
-            Outcome::Stderr(format!("invalid request ID {argument:?}\n").into_bytes())
-        });
-    }
+/// [`int_argument`] whose flag accepts Go's base prefixes.
+fn triage_request_id(parsed: &Parsed) -> Result<i64, String> {
     match parsed.flags.get("request-id") {
-        Some(value) => parse_go_int_flag(value).map_err(|_| {
-            Outcome::Stderr(b"invalid request ID flag after successful argument parsing\n".to_vec())
-        }),
-        None => Ok(0),
+        Some(value) if parsed.positional.is_empty() => parse_go_int_flag(value)
+            .map_err(|_| "invalid request ID flag after successful argument parsing".to_owned()),
+        _ => int_argument(parsed, "request-id", "request ID"),
     }
 }
 
 /// `review` — Go's `realRedactFileCommand`: the positional wins over `--path`,
 /// an empty path fails before the tool runs, and the body is the
 /// `redact_file` contract handler (text mode prints only `success`).
-fn review_command(parsed: &Parsed) -> Outcome {
+fn review_command(parsed: &Parsed) -> Answer {
     let path = parsed
         .positional
         .first()
         .cloned()
         .unwrap_or_else(|| string_flag(parsed, "path"));
     if path.is_empty() {
-        return Outcome::Stderr(b"a file path is required\n".to_vec());
+        return Err("a file path is required".into());
     }
-    let mut arguments = Map::new();
-    arguments.insert("path".to_owned(), json!(path));
-    let result = match contract_call("redact_file", &arguments) {
-        Ok(result) => result,
-        Err(outcome) => return outcome,
-    };
-    match output_format(parsed) {
-        Err(outcome) => outcome,
-        Ok("json") => match json_line(&result) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        },
+    let result = contract_call("redact_file", json!({"path": path}))?;
+    emit(parsed, &result, |result| {
         // #1384: text mode prints the redacted text that Go dropped as
         // `success`, ending in exactly one newline.
-        Ok(_) => {
-            let mut text = result
-                .as_str()
-                .map_or_else(|| result.to_string(), str::to_owned);
-            if !text.ends_with('\n') {
-                text.push('\n');
-            }
-            Outcome::Stdout(text.into_bytes())
-        }
-    }
+        let text = result
+            .as_str()
+            .map_or_else(|| result.to_string(), str::to_owned);
+        text.strip_suffix('\n').map(str::to_owned).unwrap_or(text)
+    })
 }
 
 /// `run-web-form` — Go's `realRunWebFormCommand`: all five arguments are sent
 /// on every call (the positional overrides `--broker-id`), the tool runs
 /// before the format is validated, and the answer goes through Go's web-action
 /// rendering.
-fn run_web_form_command(parsed: &Parsed) -> Outcome {
-    let mut arguments = Map::new();
+fn run_web_form_command(parsed: &Parsed) -> Answer {
     let broker_id = parsed
         .positional
         .first()
         .cloned()
         .unwrap_or_else(|| string_flag(parsed, "broker-id"));
-    arguments.insert("broker_id".to_owned(), json!(broker_id));
-    arguments.insert(
-        "request_id".to_owned(),
-        json!(int_flag(parsed, "request-id", 0)),
-    );
-    arguments.insert("headed".to_owned(), json!(bool_flag(parsed, "headed")));
-    arguments.insert(
-        "screenshot_dir".to_owned(),
-        json!(string_flag(parsed, "screenshot-dir")),
-    );
-    arguments.insert("dry_run".to_owned(), json!(bool_flag(parsed, "dry-run")));
+    let arguments = json!({
+        "broker_id": broker_id,
+        "request_id": int_flag(parsed, "request-id", 0),
+        "headed": bool_flag(parsed, "headed"),
+        "screenshot_dir": string_flag(parsed, "screenshot-dir"),
+        "dry_run": bool_flag(parsed, "dry-run"),
+    });
+    web_action_command("run_web_form", arguments, parsed)
+}
 
-    // Same order as `contract_result_with_format`: the tool runs before the
-    // output format is validated, so a tool error wins over a format error.
-    let handler = match contract_handler() {
-        Ok(handler) => handler,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let result = match handler.call("run_web_form", &arguments) {
-        Ok(result) => result,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        let bytes = match json_line(&result) {
-            Ok(bytes) => bytes,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        return match web_action_error_message(&result) {
-            None => Outcome::Stdout(bytes),
-            Some(message) => Outcome::StdoutStderr(bytes, message),
-        };
+/// Runs a web action. The tool runs before the output format is validated, so
+/// a tool error wins over a format error.
+fn web_action_command(tool: &str, arguments: Value, parsed: &Parsed) -> Answer {
+    let result = contract_call(tool, arguments)?;
+    if output_format(parsed)? != "json" {
+        return Ok(web_action_text(&result));
     }
-    web_action_text(&result)
+    let bytes = json_line(&result)?;
+    Ok(match web_action_error_message(&result) {
+        None => Outcome::Stdout(bytes),
+        Some(message) => Outcome::StdoutStderr(bytes, message),
+    })
 }
 
 /// Render the migration report even when a per-item operation fails.
-fn migrate_command(parsed: &Parsed) -> Outcome {
+fn migrate_command(parsed: &Parsed) -> Answer {
     let source = string_flag(parsed, "source");
     let destination = string_flag(parsed, "destination");
     if source.is_empty() || destination.is_empty() {
-        return Outcome::Stderr(
-            b"migrate requires --source and --destination; use --dry-run first\n".to_vec(),
-        );
+        return Err("migrate requires --source and --destination; use --dry-run first".into());
     }
     // Go resolves the home directory before Run when --home is empty.
     let mut home = string_flag(parsed, "home");
     if home.is_empty() {
-        home = match env::var("HOME") {
-            Ok(value) if !value.is_empty() => value,
-            _ => {
-                return Outcome::Stderr(b"resolve home directory: $HOME is not defined\n".to_vec());
-            }
-        };
+        home = env::var("HOME")
+            .ok()
+            .filter(|value| !value.is_empty())
+            .ok_or("resolve home directory: $HOME is not defined")?;
     }
     let options = symeraseme_engine::migration::Options {
         source_root: source,
@@ -2139,7 +1622,7 @@ fn migrate_command(parsed: &Parsed) -> Outcome {
     let (report, error) = symeraseme_engine::migration::run(&options);
     match report {
         Some(report) => migration_output(parsed, &report, error),
-        None => Outcome::Stderr(format!("{}\n", error.unwrap_or_default()).into_bytes()),
+        None => Err(error.unwrap_or_default().into()),
     }
 }
 
@@ -2147,16 +1630,12 @@ fn migration_output(
     parsed: &Parsed,
     report: &symeraseme_engine::migration::Report,
     error: Option<String>,
-) -> Outcome {
+) -> Answer {
     let bytes = if bool_flag(parsed, "json") {
-        match serde_json::to_vec_pretty(report) {
-            Ok(mut bytes) => {
-                normalize_go_json(&mut bytes);
-                bytes.push(b'\n');
-                bytes
-            }
-            Err(e) => return Outcome::Stderr(format!("{e}\n").into_bytes()),
-        }
+        let mut bytes = serde_json::to_vec_pretty(report)?;
+        normalize_go_json(&mut bytes);
+        bytes.push(b'\n');
+        bytes
     } else {
         let mut text = format!("{}\n", report.detection.summary);
         if !report.backup_dir.is_empty() {
@@ -2175,52 +1654,24 @@ fn migration_output(
         }
         text.into_bytes()
     };
-    match error {
+    Ok(match error {
         Some(error) => Outcome::StdoutStderr(bytes, format!("{error}\n").into_bytes()),
         None => Outcome::Stdout(bytes),
-    }
+    })
 }
 
 /// `auto-confirm` — Go's `realAutoConfirmCommand`: a thin wrapper over the
 /// `auto_confirm` tool (the tool runs before the format is validated); JSON
 /// writes the confirmation result, then `webActionError` decides the exit,
 /// text renders the struct-shaped action line.
-fn auto_confirm_command(parsed: &Parsed) -> Outcome {
-    let request_id = match int_argument(parsed, "request-id", "request ID") {
-        Ok(request_id) => request_id,
-        Err(outcome) => return outcome,
-    };
-    let mut arguments = Map::new();
-    arguments.insert("request_id".to_owned(), json!(request_id));
-    arguments.insert("headed".to_owned(), json!(bool_flag(parsed, "headed")));
-    arguments.insert(
-        "screenshot_dir".to_owned(),
-        json!(string_flag(parsed, "screenshot-dir")),
-    );
-    arguments.insert("dry_run".to_owned(), json!(bool_flag(parsed, "dry-run")));
-    let handler = match contract_handler() {
-        Ok(handler) => handler,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let result = match handler.call("auto_confirm", &arguments) {
-        Ok(result) => result,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        let bytes = match json_line(&result) {
-            Ok(bytes) => bytes,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        return match web_action_error_message(&result) {
-            None => Outcome::Stdout(bytes),
-            Some(message) => Outcome::StdoutStderr(bytes, message),
-        };
-    }
-    web_action_text(&result)
+fn auto_confirm_command(parsed: &Parsed) -> Answer {
+    let arguments = json!({
+        "request_id": int_argument(parsed, "request-id", "request ID")?,
+        "headed": bool_flag(parsed, "headed"),
+        "screenshot_dir": string_flag(parsed, "screenshot-dir"),
+        "dry_run": bool_flag(parsed, "dry-run"),
+    });
+    web_action_command("auto_confirm", arguments, parsed)
 }
 
 /// Go's `webActionError`: `None` on success.
@@ -2344,159 +1795,99 @@ fn go_fmt_value(value: Option<&Value>) -> String {
 /// reminders and DPA complaints as manual tasks; `applied` in JSON and one text
 /// line per action report it. Without actions, and with `--dry-run`, the
 /// output stays Go's.
-fn plan_tick(parsed: &Parsed) -> Outcome {
-    let store = match open_store() {
-        Ok(store) => store,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    with_store_outcome(store, |store| {
-        let dry_run = parsed
-            .flags
-            .get("dry-run")
-            .is_some_and(|value| value == "true");
-        let format = match output_format(parsed) {
-            Ok(format) => format,
-            Err(outcome) => return outcome,
-        };
+fn plan_tick(parsed: &Parsed) -> Answer {
+    with_store(|store| {
+        let dry_run = bool_flag(parsed, "dry-run");
+        let format = output_format(parsed)?;
         let now = now_utc();
-        let actions = match deadlines::run_tick(
+        let actions = deadlines::run_tick(
             store,
             &RunOpts {
                 dry_run,
                 batch_size: 0,
             },
             now,
-        ) {
-            Ok(actions) => actions,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
+        )?;
         let applied = if dry_run {
             Vec::new()
         } else {
             deadlines::apply_tick(store, &actions, now)
         };
-        let configured = match symeraseme_core::monitor::configured(store) {
-            Ok(configured) => configured,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        if !configured {
-            if format == "json" {
-                return match tick_actions_json(&actions, dry_run, &applied) {
-                    Ok(bytes) => Outcome::Stdout(bytes),
-                    Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-                };
-            }
-            let mut text = format!("tick complete: {} action(s)\n", actions.len());
-            for outcome in &applied {
-                text.push_str(&tick_outcome_line(outcome));
-            }
-            return Outcome::Stdout(text.into_bytes());
-        }
-        let emails = match monitor::profile_emails() {
-            Ok(emails) => emails,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let monitor = match symeraseme_core::monitor::Monitor::open(store, &emails) {
-            Ok(monitor) => monitor,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let settings = match monitor.settings() {
-            Ok(settings) => settings,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let now_unix = now.unix_timestamp();
-        let mut check_result = match monitor.check(now_unix, dry_run, true) {
-            Ok(result) => result,
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-        let mut monthly = None;
-        if settings.monthly && !dry_run {
-            let alerts = match monitor.alerts("", "date") {
-                Ok(payload) => payload["alerts"].as_array().cloned().unwrap_or_default(),
-                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-            let result = match symeraseme_core::footprint::execute(
-                store,
-                "monthly",
-                &json!({}),
-                &alerts,
-                now_unix,
-            ) {
-                Ok(result) => result,
-                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-            if result["changed"].as_bool().unwrap_or(false)
-                && let Err(error) = monitor.notify(&format!("footprint:{now_unix}"), "footprint")
-            {
-                return Outcome::Stderr(format!("{error}\n").into_bytes());
-            }
-            monthly = Some(result);
-        }
-        let sent = if dry_run {
-            0
-        } else {
-            match monitor::deliver_pending_notifications(store, &monitor, parsed, now_unix, &emails)
-            {
-                Ok(sent) => sent,
-                Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-            }
-        };
-        if let Some(object) = check_result.as_object_mut() {
-            object.insert("notifications_sent".to_owned(), json!(sent));
-        }
-        if format == "json" {
-            let mut payload = tick_actions_value(&actions, dry_run, &applied);
-            if let Some(object) = payload.as_object_mut() {
-                object.insert("monitoring".to_owned(), check_result);
-                if let Some(monthly) = monthly {
-                    object.insert("footprint".to_owned(), monthly);
-                }
-            }
-            return match json_line(&payload) {
-                Ok(bytes) => Outcome::Stdout(bytes),
-                Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-            };
-        }
-        let mut text = format!("tick complete: {} action(s)\n", actions.len());
+        let mut payload = tick_actions_value(&actions, dry_run, &applied);
+        let mut text = format!("tick complete: {} action(s)", actions.len());
         for outcome in &applied {
             text.push_str(&tick_outcome_line(outcome));
         }
-        text.push_str(&monitor::render_check(&check_result));
-        text.push('\n');
-        if let Some(monthly) = monthly {
-            if monthly["baseline"].as_bool().unwrap_or(false) {
-                text.push_str("footprint monthly: baseline captured\n");
-            } else if monthly["changed"].as_bool().unwrap_or(false) {
-                text.push_str(&format!(
-                    "footprint monthly: {} new profile(s), score change {:+}\n",
-                    monthly["new_profiles"]
-                        .as_array()
-                        .map(Vec::len)
-                        .unwrap_or(0),
-                    monthly["score_change"].as_i64().unwrap_or(0)
-                ));
-            } else if monthly["skipped"].as_bool().unwrap_or(false) {
-                text.push_str("footprint monthly: interval not elapsed\n");
-            } else {
-                text.push_str("footprint monthly: no changes\n");
-            }
+        if symeraseme_core::monitor::configured(store)? {
+            tick_monitoring(parsed, store, now.unix_timestamp(), &mut payload, &mut text)?;
         }
-        Outcome::Stdout(text.into_bytes())
+        emit_as(format, &payload, |_| text)
     })
+}
+
+/// The monitoring and monthly footprint checks of a tick, added to its result.
+fn tick_monitoring(
+    parsed: &Parsed,
+    store: &Store,
+    now: i64,
+    payload: &mut Value,
+    text: &mut String,
+) -> Result<(), String> {
+    let dry_run = bool_flag(parsed, "dry-run");
+    let emails = monitor::profile_emails()?;
+    let monitor = symeraseme_core::monitor::Monitor::open(store, &emails)?;
+    let settings = monitor.settings()?;
+    let mut check = monitor.check(now, dry_run, true)?;
+    let mut monthly = None;
+    if settings.monthly && !dry_run {
+        let alerts = monitor::all_alerts(&monitor)?;
+        let result =
+            symeraseme_core::footprint::execute(store, "monthly", &json!({}), &alerts, now)?;
+        if result["changed"].as_bool().unwrap_or(false) {
+            monitor.notify(&format!("footprint:{now}"), "footprint")?;
+        }
+        monthly = Some(result);
+    }
+    let sent = if dry_run {
+        0
+    } else {
+        monitor::deliver_pending_notifications(store, &monitor, parsed, now, &emails)?
+    };
+    check["notifications_sent"] = json!(sent);
+    text.push('\n');
+    text.push_str(&monitor::render_check(&check));
+    payload["monitoring"] = check;
+    if let Some(monthly) = monthly {
+        if monthly["baseline"].as_bool().unwrap_or(false) {
+            text.push_str("\nfootprint monthly: baseline captured");
+        } else if monthly["changed"].as_bool().unwrap_or(false) {
+            text.push_str(&format!(
+                "\nfootprint monthly: {} new profile(s), score change {:+}",
+                monthly["new_profiles"].as_array().map_or(0, Vec::len),
+                monthly["score_change"].as_i64().unwrap_or(0)
+            ));
+        } else if monthly["skipped"].as_bool().unwrap_or(false) {
+            text.push_str("\nfootprint monthly: interval not elapsed");
+        } else {
+            text.push_str("\nfootprint monthly: no changes");
+        }
+        payload["footprint"] = monthly;
+    }
+    Ok(())
 }
 
 fn tick_outcome_line(outcome: &TickOutcome) -> String {
     let request = outcome.request_id;
     let action = &outcome.action;
     if !outcome.error.is_empty() {
-        return format!("  request #{request}: {action} failed: {}\n", outcome.error);
+        return format!("\n  request #{request}: {action} failed: {}", outcome.error);
     }
     match outcome.manual_task_id {
         Some(task) if outcome.event_type.is_empty() => {
-            format!("  request #{request}: {action} already queued as manual task #{task}\n")
+            format!("\n  request #{request}: {action} already queued as manual task #{task}")
         }
-        Some(task) => format!("  request #{request}: {action} queued as manual task #{task}\n"),
-        None => format!("  request #{request}: recorded {}\n", outcome.event_type),
+        Some(task) => format!("\n  request #{request}: {action} queued as manual task #{task}"),
+        None => format!("\n  request #{request}: recorded {}", outcome.event_type),
     }
 }
 
@@ -2536,33 +1927,11 @@ fn tick_actions_value(actions: &[TickAction], dry_run: bool, applied: &[TickOutc
     })
 }
 
-fn tick_actions_json(
-    actions: &[TickAction],
-    dry_run: bool,
-    applied: &[TickOutcome],
-) -> Result<Vec<u8>, serde_json::Error> {
-    json_line(&tick_actions_value(actions, dry_run, applied))
-}
-
-fn output_format(parsed: &Parsed) -> Result<&str, Outcome> {
-    if parsed
-        .flags
-        .get("json")
-        .is_some_and(|value| value == "true")
-    {
+fn output_format(parsed: &Parsed) -> Result<&str, String> {
+    if bool_flag(parsed, "json") {
         return Ok("json");
     }
-    let format = parsed
-        .flags
-        .get("output")
-        .map(String::as_str)
-        .unwrap_or("text");
-    match format {
-        "text" | "json" => Ok(format),
-        value => Err(Outcome::Stderr(
-            format!("invalid output format {value:?}: use text or json\n").into_bytes(),
-        )),
-    }
+    known_format(parsed.flags.get("output").map_or("text", String::as_str))
 }
 
 fn json_line<T: Serialize>(value: &T) -> Result<Vec<u8>, serde_json::Error> {
@@ -2648,24 +2017,10 @@ fn load_brokers() -> Result<Vec<Broker>, symeraseme_core::registry::RegistryErro
     }
 }
 
-fn brokers_list(parsed: &Parsed) -> Outcome {
-    let brokers = match load_brokers() {
-        Ok(brokers) => brokers,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let include_disabled = parsed
-        .flags
-        .get("include-disabled")
-        .is_some_and(|value| value == "true");
-    let include_inactive = parsed
-        .flags
-        .get("include-inactive")
-        .is_some_and(|value| value == "true");
-    let status = parsed
-        .flags
-        .get("status")
-        .cloned()
-        .unwrap_or_else(|| "active".to_owned());
+fn brokers_list(parsed: &Parsed) -> Answer {
+    let brokers = load_brokers()?;
+    let include_disabled = bool_flag(parsed, "include-disabled");
+    let status = string_flag_or(parsed, "status", "active");
     let filtered = filter_brokers(
         &brokers,
         &BrokerFilter {
@@ -2675,56 +2030,37 @@ fn brokers_list(parsed: &Parsed) -> Outcome {
             category: None,
             include_disabled,
             status: Some(status.clone()),
-            include_inactive,
+            include_inactive: bool_flag(parsed, "include-inactive"),
         },
     );
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
+    let envelope = BrokersListEnvelope {
+        count: filtered.len(),
+        brokers: filtered,
+        filters: BrokersListFilters {
+            include_disabled,
+            status,
+        },
+        schema_version: 1,
     };
-    if format == "json" {
-        let envelope = BrokersListEnvelope {
-            count: filtered.len(),
-            brokers: filtered,
-            filters: BrokersListFilters {
-                include_disabled,
-                status,
-            },
-            schema_version: 1,
-        };
-        return match json_line(&envelope) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(format!("{} broker(s)\n", filtered.len()).into_bytes())
+    emit(parsed, &envelope, |list| {
+        format!("{} broker(s)", list.count)
+    })
 }
 
-fn brokers_show(parsed: &Parsed) -> Outcome {
-    let Some(broker_id) = parsed.positional.first() else {
-        return Outcome::Stderr(b"accepts 1 arg(s), received 0\n".to_vec());
+fn brokers_show(parsed: &Parsed) -> Answer {
+    let broker_id = required_argument(parsed)?;
+    let brokers = load_brokers()?;
+    let broker = brokers
+        .iter()
+        .find(|broker| broker.id == *broker_id)
+        .ok_or_else(|| format!("broker {broker_id:?} not found"))?;
+    let envelope = BrokerShowEnvelope {
+        broker,
+        schema_version: 1,
     };
-    let brokers = match load_brokers() {
-        Ok(brokers) => brokers,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let Some(broker) = brokers.iter().find(|broker| broker.id == *broker_id) else {
-        return Outcome::Stderr(format!("broker {broker_id:?} not found\n").into_bytes());
-    };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        return match json_line(&BrokerShowEnvelope {
-            broker,
-            schema_version: 1,
-        }) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(format!("{} ({})\n", broker.name, broker.id).into_bytes())
+    emit(parsed, &envelope, |_| {
+        format!("{} ({})", broker.name, broker.id)
+    })
 }
 
 /// Go's `registry list`: the whole embedded registry, unfiltered.
@@ -2734,27 +2070,16 @@ fn brokers_show(parsed: &Parsed) -> Outcome {
 /// slice directly. The two commands therefore disagree on both the count
 /// (1,277 here against 1,273 active) and the envelope shape, and that
 /// disagreement is the contract.
-fn registry_list(parsed: &Parsed) -> Outcome {
-    let brokers = match load_brokers() {
-        Ok(brokers) => brokers,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+fn registry_list(parsed: &Parsed) -> Answer {
+    let brokers = load_brokers()?;
+    let envelope = RegistryListEnvelope {
+        count: brokers.len(),
+        brokers: brokers.iter().collect(),
+        schema_version: 1,
     };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        let envelope = RegistryListEnvelope {
-            count: brokers.len(),
-            brokers: brokers.iter().collect(),
-            schema_version: 1,
-        };
-        return match json_line(&envelope) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(format!("{} broker(s)\n", brokers.len()).into_bytes())
+    emit(parsed, &envelope, |list| {
+        format!("{} broker(s)", list.count)
+    })
 }
 
 /// Go's `registry validate`: it re-loads the registry and reports the count.
@@ -2765,147 +2090,94 @@ fn registry_list(parsed: &Parsed) -> Outcome {
 /// they are reported exactly as Go does — structurally present, always zero —
 /// and the real per-file validation evidence lives with the loader
 /// (`load_reporting_from_dir`), not in this envelope.
-fn registry_validate(parsed: &Parsed) -> Outcome {
-    let brokers = match load_brokers() {
-        Ok(brokers) => brokers,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
+fn registry_validate(parsed: &Parsed) -> Answer {
+    let envelope = RegistryValidateEnvelope {
+        ok: true,
+        schema_version: 1,
+        totals: RegistryValidateTotals {
+            duplicate_ids: 0,
+            failed: 0,
+            valid: load_brokers()?.len(),
+        },
     };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        let envelope = RegistryValidateEnvelope {
-            ok: true,
-            schema_version: 1,
-            totals: RegistryValidateTotals {
-                duplicate_ids: 0,
-                failed: 0,
-                valid: brokers.len(),
-            },
-        };
-        return match json_line(&envelope) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(format!("OK: {} broker(s)\n", brokers.len()).into_bytes())
+    emit(parsed, &envelope, |report| {
+        format!("OK: {} broker(s)", report.totals.valid)
+    })
 }
 
-fn render_template(parsed: &Parsed) -> Outcome {
-    let Some(template_name) = parsed.positional.first() else {
-        return Outcome::Stderr(b"accepts 1 arg(s), received 0\n".to_vec());
-    };
-    let broker_name = parsed.flags.get("broker-name").cloned().unwrap_or_default();
-    let broker_website = parsed
-        .flags
-        .get("broker-website")
-        .cloned()
-        .unwrap_or_default();
-
+fn render_template(parsed: &Parsed) -> Answer {
+    let template_name = required_argument(parsed)?;
     let paths = ProfilePaths::from_process();
     let profile = if profile_exists(Path::new(""), &paths) {
         let mut keys = MasterKeyResolver::from_process();
-        match load_profile(Path::new(""), &paths, &mut keys) {
-            Ok(profile) => Some(profile),
-            Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-        }
+        Some(load_profile(Path::new(""), &paths, &mut keys)?)
     } else {
         None
     };
-    let context = render_context(profile.as_ref(), broker_name, broker_website);
+    let context = render_context(
+        profile.as_ref(),
+        string_flag(parsed, "broker-name"),
+        string_flag(parsed, "broker-website"),
+    );
 
     let lookup_name = normalize_template_name(template_name);
+    let unknown = || format!("templating: unknown template {lookup_name:?}");
     if !list_template_names().contains(&lookup_name) {
-        return Outcome::Stderr(
-            format!("templating: unknown template {lookup_name:?}\n").into_bytes(),
-        );
+        return Err(unknown().into());
     }
-    match render(lookup_name, &context) {
-        Ok(content) => Outcome::Stdout(content.into_bytes()),
-        Err(error) => {
-            let message = match error.to_string().as_str() {
-                "unknown template" | "invalid template name" => {
-                    format!("templating: unknown template {lookup_name:?}")
-                }
-                message => format!("templating: {message}"),
-            };
-            Outcome::Stderr(format!("{message}\n").into_bytes())
-        }
-    }
+    let content =
+        render(lookup_name, &context).map_err(|error| match error.to_string().as_str() {
+            "unknown template" | "invalid template name" => unknown(),
+            message => format!("templating: {message}"),
+        })?;
+    Ok(Outcome::Stdout(content.into_bytes()))
 }
 
-fn init_profile_command(parsed: &Parsed) -> Outcome {
-    let full_name = parsed
-        .flags
-        .get("full-name")
-        .map(|value| value.trim())
-        .unwrap_or_default();
-    let email = parsed
-        .flags
-        .get("email")
-        .map(|value| value.trim())
-        .unwrap_or_default();
+fn init_profile_command(parsed: &Parsed) -> Answer {
+    let full_name = string_flag(parsed, "full-name").trim().to_owned();
+    let email = string_flag(parsed, "email").trim().to_owned();
     if full_name.is_empty() || email.is_empty() {
-        return Outcome::Stderr(b"--full-name and --email are required\n".to_vec());
+        return Err("--full-name and --email are required".into());
     }
-    if !is_plain_address(email) {
-        return Outcome::Stderr(b"invalid email address\n".to_vec());
+    if !is_plain_address(&email) {
+        return Err("invalid email address".into());
     }
     let profile = Profile {
-        full_name: full_name.to_owned(),
-        email_addresses: vec![email.to_owned()],
+        full_name,
+        email_addresses: vec![email],
         ..Profile::default()
     };
-    let requested = parsed.flags.get("profile").cloned().unwrap_or_default();
-    let paths = ProfilePaths::from_process();
-    let mut keys = MasterKeyResolver::from_process();
-    let target = match init_profile(&profile, Path::new(&requested), &paths, &mut keys) {
-        Ok(target) => target,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        let payload = json!({
-            "profile_path": target.to_string_lossy(),
-            "success": true,
-        });
-        return match json_line(&payload) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    Outcome::Stdout(format!("identity profile saved at {}\n", target.display()).into_bytes())
+    let target = init_profile(
+        &profile,
+        Path::new(&string_flag(parsed, "profile")),
+        &ProfilePaths::from_process(),
+        &mut MasterKeyResolver::from_process(),
+    )?;
+    let payload = json!({
+        "profile_path": target.to_string_lossy(),
+        "success": true,
+    });
+    emit(parsed, &payload, |_| {
+        format!("identity profile saved at {}", target.display())
+    })
 }
 
-fn show_profile_command(parsed: &Parsed) -> Outcome {
-    let paths = ProfilePaths::from_process();
-    let mut keys = MasterKeyResolver::from_process();
-    let profile = match load_profile(Path::new(""), &paths, &mut keys) {
-        Ok(profile) => profile,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    let format = match output_format(parsed) {
-        Ok(format) => format,
-        Err(outcome) => return outcome,
-    };
-    if format == "json" {
-        return match json_line(&profile) {
-            Ok(bytes) => Outcome::Stdout(bytes),
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        };
-    }
-    let mut output = format!("Name: {}\n", profile.full_name);
-    for value in &profile.email_addresses {
-        output.push_str(&format!("Email: {value}\n"));
-    }
-    for value in &profile.jurisdictions {
-        output.push_str(&format!("Jurisdiction: {value}\n"));
-    }
-    Outcome::Stdout(output.into_bytes())
+fn show_profile_command(parsed: &Parsed) -> Answer {
+    let profile = load_profile(
+        Path::new(""),
+        &ProfilePaths::from_process(),
+        &mut MasterKeyResolver::from_process(),
+    )?;
+    emit(parsed, &profile, |profile| {
+        let mut output = format!("Name: {}", profile.full_name);
+        for value in &profile.email_addresses {
+            output.push_str(&format!("\nEmail: {value}"));
+        }
+        for value in &profile.jurisdictions {
+            output.push_str(&format!("\nJurisdiction: {value}"));
+        }
+        output
+    })
 }
 
 /// Go accepts the address only when `mail.ParseAddress` round-trips it
@@ -2947,32 +2219,12 @@ fn render_context(
     broker_name: String,
     broker_website: String,
 ) -> RenderContext {
-    let mut context = RenderContext {
-        broker_name,
-        broker_website,
-        ..RenderContext::default()
-    };
-    match profile {
-        Some(profile) => {
-            context.full_name = profile.full_name.clone();
-            context.name_variants = profile.name_variants.clone();
-            context.date_of_birth = Some(profile.date_of_birth.clone().unwrap_or_default());
-            context.addresses = profile
-                .addresses
-                .iter()
-                .map(|address| Address {
-                    street: address.street.clone(),
-                    city: address.city.clone(),
-                    postal_code: address.postal_code.clone(),
-                    country: address.country.clone(),
-                })
-                .collect();
-            context.email_addresses = profile.email_addresses.clone();
-            context.phone_numbers = profile.phone_numbers.clone();
-            context.jurisdictions = profile.jurisdictions.clone();
-        }
-        None => context.full_name = "<no value>".to_owned(),
+    let mut context = profile.map_or_else(RenderContext::without_profile, RenderContext::from);
+    if profile.is_some() {
+        context.date_of_birth.get_or_insert_default();
     }
+    context.broker_name = broker_name;
+    context.broker_website = broker_website;
     context
 }
 
@@ -2982,47 +2234,30 @@ struct ConfigEnvelope<'a> {
     success: bool,
 }
 
-fn config_show(parsed: &Parsed) -> Outcome {
-    let context = process_context();
-    let config = match Config::load(&context) {
-        Ok(config) => config,
-        Err(error) => return Outcome::Stderr(format!("{error}\n").into_bytes()),
-    };
-    if parsed
-        .flags
-        .get("output")
-        .is_some_and(|value| value == "json")
-    {
-        match serde_json::to_vec(&ConfigEnvelope {
+fn config_show(parsed: &Parsed) -> Answer {
+    let config = Config::load(&process_context())?;
+    if string_flag(parsed, "output") == "json" {
+        let mut bytes = serde_json::to_vec(&ConfigEnvelope {
             config: &config,
             success: true,
-        }) {
-            Ok(mut bytes) => {
-                bytes.push(b'\n');
-                Outcome::Stdout(bytes)
-            }
-            Err(error) => Outcome::Stderr(format!("{error}\n").into_bytes()),
-        }
-    } else {
-        Outcome::Stdout(
-            format!("data_dir={}\nport={}\n", config.data_dir, config.port).into_bytes(),
-        )
+        })?;
+        bytes.push(b'\n');
+        return Ok(Outcome::Stdout(bytes));
     }
+    Ok(Outcome::Stdout(
+        format!("data_dir={}\nport={}\n", config.data_dir, config.port).into_bytes(),
+    ))
 }
 
-fn completion(shell: &str) -> Outcome {
+fn completion(shell: &str) -> Answer {
     let body = match shell {
         "bash" => include_str!("commands/completion/bash.txt"),
         "zsh" => include_str!("commands/completion/zsh.txt"),
         "fish" => include_str!("commands/completion/fish.txt"),
         "powershell" => include_str!("commands/completion/powershell.txt"),
-        _ => {
-            return Outcome::Stderr(
-                format!("unsupported completion shell: {shell}\n").into_bytes(),
-            );
-        }
+        _ => return Err(format!("unsupported completion shell: {shell}").into()),
     };
-    Outcome::Stdout(body.as_bytes().to_vec())
+    Ok(Outcome::Stdout(body.as_bytes().to_vec()))
 }
 
 fn render_help(specs: &[CommandSpec], path: &[String]) -> String {
@@ -3211,7 +2446,7 @@ fn default_suffix(flag: &FlagSpec) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{TickAction, clap_surface, tick_actions_json};
+    use super::{TickAction, clap_surface, json_line, tick_actions_value};
     use serde_json::json;
 
     /// The MCP servers keep one handler for their whole lifetime, so the
@@ -3282,7 +2517,7 @@ mod tests {
             dry_run: true,
         };
         assert_eq!(
-            tick_actions_json(&[action], true, &[]).unwrap(),
+            json_line(&tick_actions_value(&[action], true, &[])).unwrap(),
             b"{\"actions\":[{\"RequestID\":7,\"BrokerID\":\"broker-a\",\"CampaignID\":\"c\",\"CurrentStatus\":\"OVERDUE\",\"ActionType\":\"draft_dpa_complaint\",\"EventType\":\"DPA_COMPLAINT_DRAFTED\",\"Description\":\"Act \\u003cnow\\u003e\",\"Payload\":{\"a\":1,\"z\":2},\"DryRun\":true}],\"dry_run\":true,\"success\":true}\n"
         );
     }

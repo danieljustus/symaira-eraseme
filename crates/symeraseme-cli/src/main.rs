@@ -23,13 +23,13 @@ fn main() {
     // The stdio server needs the process pipes, so its outcome is produced
     // before the common report path.
     let outcome = match cli::execute(&args) {
-        cli::Outcome::ServeStdio(notice) => cli::serve_stdio(notice),
+        cli::Outcome::ServeStdio(notice) => cli::serve_stdio(notice).unwrap_or_else(|error| error),
         cli::Outcome::ServeHttp {
             host,
             port,
             allow_remote,
             notice,
-        } => cli::serve_http(host, port, allow_remote, notice),
+        } => cli::serve_http(host, port, allow_remote, notice).unwrap_or_else(|error| error),
         other => other,
     };
     match outcome {
