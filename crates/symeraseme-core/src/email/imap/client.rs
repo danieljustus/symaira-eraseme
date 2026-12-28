@@ -1,11 +1,12 @@
 //! Real network dialer for plain-TCP and TLS IMAP (the main parity target).
 //! Based on Go's `internal/email/dialer.go` but ported to Rust.
 //!
-//! This matches the exact wire semantics defined in the fixture:
+//! This matches the wire semantics defined in the fixture, except for the
+//! search and fetch arguments real servers need (`tests/imap_real_servers.rs`):
 //! - On connect: read greeting, then send '<tag> CAPABILITY'
 //! - select is READ ONLY: '<tag> EXAMINE <folder>' (Go passed readOnly=true)
-//! - search: '<tag> UID SEARCH CHARSET UTF-8 UID <range>'
-//! - fetch: '<tag> UID FETCH <collapsed-uid-set> (UID FLAGS INTERNALDATE BODY.PEEK[HEADER] BODY.PEEK[TEXT])'
+//! - search: '<tag> UID SEARCH UID <range> [SINCE <date>]'
+//! - fetch: '<tag> UID FETCH <collapsed-uid-set> (UID FLAGS INTERNALDATE BODY.PEEK[HEADER]<0.65536> BODY.PEEK[TEXT]<0.65536>)'
 //! - login: '<tag> LOGIN "<user>" "<password>"'
 //! - XOAUTH2 uses SASL IR: '<tag> AUTHENTICATE XOAUTH2 <base64...>'
 //! - close() sends '<tag> LOGOUT' and expects '* BYE ...' + a tagged OK
@@ -18,6 +19,7 @@
 //!   dialer-level default; the default is MinVersion TLS 1.2 with ServerName
 //!   = config host. Roots for the product default come from the platform store.
 //!
+use crate::email::parse::parse_date;
 use crate::email::policy::ERR_IMAP;
 use crate::email::session::{FetchedMessage, ImapSession};
 use crate::email::types::ImapConfig;
@@ -29,7 +31,11 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use time::OffsetDateTime;
+use time::{OffsetDateTime, UtcOffset};
+
+/// The most a poll reads of one mail's headers and of its text. Matching needs
+/// the headers and triage the beginning of the text, never an attachment.
+const MAX_SECTION_BYTES: usize = 64 * 1024;
 
 /// Read+Write abstraction shared between plain TCP and TLS sessions.
 pub trait ReadWrite: Read + Write + Send + Sync {}
@@ -211,7 +217,8 @@ impl crate::email::session::ImapDialer for ImapDialer {
             return Err(format!("{}: host is empty", ERR_IMAP));
         }
         let port = if config.port > 0 {
-            config.port as u16
+            u16::try_from(config.port)
+                .map_err(|_| format!("{ERR_IMAP}: port is outside TCP range"))?
         } else {
             143
         };
@@ -444,7 +451,12 @@ fn mailbox_argument(folder: &str) -> String {
         }
     }
     flush_shift(&mut encoded, &mut utf16_bytes);
-    format!("\"{}\"", encoded.replace('\\', "\\\\").replace('"', "\\\""))
+    quoted(&encoded)
+}
+
+/// A quoted string (RFC 3501 section 4.3).
+fn quoted(value: &str) -> String {
+    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 fn read_line(reader: &mut BufReader<IoStream>) -> Result<String, String> {
@@ -483,14 +495,30 @@ impl ImapSession for ImapSessionImpl {
     fn search_uid(
         &mut self,
         uid_range: &str,
-        _since: Option<OffsetDateTime>,
+        since: Option<OffsetDateTime>,
     ) -> Result<Vec<u32>, String> {
         // Validate the UID range first (matches Go imap.ParseSeqSet)
         validate_uid_range(uid_range)?;
         let tag = self.next_tag();
-        let cmd = format!("{} UID SEARCH CHARSET UTF-8 UID {}\r\n", tag, uid_range);
+        // No CHARSET: the criteria are ASCII, and Exchange refuses UTF-8.
+        let mut cmd = format!("{tag} UID SEARCH UID {uid_range}");
+        if let Some(since) = since {
+            let date = since.to_offset(UtcOffset::UTC).date();
+            let month = date.month().to_string();
+            cmd.push_str(&format!(
+                " SINCE {}-{}-{}",
+                date.day(),
+                &month[..3],
+                date.year()
+            ));
+        }
+        cmd.push_str("\r\n");
         write_line(&mut self.writer, &cmd)?;
-        let uids = read_search_response(&mut self.reader, &tag)?;
+        let mut uids = read_search_response(&mut self.reader, &tag)?;
+        // RFC 3501 section 6.4.8: `n:*` also names the newest mail when its UID
+        // is below n, so every poll would report that mail again.
+        let first = uid_range.split(':').next().and_then(|n| n.parse().ok());
+        uids.retain(|uid| *uid >= first.unwrap_or(0));
         Ok(uids)
     }
 
@@ -502,8 +530,7 @@ impl ImapSession for ImapSessionImpl {
         // Collapse UID list into ranges
         let uid_set = collapse_uids(uids);
         let cmd = format!(
-            "{} UID FETCH {} (UID FLAGS INTERNALDATE BODY.PEEK[HEADER] BODY.PEEK[TEXT])\r\n",
-            tag, uid_set
+            "{tag} UID FETCH {uid_set} (UID FLAGS INTERNALDATE BODY.PEEK[HEADER]<0.{MAX_SECTION_BYTES}> BODY.PEEK[TEXT]<0.{MAX_SECTION_BYTES}>)\r\n"
         );
         write_line(&mut self.writer, &cmd)?;
         let fetched = read_fetch_response(&mut self.reader, &tag)?;
@@ -545,7 +572,12 @@ impl ImapSessionImpl {
 
     fn read_greeting(&mut self) -> Result<(), String> {
         let greeting = read_line(&mut self.reader)?;
-        if !greeting.contains("OK IMAP4rev1") {
+        // RFC 3501 section 7.1: the text after `OK` is free, so every provider
+        // announces itself in its own words.
+        if !greeting
+            .get(..4)
+            .is_some_and(|start| start.eq_ignore_ascii_case("* OK"))
+        {
             return Err(format!(
                 "{}: connect/login failed: unexpected greeting: {}",
                 ERR_IMAP, greeting
@@ -576,7 +608,7 @@ impl ImapSessionImpl {
 
     fn login(&mut self, username: &str, password: &str) -> Result<(), String> {
         let tag = self.next_tag();
-        let cmd = format!("{} LOGIN \"{}\" \"{}\"\r\n", tag, username, password);
+        let cmd = format!("{tag} LOGIN {} {}\r\n", quoted(username), quoted(password));
         write_line(&mut self.writer, &cmd)?;
         loop {
             let line = read_line(&mut self.reader)?;
@@ -706,6 +738,14 @@ fn collapse_uids(uids: &[u32]) -> String {
     ranges.join(",")
 }
 
+/// Why the server did not complete a tagged command (`NO` or `BAD`).
+fn refusal<'a>(line: &'a str, tag: &str) -> Option<&'a str> {
+    let status = line.strip_prefix(tag)?.trim_start();
+    status
+        .strip_prefix("NO ")
+        .or_else(|| status.strip_prefix("BAD "))
+}
+
 /// Reads lines until a tagged response, extracting UIDVALIDITY from untagged OK lines.
 fn read_examine_response(reader: &mut BufReader<IoStream>, tag: &str) -> Result<u32, String> {
     let mut uid_validity: Option<u32> = None;
@@ -723,9 +763,8 @@ fn read_examine_response(reader: &mut BufReader<IoStream>, tag: &str) -> Result<
             }
         }
         if line.starts_with(tag) {
-            if let Some(start) = line.find(" NO ") {
-                let error = line[start + 4..].trim().to_string();
-                return Err(format!("{}: {}", ERR_IMAP, error));
+            if let Some(reason) = refusal(&line, tag) {
+                return Err(format!("{ERR_IMAP}: {reason}"));
             }
             break;
         }
@@ -747,9 +786,8 @@ fn read_search_response(reader: &mut BufReader<IoStream>, tag: &str) -> Result<V
             }
         }
         if line.starts_with(tag) {
-            if let Some(start) = line.find(" NO ") {
-                let error = line[start + 4..].trim().to_string();
-                return Err(format!("{}: {}", ERR_IMAP, error));
+            if let Some(reason) = refusal(&line, tag) {
+                return Err(format!("{ERR_IMAP}: {reason}"));
             }
             break;
         }
@@ -757,83 +795,122 @@ fn read_search_response(reader: &mut BufReader<IoStream>, tag: &str) -> Result<V
     Ok(uids)
 }
 
-/// Reads lines and literals until a tagged response, parsing FETCH responses.
-/// Handles the Go fake server's wire format:
-/// * N FETCH (UID N FLAGS (...) BODY[HEADER] {len}\r\n<header> BODY[TEXT] {len}\r\n<body>)\r\n
+/// Reads responses until the tagged one, collecting the FETCH answers.
 fn read_fetch_response(
     reader: &mut BufReader<IoStream>,
     tag: &str,
 ) -> Result<Vec<FetchedMessage>, String> {
     let mut fetched = Vec::new();
     loop {
-        let response = read_response_bytes(reader)?;
-        let text = String::from_utf8_lossy(&response).to_string();
-        let head = text.trim_end_matches(['\r', '\n']).to_string();
-
-        if head.starts_with("* ") && head.contains(" FETCH ") {
-            let uid = parse_uid_from_fetch_line(&head);
-            let flags = parse_flags_from_fetch_line(&head);
-            let header = extract_literal(&response, "BODY[HEADER]").ok_or_else(|| {
-                format!(
-                    "{}: read fetched body failed: missing BODY[HEADER]",
-                    ERR_IMAP
-                )
-            })?;
-            let body = extract_literal(&response, "BODY[TEXT]").ok_or_else(|| {
-                format!("{}: read fetched body failed: missing BODY[TEXT]", ERR_IMAP)
-            })?;
+        let response = Response::read(reader)?;
+        let head = &response.lines[0];
+        if head.starts_with(tag) {
+            return match refusal(head, tag) {
+                Some(reason) => Err(format!("{ERR_IMAP}: read fetched body failed: {reason}")),
+                None => Ok(fetched),
+            };
+        }
+        // A server may also report a mere flag change of another session here.
+        if let (Some(header), Some(body)) = (
+            response.section("BODY[HEADER]"),
+            response.section("BODY[TEXT]"),
+        ) {
             fetched.push(FetchedMessage {
-                uid,
-                flags,
+                uid: response.uid(),
+                flags: response.flags(),
                 header,
                 body,
-                internal_date: None,
+                internal_date: response.internal_date(),
             });
-            continue;
-        }
-
-        if head.starts_with(tag) {
-            if let Some(start) = head.find(" NO ") {
-                return Err(format!(
-                    "{}: read fetched body failed: {}",
-                    ERR_IMAP,
-                    head[start + 4..].trim()
-                ));
-            }
-            break;
         }
     }
-    Ok(fetched)
 }
 
-/// Reads one logical response, resolving IMAP literals: a line that ends in
-/// `{n}` is followed by exactly n bytes of payload, and the rest of the same
-/// response follows after it. Line-based reading alone truncates a section at
-/// the CRLF inside the payload, so the bytes are assembled here.
-fn read_response_bytes(reader: &mut BufReader<IoStream>) -> Result<Vec<u8>, String> {
-    let mut assembled = Vec::new();
-    loop {
-        let mut line = Vec::new();
-        reader
-            .read_until(b'\n', &mut line)
-            .map_err(|e| format!("IMAP read failed: {}", e))?;
-        if line.is_empty() {
-            return Err(format!(
-                "{}: read fetched body failed: connection closed",
-                ERR_IMAP
-            ));
-        }
-        assembled.extend_from_slice(&line);
-        let text = String::from_utf8_lossy(&line).to_string();
-        let trimmed = text.trim_end_matches(['\r', '\n']).to_string();
-        match literal_length(&trimmed) {
-            Some(len) => {
-                let literal = read_bounded_body(reader, len)?;
-                assembled.extend_from_slice(&literal);
-                continue;
+/// One response with its literals taken out of the protocol text: `lines[n]`
+/// ends in the `{len}` that announces `literals[n]`. The parsing below thus
+/// never sees mail content, which could imitate protocol text.
+struct Response {
+    lines: Vec<String>,
+    literals: Vec<Vec<u8>>,
+}
+
+impl Response {
+    fn read(reader: &mut BufReader<IoStream>) -> Result<Self, String> {
+        let mut response = Self {
+            lines: Vec::new(),
+            literals: Vec::new(),
+        };
+        loop {
+            let mut line = Vec::new();
+            reader
+                .read_until(b'\n', &mut line)
+                .map_err(|e| format!("IMAP read failed: {}", e))?;
+            if line.is_empty() {
+                return Err(format!(
+                    "{ERR_IMAP}: read fetched body failed: connection closed"
+                ));
             }
-            None => return Ok(assembled),
+            let line = String::from_utf8_lossy(&line)
+                .trim_end_matches(['\r', '\n'])
+                .to_string();
+            let literal = literal_length(&line);
+            response.lines.push(line);
+            let Some(len) = literal else {
+                return Ok(response);
+            };
+            response.literals.push(read_bounded_body(reader, len)?);
         }
+    }
+
+    /// The index of the line that contains `name`, and the text after it.
+    fn after(&self, name: &str) -> Option<(usize, &str)> {
+        self.lines
+            .iter()
+            .enumerate()
+            .find_map(|(index, line)| Some((index, line.split_once(name)?.1)))
+    }
+
+    /// A body section: a literal, a quoted string or `NIL`.
+    fn section(&self, name: &str) -> Option<Vec<u8>> {
+        let (index, rest) = self.after(name)?;
+        // The origin of a partial section (`<0>`) precedes the value.
+        let value = rest.split_once(' ')?.1;
+        if value.starts_with('{') {
+            return self.literals.get(index).cloned();
+        }
+        let mut text = String::new();
+        let mut characters = value.strip_prefix('"').unwrap_or_default().chars();
+        while let Some(character) = characters.next().filter(|character| *character != '"') {
+            text.push(if character == '\\' {
+                characters.next()?
+            } else {
+                character
+            });
+        }
+        Some(text.into_bytes())
+    }
+
+    fn uid(&self) -> u32 {
+        self.after("UID ")
+            .and_then(|(_, rest)| {
+                rest.split(|character: char| !character.is_ascii_digit())
+                    .next()?
+                    .parse()
+                    .ok()
+            })
+            .unwrap_or(0)
+    }
+
+    fn flags(&self) -> Option<Vec<String>> {
+        let flags = self.after("FLAGS (")?.1.split_once(')')?.0;
+        Some(flags.split_whitespace().map(str::to_string).collect())
+    }
+
+    /// `"d-Mon-yyyy hh:mm:ss zone"`, which only its dashes set apart from the
+    /// date of a mail header.
+    fn internal_date(&self) -> Option<OffsetDateTime> {
+        let date = self.after("INTERNALDATE \"")?.1.split_once('"')?.0;
+        parse_date(&date.replacen('-', " ", 2))
     }
 }
 
@@ -846,55 +923,9 @@ fn literal_length(line: &str) -> Option<usize> {
     line[open + 1..line.len() - 1].parse::<usize>().ok()
 }
 
-/// The payload of one section marker inside an assembled response.
-fn extract_literal(response: &[u8], marker: &str) -> Option<Vec<u8>> {
-    let needle = marker.as_bytes();
-    let start = response
-        .windows(needle.len())
-        .position(|window| window == needle)?;
-    let rest = &response[start + needle.len()..];
-    let open = rest.iter().position(|byte| *byte == b'{')?;
-    let close = rest[open..].iter().position(|byte| *byte == b'}')? + open;
-    let len: usize = std::str::from_utf8(&rest[open + 1..close])
-        .ok()?
-        .parse()
-        .ok()?;
-    let after_marker = &rest[close + 1..];
-    let skip = after_marker.windows(2).position(|pair| pair == b"\r\n")? + 2;
-    Some(after_marker.get(skip..skip + len)?.to_vec())
-}
-
-/// Parses UID from a FETCH response line.
-/// The UID from a FETCH line. The item list opens with `(UID`, so the token is
-/// compared without its opening parenthesis.
-fn parse_uid_from_fetch_line(line: &str) -> u32 {
-    let tokens: Vec<&str> = line.split_whitespace().collect();
-    tokens
-        .iter()
-        .position(|token| token.trim_start_matches('(') == "UID")
-        .and_then(|index| tokens.get(index + 1))
-        .and_then(|value| value.parse::<u32>().ok())
-        .unwrap_or(0)
-}
-
-/// Parses FLAGS from a FETCH response line.
-fn parse_flags_from_fetch_line(line: &str) -> Option<Vec<String>> {
-    let start = line.find("FLAGS (")?;
-    let after = &line[start + "FLAGS (".len()..];
-    let end = after.find(')')?;
-    let flags_str = &after[..end];
-    Some(
-        flags_str
-            .split_whitespace()
-            .map(|s| s.to_string())
-            .collect(),
-    )
-}
-
 /// Reads a literal (body section) of the given length and checks the 64KB bound.
 fn read_bounded_body(reader: &mut BufReader<IoStream>, len: usize) -> Result<Vec<u8>, String> {
-    let max_body_bytes = 64 * 1024;
-    if len > max_body_bytes {
+    if len > MAX_SECTION_BYTES {
         // Need to read and discard the oversized bytes
         let mut to_discard = len;
         let mut buf = [0u8; 1024];
@@ -907,7 +938,7 @@ fn read_bounded_body(reader: &mut BufReader<IoStream>, len: usize) -> Result<Vec
         }
         return Err(format!(
             "{}: read fetched body failed: IMAP body section exceeds {} bytes",
-            ERR_IMAP, max_body_bytes
+            ERR_IMAP, MAX_SECTION_BYTES
         ));
     }
     let mut body = vec![0u8; len];

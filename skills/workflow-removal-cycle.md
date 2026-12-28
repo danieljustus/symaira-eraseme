@@ -21,7 +21,7 @@ This template ties all sub-skills together into a repeatable cycle.
 │    Run tick daily to track deadlines                           │
 ├─────────────────────────────────────────────────────────────────┤
 │ 4. POLL INBOX (daily)                                          │
-│    symeraseme poll-inbox --username <email> --since 1          │
+│    symeraseme poll-inbox --username <email>                    │
 │    symeraseme poll-inbox --username <email> --folders INBOX,Unbekannt │
 ├─────────────────────────────────────────────────────────────────┤
 │ 5. CLASSIFY                                                    │
@@ -63,7 +63,7 @@ This template ties all sub-skills together into a repeatable cycle.
 
 - Daily after sending removal requests
 - Brokers typically respond in 1-5 business days
-- Use `--since 1` for daily checks, `--since 7` for weekly catch-up
+- Each poll continues after the last mail it has read. Only the first poll of a folder uses `--since` (default 14 days)
 - Use `--folders INBOX,Unbekannt,Junk` for web.de users (see #478)
 
 ### When to classify

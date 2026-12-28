@@ -150,6 +150,33 @@ unit must reproduce the recorded Go digest once their one changed line (`cd`
 and the wrapper path) is undone. Pinned by the three `tick_only` tests in
 `crates/symeraseme-engine/src/scheduler/install.rs`.
 
+## Post-cutover contract change: the inbox poll works with real servers (2026-12-28)
+
+The Rust IMAP client was only ever run against the Go oracle's scripted server.
+It accepted no other greeting than that server's, so the poll failed with all
+seven providers tried, and it dropped three things Go did: the `SINCE` criterion, the stored
+replies and the stored high-water mark. All of them are restored. Beyond Go:
+
+- `UID SEARCH` names no charset. The criteria are ASCII, and Exchange answers
+  `CHARSET UTF-8` with `NO [BADCHARSET (US-ASCII)]`.
+- `UID FETCH` asks for at most 64 KiB of the headers and of the text. Go failed
+  the whole poll on a larger mail.
+- A mail with unreadable headers is reported without them instead of failing
+  the poll.
+- `inbox_replies` holds matched replies only. Go also stored private mail that
+  matched no request.
+- `campaign_id` narrows the answer, not the matching, because the mark moves
+  past replies to other campaigns too.
+- `since` bounds only the first poll of a folder. Go applied the window to every
+  poll, which skipped replies that arrived after the last poll but before the
+  window.
+- The mark is kept per login name. Go shared one mark between all mailboxes at
+  one host.
+
+The frozen transcripts stay untouched: `imap_transport_parity` undoes exactly the
+two changed arguments. Pinned by `crates/symeraseme-core/tests/imap_real_servers.rs`
+and `poll_inbox_stores_replies_and_continues_after_them`.
+
 ## Post-cutover rule: registry data updates and bounced requests (2026-11-30, #1377)
 
 The retired Go binary embedded `registry/`, and every frozen observation was

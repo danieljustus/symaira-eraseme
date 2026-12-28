@@ -13,14 +13,16 @@ Guide an AI agent or user through daily inbox polling and reply classification.
 Fetch recent emails and match them against pending removal requests:
 
 ```bash
+export IMAP_PASSWORD="keychain://<service>/<account>"  # or symvault://, env://
 symeraseme poll-inbox \
   --host imap.gmail.com \
   --port 993 \
   --username jane@gmail.com \
-  --password "app-password" \
-  --since 3 \
-  --campaign initial
+  --campaign-id initial
 ```
+
+A poll reads the oldest 50 mails after the point where the last one stopped and
+stores the broker replies. Repeat it until it reports `No new messages found.`
 
 ### JSON output
 
@@ -132,4 +134,4 @@ Recommended daily schedule:
 | `IMAP error` | Invalid credentials or server | Check email/password; use app-specific password |
 | `No unclassified inbox reply found` | All replies already classified | Check `events show <id>` for existing classifications |
 | `LLM provider not available` | Provider or API key not configured | Set `SYMERASEME_LLM_PROVIDER` and provider-specific API key |
-| `No new messages found` | No recent emails | Increase `--since` to look further back |
+| `No new messages found` | No mail since the last poll | Before the first poll of a folder, increase `--since` to look further back |

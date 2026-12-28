@@ -144,12 +144,12 @@ Parameters:
     -   `folders` (array): IMAP folders to poll (default: ['INBOX']). Deduplicates by Message-ID across folders.
 
 Implementation details:
-- **Adapter**: Production adapter uses `github.com/emersion/go-imap` over TLS 1.2+ (`NetIMAPDialer`).
+- **Adapter**: Production adapter is the Rust IMAP client in `email/imap` over TLS 1.2+. It reads at most the first 64 KiB of a mail's headers and of its text.
 - **Authentication**: Supports standard IMAP LOGIN as well as SASL XOAUTH2. Passwords and access tokens are resolved safely and never emitted in logs or error strings.
-- **Persistent HWM**: High-water marks and `UIDVALIDITY` state are persisted per host and folder in the `imap_state` SQLite table in `symeraseme.db`. UIDVALIDITY changes trigger a cold re-scan.
+- **Persistent HWM**: High-water marks and `UIDVALIDITY` state are persisted per login name, host and folder in the `imap_state` SQLite table in `symeraseme.db`. UIDVALIDITY changes trigger a cold re-scan. One poll reads the oldest 50 mails after the mark (`IMAP_MAX_MESSAGES`), the next poll continues there. `since_days` bounds only the first poll of a folder, which has no mark yet.
 - **Config Precedence**: Command flags > MCP tool arguments > Environment variables (`IMAP_HOST`, `IMAP_PORT`, `IMAP_USERNAME`, `IMAP_PASSWORD`, `IMAP_OAUTH2_USERNAME`, `IMAP_OAUTH2_ACCESS_TOKEN`, `IMAP_SSL`, `IMAP_FOLDER`, `IMAP_SINCE_DAYS`) > Built-in defaults. The `poll-inbox` CLI exposes `--oauth2-access-token` and `--oauth2-username`; when both credentials are present, XOAUTH2 takes precedence over IMAP LOGIN.
 - **Deduplication**: When polling multiple folders, replies are deduplicated across folders by RFC 5322 `Message-ID`.
-- **Matching & Storage**: Discovered broker replies are correlated against active removal requests and `SENT` events in SQLite, then persisted to `inbox_replies`.
+- **Matching & Storage**: Mail is correlated against active removal requests and `SENT` events in SQLite. Replies are persisted to `inbox_replies`; mail that matches no request is reported but not stored. `campaign_id` narrows the reported matches, while replies to other campaigns are stored all the same.
 
 ### `classify_reply`
 

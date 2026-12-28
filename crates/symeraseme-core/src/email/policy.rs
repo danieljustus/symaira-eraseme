@@ -111,11 +111,11 @@ pub fn poll_inbox_with_defaults(
         start = last + 1;
     }
     let uid_range = format!("{start}:*");
-    let since = if config.since_days > 0 {
-        Some(now_utc() - Duration::days(config.since_days))
-    } else {
-        None
-    };
+    // The window bounds the first poll only. After that the mark says what is
+    // new, however long ago the last poll was. No mail is a century old, and a
+    // larger number leaves the calendar.
+    let since = (start == 1 && config.since_days > 0)
+        .then(|| now_utc() - Duration::days(config.since_days.min(36_500)));
 
     let mut uids = match since {
         Some(since) => session.search_uid(&uid_range, Some(since)),
@@ -125,7 +125,7 @@ pub fn poll_inbox_with_defaults(
 
     if uids.is_empty() {
         state
-            .set(&config.host, &folder, uid_validity, last_uid.unwrap_or(0))
+            .set(&config.host, &folder, uid_validity, start - 1)
             .map_err(|cause| imap_error("write high-water mark failed", &cause, &secrets))?;
         return Ok(None);
     }
@@ -154,12 +154,21 @@ pub fn poll_inbox_with_defaults(
                 &format!("UID {uid} missing from FETCH response"),
             ));
         };
-        let parsed_message = parse_fetched_message(message).map_err(|cause| {
-            error(
-                "parse fetched message failed",
-                &format!("UID {uid}: {cause}"),
-            )
-        })?;
+        // One mail with broken headers must not fail this and every later poll:
+        // it is reported without them.
+        let parsed_message = parse_fetched_message(message)
+            .or_else(|_| {
+                parse_fetched_message(&FetchedMessage {
+                    header: Vec::new(),
+                    ..message.clone()
+                })
+            })
+            .map_err(|cause| {
+                error(
+                    "parse fetched message failed",
+                    &format!("UID {uid}: {cause}"),
+                )
+            })?;
         last_handled = uid;
         if let Some(since) = since {
             match parsed_message.date {

@@ -35,10 +35,11 @@ use symeraseme_core::email::config::{
     ImapConfigOptions, load_imap_config_with_options, load_smtp_config,
 };
 use symeraseme_core::email::hwm::HwmStore;
+use symeraseme_core::email::inbox_store::InboxStore;
 use symeraseme_core::email::service::InboxService;
 use symeraseme_core::email::session::ImapDialer;
 use symeraseme_core::email::smtp::NetSmtpTransport;
-use symeraseme_core::email::types::{MatchedMessage, RemovalRequest};
+use symeraseme_core::email::types::{MatchMethod, MatchedMessage, RemovalRequest};
 use symeraseme_core::identity::{
     ConsentError, ConsentOptions, ConsentStore, DEFAULT_TOKEN_TTL, GrantOptions, GrantOutcome,
     MASTER_KEY_ENV, MasterKeyResolver, OsKeyring, OsSecretBackend, ProfileError, ProfilePaths,
@@ -260,8 +261,8 @@ pub struct ContractHandler {
     /// dialer is created from the resolved config.
     pub imap_dialer: Option<std::sync::Arc<dyn ImapDialer>>,
     /// The injected HWM store for `poll_inbox`. Go uses
-    /// `ContractHandlerOptions.HWMStore`; `None` means an in-memory store.
-    pub hwm_store: Option<std::sync::Arc<dyn HwmStore>>,
+    /// `ContractHandlerOptions.HWMStore`; `None` means the event store.
+    pub hwm_store: Option<std::sync::Arc<dyn HwmStore + Send + Sync>>,
     #[cfg(test)]
     llm_environment: Option<HashMap<String, String>>,
 }
@@ -315,7 +316,7 @@ impl ContractHandler {
 
     #[cfg(test)]
     /// Adds the HWM store for the `poll_inbox` tool.
-    pub fn with_hwm_store(mut self, store: std::sync::Arc<dyn HwmStore>) -> Self {
+    pub fn with_hwm_store(mut self, store: std::sync::Arc<dyn HwmStore + Send + Sync>) -> Self {
         self.hwm_store = Some(store);
         self
     }
@@ -1564,14 +1565,13 @@ impl ContractHandler {
         // 8. Read active matchable removal requests and build EvtSent thread map.
         self.with_open_store(|store_ref| {
             let repo = Repository::new(store_ref);
-            let active_reqs_result =
-                repo.get_active_matchable_requests(if campaign_id_filter.is_empty() {
-                    None
-                } else {
-                    Some(&campaign_id_filter)
-                });
-            let active_reqs = active_reqs_result
+            // All campaigns take part whatever the filter says: the mark moves past
+            // this mail, so a reply to another campaign has to be stored now.
+            let mut active_reqs = repo
+                .get_active_matchable_requests(None)
                 .map_err(|e| ToolError(format!("email: cannot read active requests: {e}")))?;
+            // Two requests to one broker share a subject, and the later one wins.
+            active_reqs.sort_by_key(|row| row.campaign_id == campaign_id_filter);
             let mut removal_reqs = Vec::new();
             let mut req_ids = Vec::new();
             for row in &active_reqs {
@@ -1603,23 +1603,33 @@ impl ContractHandler {
                 }
             }
 
-            // 9. Create the InboxService with injected (or default) dialer and HWM store.
-            let dialer_ref = self.imap_dialer.as_ref();
-            let hwm_store_ref = self.hwm_store.as_ref();
-
-            // Note: the production default dialer is symeraseme_core::email::imap::ImapDialer (new())
-            // and the default HWM store is MemoryHwmStore. When either is None,
-            // we fall back to the same behavior Go uses: a new default instance.
-            let matched = if let Some(d_ref) = dialer_ref {
-                let service = InboxService::new(d_ref.as_ref(), hwm_store_ref.map(|s| s.as_ref()));
-                service.poll_and_match(&cfg, &folders, &removal_reqs, &thread_map, None)
-            } else {
-                let default_dialer = symeraseme_core::email::imap::ImapDialer::new();
-                let default_service =
-                    InboxService::new(&default_dialer, hwm_store_ref.map(|s| s.as_ref()));
-                default_service.poll_and_match(&cfg, &folders, &removal_reqs, &thread_map, None)
+            // 9. Poll with the injected or the production adapters.
+            let inbox = InboxStore {
+                store: store_ref,
+                account: cfg
+                    .oauth2
+                    .as_ref()
+                    .map_or(&cfg.username, |token| &token.username),
             };
-            let matched = matched.map_err(|e| ToolError(e.to_string()))?;
+            let state: &dyn HwmStore = match &self.hwm_store {
+                Some(store) => store.as_ref(),
+                None => &inbox,
+            };
+            let network = symeraseme_core::email::imap::ImapDialer::new();
+            let dialer = self.imap_dialer.as_deref().unwrap_or(&network);
+            let mut matched = InboxService::new(dialer, Some(state))
+                .poll_and_match(&cfg, &folders, &removal_reqs, &thread_map, Some(&inbox))
+                .map_err(|e| ToolError(e.to_string()))?;
+            if !campaign_id_filter.is_empty() {
+                for reply in &mut matched {
+                    if !active_reqs.iter().any(|row| {
+                        Some(row.id) == reply.request_id && row.campaign_id == campaign_id_filter
+                    }) {
+                        reply.request_id = None;
+                        reply.match_method = MatchMethod::Unmatched;
+                    }
+                }
+            }
 
             // 10. Build the result payload. Go returns a `map[string]any`, so the
             // outer keys come out sorted, while the nested structs keep their
@@ -4958,6 +4968,56 @@ mod tests {
         assert_eq!(payload["total_matched"], serde_json::json!(1), "{payload}");
         let message = payload["message"].as_str().expect("report text");
         assert!(message.contains("[1]"), "{message}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Without an injected mark store the poll works on the real tables: a
+    /// matched reply is stored once for `classify_reply`, private mail is not,
+    /// and the next poll continues where this one ended.
+    #[test]
+    fn poll_inbox_stores_replies_and_continues_after_them() {
+        let (root, mut handler) = poll_handler("poll-stores-replies", true);
+        handler.hwm_store = None;
+        let mut arguments = poll_arguments(vec![
+            ("host", serde_json::json!("imap.example.invalid")),
+            ("password", serde_json::json!("literal-password")),
+            ("since", serde_json::json!(36500)),
+            ("campaign_id", serde_json::json!("another-campaign")),
+        ]);
+        let mut poll = |username: &str| {
+            arguments.insert("username".to_owned(), serde_json::json!(username));
+            let value = handler.call_go_map("poll_inbox", &arguments);
+            let payload = poll_payload(&value.expect("poll succeeds"));
+            arguments.remove("campaign_id");
+            (
+                payload["total_fetched"].as_i64(),
+                payload["total_matched"].as_i64(),
+            )
+        };
+        // The campaign filter narrows the answer, but the mark moves on, so a
+        // reply to another campaign has to be stored now.
+        assert_eq!(poll("user@example.invalid"), (Some(2), Some(0)));
+        assert_eq!(poll("user@example.invalid"), (Some(0), Some(0)));
+        // A second mailbox at the same provider has its own mark.
+        assert_eq!(poll("second@example.invalid"), (Some(2), Some(1)));
+
+        let store = Store::open(root.join("data").join("symeraseme.db")).expect("store");
+        let rows: Vec<(i64, String, String)> = store
+            .connection()
+            .prepare("SELECT request_id, message_id, snippet FROM inbox_replies")
+            .unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            rows,
+            [(
+                1,
+                "<reply-1@broker.example>".to_owned(),
+                "Your record has been deleted.".to_owned()
+            )]
+        );
         let _ = fs::remove_dir_all(&root);
     }
 

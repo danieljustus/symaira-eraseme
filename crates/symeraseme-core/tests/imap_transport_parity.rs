@@ -39,12 +39,16 @@ fn cases() -> Vec<Value> {
 
 /// The oracle replaces the leading tag token with `<tag>` before recording, so
 /// the comparison covers the command sequence and its arguments rather than the
-/// per-connection tag numbering.
+/// per-connection tag numbering. Two arguments changed after the cutover (see
+/// `docs/rust-port-contract-matrix.md`): the search names no charset and the
+/// fetch is bounded. Both are undone here, so every other byte still counts.
 fn normalise(lines: &[String]) -> Vec<String> {
     lines
         .iter()
         .map(|line| match line.split_once(' ') {
-            Some((_, rest)) => format!("<tag> {rest}"),
+            Some((_, rest)) => format!("<tag> {rest}")
+                .replace("UID SEARCH UID ", "UID SEARCH CHARSET UTF-8 UID ")
+                .replace("<0.65536>", ""),
             None => line.clone(),
         })
         .collect()

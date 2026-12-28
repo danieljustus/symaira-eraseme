@@ -316,7 +316,7 @@ pub fn parse_fetched_message(fetched: &FetchedMessage) -> Result<Message, String
 
 /// `net/mail`'s date layouts: `[Mon, ]D Mon [YY]YY HH:MM[:SS] zone`, where the
 /// zone is a numeric offset, a three-letter name, or `UT`.
-fn parse_date(value: &str) -> Option<OffsetDateTime> {
+pub(crate) fn parse_date(value: &str) -> Option<OffsetDateTime> {
     let text = value.trim();
     let mut rest = text;
     if let Some(comma) = rest.find(',') {
