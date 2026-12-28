@@ -744,6 +744,9 @@ impl AgentClient {
         let mut command = Command::new(executable);
         command
             .args(arguments)
+            // Claude Code runs the hooks in `.claude/settings.json` of its working
+            // directory, and the caller's may be somebody else's checkout.
+            .current_dir("/")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

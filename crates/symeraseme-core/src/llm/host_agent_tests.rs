@@ -461,6 +461,39 @@ fn cancelling_host_agent_kills_the_child_and_returns_context_canceled() {
     fs::remove_dir_all(root).expect("remove isolated fake-agent root");
 }
 
+/// Claude Code runs the hooks in `.claude/settings.json` of its working
+/// directory, and the caller's may be somebody else's checkout.
+#[test]
+fn host_agent_does_not_start_in_the_callers_directory() {
+    let root = unique_root();
+    fs::create_dir_all(&root).expect("isolated fake-agent root");
+    let cli = root.join("claude");
+    fs::write(&cli, "#!/bin/sh\n/bin/pwd\n").expect("write fake agent");
+    fs::set_permissions(&cli, fs::Permissions::from_mode(0o700))
+        .expect("make fake agent executable");
+
+    let mut agent = AgentClient::with_probe("auto", "claude", Vec::new(), &|_| true);
+    agent.base.max_retries = 1;
+    let (answer, _) = retry_text_file_busy(|| {
+        agent.classify_with_command(
+            "system",
+            "user",
+            &Default::default(),
+            AgentCommandConfig {
+                timeout: Duration::from_secs(30),
+                executable_override: Some(&cli),
+                environment: &[],
+                inherit_environment: false,
+            },
+            &CancellationToken::default(),
+        )
+    })
+    .expect("fake agent answers");
+    assert_eq!(answer, "/");
+
+    fs::remove_dir_all(root).expect("remove isolated fake-agent root");
+}
+
 /// Per-process sequence: macOS clocks tick in microseconds, so pid+nanos alone
 /// collides when parallel tests create their directories at the same instant.
 fn unique_seq() -> u64 {
