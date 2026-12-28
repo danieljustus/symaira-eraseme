@@ -4370,6 +4370,46 @@
           }
         }
       }
+    },
+    "Your saved details cannot be read": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine gespeicherten Angaben sind nicht lesbar"
+          }
+        }
+      }
+    },
+    "Your saved details cannot be read. Settings shows why.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine gespeicherten Angaben sind nicht lesbar. Den Grund zeigen die Einstellungen."
+          }
+        }
+      }
+    },
+    "They belong to another key, for example from another Mac, or the file is damaged or from a very old version. Nothing was changed. To start over, save your details again: the app then names the file to move away first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie gehören zu einem anderen Schlüssel, etwa von einem anderen Mac, oder die Datei ist beschädigt oder stammt aus einer sehr alten Version. Es wurde nichts geändert. Für einen Neuanfang speichere deine Angaben noch einmal: Die App nennt dir dann die Datei, die vorher weg muss."
+          }
+        }
+      }
+    },
+    "The key or the file is not accessible. If macOS asks for access, allow it and try again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Schlüssel oder die Datei ist nicht zugänglich. Wenn macOS nach dem Zugriff fragt, erlaube ihn und versuche es erneut."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

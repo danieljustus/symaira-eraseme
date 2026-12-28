@@ -83,8 +83,8 @@ struct IdentitySection: View {
             case .ready(let details):
                 LabeledContent(L("Full Name"), value: details.fullName)
                 LabeledContent(L("Email Address"), value: details.email)
-            case .unreadable(let message):
-                SymairaNotice(message: message, tone: .critical)
+            case .unreadable(let reason):
+                UnreadableDetails(identity: identity, reason: reason)
             }
             Button(identity.hasDetails ? L("Edit Details…") : L("Enter Details…")) { editing = true }
                 .symairaButtonStyle(.secondary)
@@ -95,6 +95,20 @@ struct IdentitySection: View {
         } footer: {
             Text(L("Brokers need both to find your data. They are stored encrypted on this Mac."))
         }
+    }
+}
+
+private struct UnreadableDetails: View {
+    let identity: IdentityStore
+    let reason: String
+
+    var body: some View {
+        SymairaNotice(
+            title: L("Your saved details cannot be read"),
+            message: [IdentityStore.advice(for: reason), reason].compactMap { $0 }.joined(separator: "\n"),
+            tone: .critical)
+        Button(L("Retry")) { Task { await identity.load() } }
+            .symairaButtonStyle(.secondary)
     }
 }
 
@@ -117,8 +131,8 @@ struct SetupSteps: View {
                 isDone: identity.hasDetails, isNext: !identity.hasDetails,
                 button: identity.hasDetails ? L("Edit Details…") : L("Enter Details…")
             ) { editing = true }
-            if case .unreadable(let message) = identity.state {
-                SymairaNotice(message: message, tone: .critical)
+            if case .unreadable(let reason) = identity.state {
+                UnreadableDetails(identity: identity, reason: reason)
             }
             step(
                 2, title: L("Create your first campaign"), detail: L("Choose which brokers get a request. Nothing is sent until you execute it."),

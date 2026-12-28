@@ -43,6 +43,19 @@ final class IdentityStore: ObservableObject {
         }
     }
 
+    /// What to do about a profile that cannot be read, nil when the reason is
+    /// another one. The command never overwrites such a profile.
+    nonisolated static func advice(for reason: String) -> String? {
+        let isAbout = { (errors: [String]) in errors.contains { reason.hasPrefix("identity: " + $0) } }
+        if isAbout(["profile corrupt", "legacy v0 profile"]) {
+            return L("They belong to another key, for example from another Mac, or the file is damaged or from a very old version. Nothing was changed. To start over, save your details again: the app then names the file to move away first.")
+        }
+        if isAbout(["keychain access", "read profile", "stat profile"]) {
+            return L("The key or the file is not accessible. If macOS asks for access, allow it and try again.")
+        }
+        return nil
+    }
+
     /// Returns why nothing was saved, or nil. Other details of an existing
     /// profile stay, and an unreadable one is refused by the command.
     func save(fullName: String, email: String) async -> String? {

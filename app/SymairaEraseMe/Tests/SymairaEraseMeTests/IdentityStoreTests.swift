@@ -23,6 +23,26 @@ final class IdentityStoreTests: XCTestCase {
         XCTAssertEqual(store.state, .unreadable("identity: profile corrupt: header"))
     }
 
+    func testAnUnreadableProfileComesWithAdvice() {
+        let shown = { (message: String) in
+            MCPClientError.jsonRPCError(JSONRPCError(code: -32603, message: message)).localizedDescription
+        }
+        XCTAssertEqual(
+            shown("identity: profile corrupt: header"), L("Your saved details cannot be read. Settings shows why."))
+        // Settings cannot explain these, so the page itself has to.
+        for other in ["identity: profile not found", "identity: consent storage error", "campaign: unknown"] {
+            XCTAssertTrue(shown(other).contains(other), other)
+        }
+        // Another key or an old format needs another way out than a refused keychain prompt.
+        let wrongKey = IdentityStore.advice(for: "identity: profile corrupt: header")
+        let refused = IdentityStore.advice(for: "identity: keychain access was not granted")
+        XCTAssertNotNil(wrongKey)
+        XCTAssertNotNil(refused)
+        XCTAssertNotEqual(wrongKey, refused)
+        XCTAssertEqual(IdentityStore.advice(for: "identity: legacy v0 profile (no AAD) is no longer supported"), wrongKey)
+        XCTAssertNil(IdentityStore.advice(for: "The file does not exist."), "no advice for an unknown cause")
+    }
+
     func testSavingWritesBothDetailsAndReadsThemBack() async {
         var calls: [[String]] = []
         let store = IdentityStore { arguments in

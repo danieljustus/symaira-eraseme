@@ -159,6 +159,11 @@ enum MCPClientError: LocalizedError {
         case .unauthorized:
             return L("Server rejected the request: the Data Directory does not match the server's token directory.")
         case .jsonRPCError(let err):
+            // Several pages need the identity profile. Settings explains why it
+            // cannot be read and what to do.
+            if IdentityStore.advice(for: err.message) != nil {
+                return L("Your saved details cannot be read. Settings shows why.")
+            }
             return String(format: L("JSON-RPC error %d: %@"), err.code, err.message)
         case .toolCallFailed(let msg):
             return String(format: L("Tool call failed: %@"), msg)
