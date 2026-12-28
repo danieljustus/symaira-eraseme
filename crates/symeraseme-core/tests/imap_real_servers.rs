@@ -7,9 +7,10 @@ use std::net::TcpListener;
 use std::thread::JoinHandle;
 use symeraseme_core::email::hwm::{HwmStore as _, MemoryHwmStore};
 use symeraseme_core::email::imap::ImapDialer;
-use symeraseme_core::email::poll_inbox;
 use symeraseme_core::email::session::{ImapDialer as _, ImapSession};
 use symeraseme_core::email::types::ImapConfig;
+use symeraseme_core::email::{InboxStore, poll_inbox};
+use symeraseme_core::storage::Store;
 use time::macros::datetime;
 
 const DOVECOT: &str = "* OK [CAPABILITY IMAP4rev1 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE LITERAL+ AUTH=PLAIN] Dovecot ready.";
@@ -126,6 +127,42 @@ fn the_window_only_bounds_the_first_poll_of_a_folder() {
         let search = server.join().unwrap().pop().unwrap();
         assert_eq!(search.contains(" SINCE "), window, "{search}");
     }
+}
+
+/// The Go version kept one mark per host. Ignoring it would search the window
+/// only and lose the replies between its last poll and the window.
+#[test]
+fn the_first_login_continues_the_mark_of_the_go_version() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = Store::open(directory.path().join("symeraseme.db")).unwrap();
+    let insert =
+        "INSERT INTO imap_state (host, folder, uid_validity, last_uid) VALUES (?1, ?2, 9, ?3)";
+    for (host, folder, last_uid) in [
+        ("mail.example", "INBOX", 500),
+        ("other.mail.example", "INBOX", 1),
+        ("mail.example", "Spam", 20),
+    ] {
+        store
+            .connection()
+            .execute(insert, (host, folder, last_uid))
+            .unwrap();
+    }
+    let alice = InboxStore {
+        store: &store,
+        account: "alice@mail.example",
+    };
+    let bob = InboxStore {
+        store: &store,
+        account: "bob",
+    };
+    let at = |last_uid| Ok((Some(9), Some(last_uid)));
+    assert_eq!(alice.get("mail.example", "INBOX"), at(500));
+    alice.set("mail.example", "INBOX", 9, 510).unwrap();
+    assert_eq!(alice.get("mail.example", "INBOX"), at(510));
+    // It was one mailbox's mark, so a second login starts on its own.
+    assert_eq!(bob.get("mail.example", "INBOX"), Ok((None, None)));
+    assert_eq!(bob.get("mail.example", "Spam"), at(20));
+    assert_eq!(bob.get("other.mail.example", "INBOX"), at(1));
 }
 
 #[test]

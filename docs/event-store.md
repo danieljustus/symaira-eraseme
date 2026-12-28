@@ -100,7 +100,7 @@ The golden fixture ships with an **empty** `request_state` on purpose.
 
 | Column | Type | Notes |
 |---|---|---|
-| `host` | TEXT NOT NULL | IMAP server hostname (compound PK) |
+| `host` | TEXT NOT NULL | `<login name>@<IMAP server hostname>`, the hostname alone in rows of the Go version (compound PK) |
 | `folder` | TEXT NOT NULL | IMAP folder name (compound PK) |
 | `uid_validity` | INTEGER NOT NULL | folder UIDVALIDITY |
 | `last_uid` | INTEGER NOT NULL | highest processed UID (default 0) |

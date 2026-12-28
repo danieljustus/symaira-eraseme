@@ -47,11 +47,16 @@ impl ReplyStore for InboxStore<'_> {
 
 impl HwmStore for InboxStore<'_> {
     fn get(&self, host: &str, folder: &str) -> Result<(Option<u32>, Option<u32>), String> {
+        // Go kept one mark per host. The first login that polls there continues
+        // it: a cold start would skip the replies from before the window.
         self.store
             .connection()
             .query_row(
-                "SELECT uid_validity, last_uid FROM imap_state WHERE host = ?1 AND folder = ?2",
-                params![format!("{}@{host}", self.account), folder],
+                "SELECT uid_validity, last_uid FROM imap_state
+                 WHERE folder = ?3 AND (host = ?1 || '@' || ?2 OR host = ?2 AND NOT EXISTS (
+                     SELECT 1 FROM imap_state
+                     WHERE folder = ?3 AND substr(host, -length(?2) - 1) = '@' || ?2))",
+                params![self.account, host, folder],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
             .optional()

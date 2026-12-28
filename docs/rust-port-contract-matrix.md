@@ -171,7 +171,8 @@ replies and the stored high-water mark. All of them are restored. Beyond Go:
   poll, which skipped replies that arrived after the last poll but before the
   window.
 - The mark is kept per login name. Go shared one mark between all mailboxes at
-  one host.
+  one host. The first login that polls a host continues Go's mark; the row
+  itself stays, so going back to Go finds it.
 
 The frozen transcripts stay untouched: `imap_transport_parity` undoes exactly the
 two changed arguments. Pinned by `crates/symeraseme-core/tests/imap_real_servers.rs`
