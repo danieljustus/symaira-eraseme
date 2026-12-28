@@ -537,7 +537,7 @@ pub fn all() -> Vec<CommandSpec> {
         CommandSpec {
             path: "init-profile",
             use_line: "init-profile",
-            short: "Create or replace the encrypted identity profile",
+            short: "Create or update the encrypted identity profile",
             long: "",
             hidden: false,
             args_required: false,

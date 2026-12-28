@@ -26,8 +26,8 @@ job on macOS. If you use a `.symeraseme.toml`, see the second point below.
   (GHSA-4fw6-267m-pjcx).
 - On macOS the daily job wrote its log to `/tmp`, where other local accounts
   could read the monitored email addresses. The log is now private, next to the
-  job. Delete `/tmp/com.symeraseme.tick.log` and `/tmp/com.symeraseme.tick.err`
-  after `symeraseme schedule install` (GHSA-9654-7gpc-552f).
+  job. Delete `/tmp/com.symeraseme.*` after `symeraseme schedule install`
+  (GHSA-9654-7gpc-552f).
 - Monitoring and footprint commands no longer leave a decrypted copy of an
   encrypted database on disk, and copies of interrupted runs are removed
   (#1487).

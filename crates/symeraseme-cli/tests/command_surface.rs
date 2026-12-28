@@ -958,11 +958,13 @@ fn frozen_command_surface_matches_phase_two_contract() {
                 &decode_base64(case["stdout_base64"].as_str().unwrap()),
                 None,
             ),
-            // Post-cutover contract change #1295: only root.long and
-            // migrate.short differ from the recorded Go help text.
-            "help-root" | "operate-help" | "help-migrate" => post_cutover_1295::help_wording(
-                &decode_base64(case["stdout_base64"].as_str().unwrap()),
-            ),
+            // Post-cutover contract change #1295: only root.long, migrate.short
+            // and init-profile.short differ from the recorded Go help text.
+            "help-root" | "operate-help" | "help-migrate" | "help-init-profile" => {
+                post_cutover_1295::help_wording(&decode_base64(
+                    case["stdout_base64"].as_str().unwrap(),
+                ))
+            }
             // Post-cutover addition #1297: the `plan delete` row.
             "help-plan" => post_cutover_1295::plan_help_with_delete(&decode_base64(
                 case["stdout_base64"].as_str().unwrap(),

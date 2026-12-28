@@ -240,6 +240,8 @@ project file the consent. Pinned by `a_project_file_needs_consent`,
 - `init-profile` on an existing profile changes the name and the first email
   address and keeps every other detail. A profile that cannot be read with the
   current key is an error and keeps its bytes. Go replaced both without a word.
+  The short help therefore says `update` instead of `replace`
+  (`post_cutover_1295::help_wording`).
   Pinned by `init_profile_keeps_other_details_and_an_unreadable_profile`
   (`crates/symeraseme-cli/tests/command_surface.rs`).
 - `plan execute` and the MCP tool `execute` answer an email request without SMTP

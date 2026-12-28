@@ -95,18 +95,23 @@ pub fn status_total_line(recorded: &[u8]) -> Vec<u8> {
 /// Root `--help` long text and `migrate` short text as recorded from Go.
 pub const GO_ROOT_LONG: &str = "symeraseme is the Go-port command-line entrypoint of Symaira EraseMe. The CLI vocabulary is settled in docs/mcp-contract.md §5; commands land as their port issues are implemented.";
 pub const GO_MIGRATE_SHORT: &str = "Migrate a Python-era installation to the Go layout";
+/// `init-profile` keeps an existing profile since #1485.
+pub const GO_INIT_PROFILE_SHORT: &str = "Create or replace the encrypted identity profile";
 /// Current wording (`command_surface.rs`) that replaces them.
 pub const ROOT_LONG: &str = "symeraseme is the command-line interface of Symaira EraseMe, which plans, sends and tracks data broker removal requests. Run `symeraseme registry validate` and `symeraseme config show` to check the broker registry and your configuration; `symeraseme <command> --help` describes every command.";
 pub const MIGRATE_SHORT: &str = "Migrate a Python-era installation to the current layout";
+pub const INIT_PROFILE_SHORT: &str = "Create or update the encrypted identity profile";
 
-/// Overrides exactly `root.long` and `migrate.short` in recorded help output
-/// (`help-root`, `operate-help`, `help-migrate`); all other bytes are kept.
+/// Overrides exactly `root.long`, `migrate.short` and `init-profile.short` in
+/// recorded help output (`help-root`, `operate-help`, `help-migrate`,
+/// `help-init-profile`); all other bytes are kept.
 pub fn help_wording(recorded: &[u8]) -> Vec<u8> {
     let Ok(text) = std::str::from_utf8(recorded) else {
         return recorded.to_vec();
     };
     text.replace(GO_ROOT_LONG, ROOT_LONG)
         .replace(GO_MIGRATE_SHORT, MIGRATE_SHORT)
+        .replace(GO_INIT_PROFILE_SHORT, INIT_PROFILE_SHORT)
         .into_bytes()
 }
 
@@ -221,8 +226,10 @@ fn transforms_are_narrow() {
     );
     assert_eq!(plan_help_with_delete(b"plan create\n"), b"plan create\n");
     assert_eq!(
-        help_wording(format!("{GO_ROOT_LONG}\n\nUsage:\n  {GO_MIGRATE_SHORT}\n").as_bytes()),
-        format!("{ROOT_LONG}\n\nUsage:\n  {MIGRATE_SHORT}\n").into_bytes()
+        help_wording(
+            format!("{GO_ROOT_LONG}\n  {GO_INIT_PROFILE_SHORT}\n  {GO_MIGRATE_SHORT}\n").as_bytes()
+        ),
+        format!("{ROOT_LONG}\n  {INIT_PROFILE_SHORT}\n  {MIGRATE_SHORT}\n").into_bytes()
     );
     assert_eq!(help_wording(b"Usage:\n"), b"Usage:\n");
     // #1303: leaf heading and list rows, nothing else.
