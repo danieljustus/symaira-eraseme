@@ -1,11 +1,10 @@
 //! Keyring boundary for identity secrets.
 //!
-//! The production adapter deliberately collapses backend errors to an absent
-//! value during read-only resolution. This mirrors the Go resolver's best
-//! effort keyring lookup and prevents backend diagnostics from exposing secret
-//! material. Reads also accept values written by the Go era's `go-keyring`
-//! macOS backend. Tests use [`FakeKeyring`] and never touch the user's
-//! keychain, except for one explicitly ignored macOS probe.
+//! The production adapter reduces every backend error to [`KeyringError`], so
+//! backend diagnostics cannot expose secret material. Only an absent entry is
+//! a missing value. Reads also accept values written by the Go era's
+//! `go-keyring` macOS backend. Tests use [`FakeKeyring`] and never touch the
+//! user's keychain, except for one explicitly ignored macOS probe.
 
 use base64::Engine as _;
 use std::sync::{Arc, Mutex};
@@ -89,13 +88,18 @@ where
 
 fn read_os_keyring(service: &str, username: &str) -> Result<Option<String>, KeyringError> {
     let entry = keyring::Entry::new(service, username).map_err(|_| KeyringError)?;
-    let value = match entry.get_password() {
-        Ok(value) if !value.is_empty() => value,
-        // Absent entries and backend failures are indistinguishable to
-        // read-only callers by design.
-        Ok(_) | Err(_) => return Ok(None),
-    };
-    decode_go_keyring_value(&value).map(Some)
+    stored_value(entry.get_password())
+}
+
+/// A refused prompt or a locked keychain is an error, never a missing value:
+/// `init` would replace the key that is still stored there.
+fn stored_value(read: keyring::Result<String>) -> Result<Option<String>, KeyringError> {
+    match read {
+        Ok(value) if value.is_empty() => Ok(None),
+        Ok(value) => decode_go_keyring_value(&value).map(Some),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err(KeyringError),
+    }
 }
 
 impl KeyringBackend for OsKeyring {
@@ -200,6 +204,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn only_an_absent_entry_is_a_missing_value() {
+        assert_eq!(stored_value(Err(keyring::Error::NoEntry)), Ok(None));
+        // What macOS reports when the prompt is refused or the keychain is
+        // locked. `init` would replace the key behind a missing value.
+        for refused in [
+            keyring::Error::PlatformFailure("user canceled".into()),
+            keyring::Error::NoStorageAccess("keychain locked".into()),
+        ] {
+            assert_eq!(stored_value(Err(refused)), Err(KeyringError));
+        }
+    }
 
     // Dummy value only: never use a real master key in tests.
     const HEX_VALUE: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
