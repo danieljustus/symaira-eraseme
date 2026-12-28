@@ -22,6 +22,18 @@ final class RustBackendIntegrationTests: XCTestCase {
         try await exerciseBackend(binary: binary, resourceURL: nil)
     }
 
+    /// Gives every backend this process starts a test key and an empty profile
+    /// folder. Without them it falls back to the profile of whoever runs the
+    /// tests, and macOS asks that person for the real Keychain key.
+    private func isolateIdentity(in dataDir: URL) {
+        let environment = [
+            "SYMERASEME_IDENTITY_MASTER_KEY": String(repeating: "ab", count: 32),
+            "SYMERASEME_CONFIG_DIR": dataDir.appendingPathComponent("no-config", isDirectory: true).path,
+        ]
+        for (name, value) in environment { setenv(name, value, 1) }
+        addTeardownBlock { for name in environment.keys { unsetenv(name) } }
+    }
+
     /// The two texts and the JSON the app relies on come from this command.
     @MainActor
     func testIdentityProfileThroughTheRealCommand() async throws {
@@ -29,17 +41,11 @@ final class RustBackendIntegrationTests: XCTestCase {
               FileManager.default.isExecutableFile(atPath: binary) else {
             throw XCTSkip("Set SYMERASEME_RUST_TEST_BINARY to an executable Rust shadow binary")
         }
-        // A key from the environment: the test never touches the real Keychain.
-        setenv("SYMERASEME_IDENTITY_MASTER_KEY", String(repeating: "ab", count: 32), 1)
         let suite = TestDefaultsSuite("com.symaira.eraseme.identity-test")
         let dataDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("symeraseme-identity-\(UUID().uuidString)", isDirectory: true)
-        let config = dataDir.appendingPathComponent("no-config", isDirectory: true)
-        // Without a profile in the data directory the command looks here.
-        setenv("SYMERASEME_CONFIG_DIR", config.path, 1)
+        isolateIdentity(in: dataDir)
         defer {
-            unsetenv("SYMERASEME_IDENTITY_MASTER_KEY")
-            unsetenv("SYMERASEME_CONFIG_DIR")
             suite.remove()
             try? FileManager.default.removeItem(at: dataDir)
         }
@@ -102,6 +108,7 @@ final class RustBackendIntegrationTests: XCTestCase {
             .appendingPathComponent("symeraseme-rust-app-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dataDir) }
+        isolateIdentity(in: dataDir)
 
         let store = InMemoryAPIKeyStore()
         let manager = ServerManager(
