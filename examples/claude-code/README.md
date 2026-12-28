@@ -53,7 +53,7 @@ Claude will use the skills to walk through:
 1. `symeraseme init-profile` — Create your identity vault
 2. `symeraseme plan create` — Scan the broker registry
 3. `symeraseme plan show` — Review the plan with you
-4. `symeraseme plan execute --campaign <id> --dry-run` — Preview the plan; the default Rust CLI/MCP path does not send email or submit web forms.
+4. `symeraseme plan execute --campaign <id> --dry-run` — Preview the plan. Without `--dry-run` and with a consent token it sends email through your own mail account; web forms become manual tasks.
 
 ## Example session
 
@@ -92,8 +92,7 @@ Here's the plan:
   #4 Acxiom (web_form) — CCPA jurisdiction
   #5 Verisk (email) — GDPR jurisdiction
 
-Let's preview the plan; the default Rust CLI/MCP path has no outbound email
-sender or browser executor:
+Let's preview the plan. Nothing is sent yet:
 
 → symeraseme plan execute --campaign initial --dry-run
 

@@ -56,7 +56,7 @@ commands:
 
   # Execution
   execute:
-    description: Run a campaign; the default Rust CLI has no outbound email/browser adapters, so web forms become manual tasks
+    description: Run a campaign. Without dry_run it sends email through the user's mail account (SYMERASEME_SMTP_*); web forms become manual tasks
     command: >
       symeraseme plan execute
       --campaign "{{ campaign_id }}"
@@ -152,10 +152,10 @@ openclaw skill list
 
 ## Example workflow
 
-For the Rust-only source-tree candidate, the default CLI has no outbound email
-sender or browser executor. Non-dry web-form and confirmation operations create
-manual tasks, not successful submissions or clicks. Complete a manual task only
-after the user has performed and confirmed its action.
+A live run sends email through the account in `SYMERASEME_SMTP_*`. Web-form and
+confirmation operations create manual tasks, not successful submissions or
+clicks. Complete a manual task only after the user has performed and confirmed
+its action.
 
 ```bash
 # 1. Initialize identity
@@ -172,7 +172,7 @@ openclaw run symeraseme.plan_show
 openclaw run symeraseme.execute \
   --inputs '{"campaign_id": "initial", "dry_run": true}'
 
-# 5. Non-dry execution (requires consent; no outbound adapters by default)
+# 5. Live execution (requires consent, sends real email)
 openclaw run symeraseme.grant \
   --inputs '{"command": "execute", "ttl": 3600}'
 

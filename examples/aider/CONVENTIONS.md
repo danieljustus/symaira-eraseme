@@ -53,6 +53,6 @@ symeraseme tick
 Configure these only when needed:
 - `ANTHROPIC_API_KEY` — Required only for LLM calls using Anthropic
 - `SYMERASEME_DATA_DIR` — Optional data-directory override
+- `SYMERASEME_SMTP_HOST`, `SYMERASEME_SMTP_USER`, `SYMERASEME_SMTP_PASSWORD` — The user's mail account; a live `plan execute` sends real email through it
 
-The Rust-only candidate has no outbound email or browser adapters by default;
-non-dry web-form operations create manual tasks.
+Web-form requests create manual tasks; no browser is opened.

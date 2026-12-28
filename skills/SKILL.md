@@ -53,7 +53,7 @@ Use this skill when the user wants to:
 ├──────────────────────────────────────────────────────────┤
 │ 3. RUN THE PLAN                                          │
 │    symeraseme plan execute --campaign <id> --dry-run     │
-│    [Rust CLI has no outbound email/browser executor]     │
+│    [then live: sends email, web forms become tasks]      │
 ├──────────────────────────────────────────────────────────┤
 │ 4. TRIAGE REPLIES (daily)                                │
 │    symeraseme poll-inbox --username <email> ...         │
@@ -105,7 +105,7 @@ store.
 
 | Command | Description |
 |---------|-------------|
-| `symeraseme plan execute --campaign <id> [--dry-run]` | Dry-run previews; the default CLI has no outbound adapters—email requests need an injected sender, while web forms become manual tasks |
+| `symeraseme plan execute --campaign <id> [--dry-run]` | Send the planned requests through the user's own mail account (needs `SYMERASEME_SMTP_*` and `--consent`); web forms become manual tasks. `--dry-run` only previews |
 | `symeraseme grant <command>` | Issue consent token for non-dry execution |
 | `symeraseme render-template <name>` | Preview a template |
 
@@ -175,7 +175,7 @@ symeraseme requests list --status PENDING --output json
 
 ## Error handling
 
-- **Consent required**: `plan execute` requires an explicit `execute` consent token unless `--dry-run` is set. Issue one with `grant execute`, then supply `--consent` or `--consent-file`; there is no `--yes` bypass or implicit prompt. `plan execute` still has no outbound email or browser adapter; due reminders are sent over SMTP with `manual-tasks send`, which needs its own `execute` token per send.
+- **Consent required**: `plan execute` requires an explicit `execute` consent token unless `--dry-run` is set. Issue one with `grant execute`, then supply `--consent` or `--consent-file`; there is no `--yes` bypass or implicit prompt. A live `plan execute` sends real email and turns web forms into manual tasks. Due reminders are sent with `manual-tasks send`, which needs its own `execute` token per send.
 - **No profile**: Run `init-profile` first if commands fail with "No identity profile found."
 - **No database**: Store-backed commands initialize the database on first use.
   The Rust CLI defaults to `~/.local/share/symeraseme`; `SYMERASEME_DATA_DIR`
@@ -192,7 +192,7 @@ symeraseme requests list --status PENDING --output json
 
 ## Best practices
 
-1. **Always dry-run first**: Preview with `--dry-run`. The default Rust CLI does not send email or submit forms; web-form requests become manual tasks.
+1. **Always dry-run first**: Preview with `--dry-run`. A live run sends real email through the user's mail account; web-form requests become manual tasks.
 2. **Batch sizes**: Start with `--batch-size 3` to avoid rate limits; increase gradually.
 3. **Consent tokens**: Issue short-lived tokens with `grant execute --ttl 3600` for automation.
 4. **Daily triage**: Run `poll-inbox` + `classify-reply` daily to catch broker responses.

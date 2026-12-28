@@ -47,7 +47,7 @@ Use Symaira EraseMe when the user wants to:
 - `symeraseme requests list` — List requests
 
 ### Execution
-- `symeraseme plan execute --campaign <id> --batch-size 5 --consent <token>` — Run the plan; the Rust-only candidate has no outbound email/browser adapters by default
+- `symeraseme plan execute --campaign <id> --batch-size 5 --consent <token>` — Send the planned requests through your own mail account (`SYMERASEME_SMTP_*`); web forms become manual tasks
 - `symeraseme grant execute --ttl 3600` — Issue consent token
 
 ### Triage

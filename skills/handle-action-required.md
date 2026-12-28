@@ -87,9 +87,8 @@ symeraseme generate-rebuttal 1 --output json
 
 ### Review the draft
 
-The rebuttal text is printed to stdout. Review it with the user. The default
-Rust CLI does not send email; the user may copy the draft into their chosen mail
-client or use a separately injected email sender.
+The rebuttal text is printed to stdout. Review it with the user. EraseMe does
+not send rebuttals; the user copies the draft into their mail client.
 
 ## Scenario 3: Manual fallback for complex web forms
 

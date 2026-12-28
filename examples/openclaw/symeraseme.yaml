@@ -39,7 +39,7 @@ commands:
 
   # Execution
   execute:
-    description: Run a campaign; the default Rust CLI has no outbound email/browser adapters, so web forms become manual tasks
+    description: Run a campaign. Without dry_run it sends email through the user's mail account (SYMERASEME_SMTP_*); web forms become manual tasks
     command: >
       symeraseme plan execute
       --campaign "{{ campaign_id }}"

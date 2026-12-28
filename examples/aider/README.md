@@ -112,8 +112,8 @@ Once loaded, Aider will follow the conventions when generating code or commands.
 
 ## Environment Variables
 
-These overrides are optional. The Rust-only candidate has no outbound email or
-browser adapters by default; non-dry web-form operations create manual tasks.
+These overrides are optional. A live `plan execute` sends email through the
+account in `SYMERASEME_SMTP_*`; web-form operations create manual tasks.
 
 ```bash
 export ANTHROPIC_API_KEY="sk-ant-..."
