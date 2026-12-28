@@ -555,10 +555,9 @@ impl std::fmt::Display for ExecuteError {
                 formatter,
                 "campaign: identity profile not found — run 'symeraseme init-profile' first"
             ),
-            Self::EmailSenderRequired => write!(
-                formatter,
-                "campaign: email_sender is required for email-based requests"
-            ),
+            Self::EmailSenderRequired => {
+                formatter.write_str(crate::email::config::SMTP_NOT_CONFIGURED)
+            }
             Self::EmailSend {
                 request_id,
                 message,

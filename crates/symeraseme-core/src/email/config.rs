@@ -20,6 +20,9 @@ pub struct ImapConfigOptions {
     pub oauth2_username: Option<String>,
 }
 
+/// Why nothing can be sent when [`load_smtp_config`] finds no host.
+pub const SMTP_NOT_CONFIGURED: &str = "SMTP is not configured: set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
+
 const PASSWORD_ENV: &str = "IMAP_PASSWORD";
 const OAUTH2_ENV: &str = "IMAP_OAUTH2_ACCESS_TOKEN";
 

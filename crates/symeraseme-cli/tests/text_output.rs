@@ -502,6 +502,15 @@ fn help_lists_a_description_for_every_command() {
     let root = stdout(dir.path(), &["--help"]);
     let top = command_rows(&root);
     assert!(top.len() >= 30, "root lists {} commands", top.len());
+    // #1485: what only groups other commands shows its help, not an error.
+    assert_eq!(stdout(dir.path(), &[]), root);
+    let mut groups = 0;
+    let mut assert_group = |path: &[&str], help: &str| {
+        if help.contains("\nAvailable Commands:\n") {
+            assert_eq!(stdout(dir.path(), path), help, "{path:?}");
+            groups += 1;
+        }
+    };
     let mut checked = 0;
     for (name, description) in &top {
         assert!(
@@ -514,6 +523,7 @@ fn help_lists_a_description_for_every_command() {
             !help.starts_with("Usage:"),
             "`{name} --help` has no description heading"
         );
+        assert_group(&[name], &help);
         for (child, description) in command_rows(&help) {
             assert!(
                 !description.is_empty(),
@@ -524,9 +534,11 @@ fn help_lists_a_description_for_every_command() {
                 !leaf.starts_with("Usage:"),
                 "`{name} {child} --help` has no description heading"
             );
+            assert_group(&[name, &child], &leaf);
             checked += 1;
         }
         checked += 1;
     }
     assert!(checked >= 50, "only {checked} commands were checked");
+    assert!(groups >= 13, "only {groups} command groups were checked");
 }

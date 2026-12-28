@@ -32,7 +32,7 @@ use symeraseme_core::campaign;
 use symeraseme_core::config::ConfigContext;
 use symeraseme_core::confirmation;
 use symeraseme_core::email::config::{
-    ImapConfigOptions, load_imap_config_with_options, load_smtp_config,
+    ImapConfigOptions, SMTP_NOT_CONFIGURED, load_imap_config_with_options, load_smtp_config,
 };
 use symeraseme_core::email::hwm::HwmStore;
 use symeraseme_core::email::inbox_store::InboxStore;
@@ -462,12 +462,11 @@ impl ContractHandler {
         let smtp = if dry_run {
             None
         } else {
-            Some(load_smtp_config().map_err(ToolError)?.ok_or_else(|| {
-                ToolError(
-                    "SMTP is not configured: set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)"
-                        .to_owned(),
-                )
-            })?)
+            Some(
+                load_smtp_config()
+                    .map_err(ToolError)?
+                    .ok_or_else(|| ToolError(SMTP_NOT_CONFIGURED.to_owned()))?,
+            )
         };
         let (paths, mut keys) = self.identity_resolvers();
         let profile = match load_profile(Path::new(""), &paths, &mut keys) {

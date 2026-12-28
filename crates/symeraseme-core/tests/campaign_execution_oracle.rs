@@ -176,7 +176,7 @@ fn get_plan_and_execution_transitions_match_source_bound_go_oracle() {
         "Go implementation sources changed; review and repin the oracle"
     );
 
-    let expected = frozen_campaign_oracle::execution(frozen_campaign_oracle::EXECUTION);
+    let mut expected = frozen_campaign_oracle::execution(frozen_campaign_oracle::EXECUTION);
 
     let input: Value = serde_json::from_slice(&cases).expect("parse campaign oracle input");
     let campaign_id = input["campaign_id"].as_str().expect("campaign id");
@@ -366,6 +366,15 @@ fn get_plan_and_execution_transitions_match_source_bound_go_oracle() {
         "fake_send_result": fake_send_result,
         "fake_send_events": fake_send_events,
     });
+    // Post-cutover contract change #1484: the text now names the settings.
+    let no_sender = expected
+        .pointer_mut("/result/results/1/error")
+        .expect("recorded request without a sender");
+    assert_eq!(
+        *no_sender,
+        "campaign: email_sender is required for email-based requests"
+    );
+    *no_sender = json!(symeraseme_core::email::config::SMTP_NOT_CONFIGURED);
     assert_eq!(actual, expected);
 }
 

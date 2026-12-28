@@ -264,6 +264,9 @@ fn consented_live_plan_execute_matches_source_bound_go_process() {
     );
 }
 
+const GO_NO_SENDER: &str = "campaign: email_sender is required for email-based requests";
+const NO_SMTP: &str = "SMTP is not configured: set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
+
 #[test]
 fn consented_live_plan_execute_without_email_sender_matches_go_process() {
     let root = tempfile::tempdir().expect("temporary root");
@@ -290,7 +293,15 @@ fn consented_live_plan_execute_without_email_sender_matches_go_process() {
         rust_output.status.code(),
         "exit status"
     );
-    assert_eq!(go_output.stdout, rust_output.stdout, "stdout bytes");
+    // Post-cutover contract change #1484: only the text that says what to set.
+    let go_stdout = String::from_utf8(go_output.stdout).expect("Go UTF-8 stdout");
+    assert_eq!(go_stdout.matches(GO_NO_SENDER).count(), 1);
+    let go_stdout = go_stdout.replace(GO_NO_SENDER, NO_SMTP);
+    assert_eq!(
+        go_stdout,
+        String::from_utf8_lossy(&rust_output.stdout),
+        "stdout bytes"
+    );
     assert_eq!(go_output.stderr, rust_output.stderr, "stderr bytes");
     assert_eq!(
         go_output.status.code(),
@@ -302,14 +313,9 @@ fn consented_live_plan_execute_without_email_sender_matches_go_process() {
         "stderr: {}",
         String::from_utf8_lossy(&go_output.stderr)
     );
-    let go_json: Value = serde_json::from_slice(&go_output.stdout).expect("Go JSON stdout");
     let rust_json: Value = serde_json::from_slice(&rust_output.stdout).expect("Rust JSON stdout");
-    assert_eq!(go_json, rust_json, "CLI JSON result");
-    assert_eq!(go_json["results"][0]["success"], false);
-    assert_eq!(
-        go_json["results"][0]["error"],
-        "campaign: email_sender is required for email-based requests"
-    );
+    assert_eq!(rust_json["results"][0]["success"], false);
+    assert_eq!(rust_json["results"][0]["error"], NO_SMTP);
 
     let rust_effects = persisted_effects(&rust_data);
     assert_eq!(

@@ -177,6 +177,22 @@ The frozen transcripts stay untouched: `imap_transport_parity` undoes exactly th
 two changed arguments. Pinned by `crates/symeraseme-core/tests/imap_real_servers.rs`
 and `poll_inbox_stores_replies_and_continues_after_them`.
 
+## Post-cutover contract change: the first steps work without help (2026-12-28, #1484, #1485)
+
+- `symeraseme` and every command that only groups others print their help and
+  exit with 0, as Go's cobra did. The Rust port answered `deferred command: ...
+  is not implemented in Rust` and exited with 1. No frozen record covers it.
+- `init-profile` asks for a missing name or email address when standard input is
+  a terminal. Without one it still fails with `--full-name and --email are
+  required`.
+- `plan execute` and the MCP tool `execute` answer an email request without SMTP
+  settings with the text of `manual-tasks send`, which names the settings, instead
+  of Go's `campaign: email_sender is required for email-based requests`. Two
+  frozen records carry the old text: `plan-processes` `senderless-email` and
+  `campaign-execution`. Both stay untouched; their tests replace exactly this text
+  (`crates/symeraseme-cli/tests/plan_execute_live_process.rs`,
+  `crates/symeraseme-core/tests/campaign_execution_oracle.rs`).
+
 ## Post-cutover rule: registry data updates and bounced requests (2026-11-30, #1377)
 
 The retired Go binary embedded `registry/`, and every frozen observation was
@@ -223,7 +239,7 @@ keeps Go's placeholder, so the core SMTP campaign replay
 and no renderer) is unchanged too. The `command_surface` plan test now expects
 the CCPA letter. Pinned by `plan_execute_renders_and_sends_the_request_letter`
 (`crates/symeraseme-cli/tests/manual_tasks_send_process.rs`, real CLI process
-and local SMTP server).
+and local SMTP server). Since #1484 the failure without SMTP names the settings.
 
 The reply header of #1375 moved out of `EmailMessage` into
 `email::smtp::build_reply_mime_at`/`send_reply_at`: the retired comparator

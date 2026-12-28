@@ -10,6 +10,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::env;
+use std::io::{BufRead, IsTerminal};
 use std::path::Path;
 
 use symeraseme_core::campaign;
@@ -713,8 +714,19 @@ fn dispatch(parsed: &Parsed) -> Answer {
         "monitor alerts resolve" => monitor::alert_state_action(parsed, "resolve"),
         "monitor alerts reopen" => monitor::alert_state_action(parsed, "reopen"),
         "monitor alerts fix" => monitor::alerts_fix(parsed),
-        _ => Err(format!("deferred command: {path} is not implemented in Rust").into()),
+        _ => group_help(&parsed.path),
     }
+}
+
+/// A command that only groups others lists them, like Go's cobra did (#1485).
+fn group_help(path: &[String]) -> Answer {
+    let specs = command_surface::all();
+    let names = path.iter().map(String::as_str).collect::<Vec<_>>();
+    if command_surface::children(&specs, &names).is_empty() {
+        let path = path.join(" ");
+        return Err(format!("deferred command: {path} is not implemented in Rust").into());
+    }
+    Ok(Outcome::Stdout(render_help(&specs, path).into_bytes()))
 }
 
 /// Prints `value` as one JSON line or the text `render` makes of it.
@@ -1069,7 +1081,7 @@ fn plan_execute(parsed: &Parsed) -> Answer {
         let now = now_utc();
         let renderer = campaign::letter_renderer(&brokers);
         // #1376: a live run sends through SMTP when SYMERASEME_SMTP_* is set;
-        // without it email requests keep Go's "email_sender is required".
+        // without it every email request fails and names the settings (#1484).
         let smtp = if dry_run {
             None
         } else {
@@ -2141,8 +2153,13 @@ fn render_template(parsed: &Parsed) -> Answer {
 }
 
 fn init_profile_command(parsed: &Parsed) -> Answer {
-    let full_name = string_flag(parsed, "full-name").trim().to_owned();
-    let email = string_flag(parsed, "email").trim().to_owned();
+    let mut full_name = string_flag(parsed, "full-name").trim().to_owned();
+    let mut email = string_flag(parsed, "email").trim().to_owned();
+    let stdin = std::io::stdin();
+    if stdin.is_terminal() {
+        full_name = ask("Full name", full_name, &mut stdin.lock())?;
+        email = ask("Email address", email, &mut stdin.lock())?;
+    }
     if full_name.is_empty() || email.is_empty() {
         return Err("--full-name and --email are required".into());
     }
@@ -2167,6 +2184,18 @@ fn init_profile_command(parsed: &Parsed) -> Answer {
     emit(parsed, &payload, |_| {
         format!("identity profile saved at {}", target.display())
     })
+}
+
+/// Asks for a value that was not given as a flag (#1485). Typed here, it stays
+/// out of the shell history.
+fn ask(label: &str, given: String, input: &mut impl BufRead) -> std::io::Result<String> {
+    if !given.is_empty() {
+        return Ok(given);
+    }
+    eprint!("{label}: ");
+    let mut line = String::new();
+    input.read_line(&mut line)?;
+    Ok(line.trim().to_owned())
 }
 
 fn show_profile_command(parsed: &Parsed) -> Answer {
@@ -2453,8 +2482,17 @@ fn default_suffix(flag: &FlagSpec) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{TickAction, clap_surface, json_line, tick_actions_value};
+    use super::{TickAction, ask, clap_surface, json_line, tick_actions_value};
     use serde_json::json;
+
+    #[test]
+    fn a_missing_value_is_asked_for_and_a_given_one_is_not() {
+        let mut typed = "  Jane Doe \n\n".as_bytes();
+        let mut answer = |given: &str| ask("Full name", given.to_owned(), &mut typed).unwrap();
+        assert_eq!(answer("Alice"), "Alice");
+        assert_eq!(answer(""), "Jane Doe");
+        assert_eq!(answer(""), "");
+    }
 
     /// The MCP servers keep one handler for their whole lifetime, so the
     /// production handler must record the time of each call, not the time it

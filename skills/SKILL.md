@@ -82,11 +82,12 @@ Use this skill when the user wants to:
 | `symeraseme show-profile` | Display current identity |
 
 Inbox polling uses `IMAP_*` settings or the documented `poll-inbox` overrides.
-The default Rust CLI does not inject an SMTP sender into `plan execute`, so
-outgoing SMTP environment variables do not enable email sending; email-based
-execution requires a separately injected sender. There is no account-management
-command group or separate database-init command; store-backed commands open and
-initialize the configured store.
+`plan execute` and `manual-tasks send` send through the user's own mail account:
+set `SYMERASEME_SMTP_HOST`, `SYMERASEME_SMTP_USER` and `SYMERASEME_SMTP_PASSWORD`
+(a `symvault://` reference works). Without them every email request fails and
+stays planned. There is no account-management command group or separate
+database-init command; store-backed commands open and initialize the configured
+store.
 
 ### Campaign Planning
 

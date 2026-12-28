@@ -149,7 +149,7 @@ source, and can resume from `.migration-state.json`. See
 ## Quick start
 
 ```bash
-# Create an encrypted local identity profile
+# Create an encrypted local identity profile; asks for your name and email address
 symeraseme init-profile
 
 # Inspect the embedded broker registry
@@ -161,6 +161,12 @@ symeraseme plan create --campaign initial --max 5
 symeraseme plan create --campaign named --broker acxiom-us --broker redfin-us
 symeraseme plan show --campaign initial
 symeraseme plan execute --campaign initial --dry-run
+
+# Send it from your own mail account, five requests per run
+export SYMERASEME_SMTP_HOST=smtp.example.com
+export SYMERASEME_SMTP_USER=you@example.com
+export SYMERASEME_SMTP_PASSWORD=symvault://email/smtp-password
+symeraseme plan execute --campaign initial --consent "$(symeraseme grant execute)"
 
 # Sent a request by hand from your mail client? Record it so its deadline runs
 symeraseme requests record-sent 7 --to privacy@example.com --message-id '<id@mail>'

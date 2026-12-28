@@ -18,9 +18,16 @@ vault. This data is used to fill in removal request forms and templates.
 symeraseme init-profile
 ```
 
-You will be prompted for:
+In a terminal you will be prompted for:
 - **Full name** — Legal name as it appears on official records.
 - **Email address** — Primary email used for removal requests.
+
+Without a terminal, pass both:
+
+```bash
+symeraseme init-profile --full-name "Jane Doe" --email jane@example.com
+```
+
 
 ### Step 2: Verify the profile
 
