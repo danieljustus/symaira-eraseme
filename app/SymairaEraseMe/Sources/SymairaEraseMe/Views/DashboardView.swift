@@ -29,15 +29,12 @@ struct DashboardView: View {
             Spacer()
             PageRefreshButton(title: L("Dashboard"), refresh: vm.refresh)
         } content: {
-            SymairaPageState(state: vm.state.pageState, loading: "Loading dashboard…", retry: { Task { await vm.refresh() } }) { data in
-                monitoringCard
+            SymairaPageState(state: vm.state.pageState, loading: L("Loading dashboard…"), retry: { Task { await vm.refresh() } }) { data in
                 if data.totalRequests == 0 {
-                    SymairaPageEmpty(
-                        icon: .chart,
-                        title: L("No Data Yet"),
-                        message: L("Create a campaign to start removing your data from brokers.")
-                    )
+                    SetupSteps(identity: serverManager.identity)
+                    monitoringCard
                 } else {
+                    monitoringCard
                     summaryCards
                     statusBreakdownChart
                     campaignsSection

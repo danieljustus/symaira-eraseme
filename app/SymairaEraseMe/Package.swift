@@ -17,6 +17,7 @@ let package = Package(
             name: "SymairaEraseMe",
             dependencies: [
                 .product(name: "SymairaTheme", package: "symaira-corekit"),
+                .product(name: "SymairaCLIRunner", package: "symaira-corekit"),
                 .product(name: "SymairaToolKit", package: "symaira-corekit"),
                 .product(name: "SymairaDaemonKit", package: "symaira-corekit"),
                 .product(name: "SymairaUpdateCheck", package: "symaira-corekit"),

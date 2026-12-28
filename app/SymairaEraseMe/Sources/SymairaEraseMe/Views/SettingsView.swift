@@ -25,6 +25,7 @@ struct SettingsView: View {
             // Native grouped form (UI catalog E17): it scrolls itself, so the
             // settings window adds no second scroll view (LAYOUT-5).
             Form {
+                IdentitySection(identity: serverManager.identity)
                 appearanceSection
                 monitoringSection
                 serverSection

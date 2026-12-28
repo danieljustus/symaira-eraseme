@@ -22,6 +22,52 @@ final class RustBackendIntegrationTests: XCTestCase {
         try await exerciseBackend(binary: binary, resourceURL: nil)
     }
 
+    /// The two texts and the JSON the app relies on come from this command.
+    @MainActor
+    func testIdentityProfileThroughTheRealCommand() async throws {
+        guard let binary = ProcessInfo.processInfo.environment["SYMERASEME_RUST_TEST_BINARY"],
+              FileManager.default.isExecutableFile(atPath: binary) else {
+            throw XCTSkip("Set SYMERASEME_RUST_TEST_BINARY to an executable Rust shadow binary")
+        }
+        // A key from the environment: the test never touches the real Keychain.
+        setenv("SYMERASEME_IDENTITY_MASTER_KEY", String(repeating: "ab", count: 32), 1)
+        let suite = TestDefaultsSuite("com.symaira.eraseme.identity-test")
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("symeraseme-identity-\(UUID().uuidString)", isDirectory: true)
+        let config = dataDir.appendingPathComponent("no-config", isDirectory: true)
+        // Without a profile in the data directory the command looks here.
+        setenv("SYMERASEME_CONFIG_DIR", config.path, 1)
+        defer {
+            unsetenv("SYMERASEME_IDENTITY_MASTER_KEY")
+            unsetenv("SYMERASEME_CONFIG_DIR")
+            suite.remove()
+            try? FileManager.default.removeItem(at: dataDir)
+        }
+        let manager = ServerManager(
+            resourceURL: nil, executableURL: nil, apiKeyStore: InMemoryAPIKeyStore(), defaults: suite.defaults)
+        manager.binaryPath = binary
+        manager.dataDir = dataDir.path
+
+        await manager.identity.load()
+        XCTAssertEqual(manager.identity.state, .missing)
+        let invalid = await manager.identity.save(fullName: "Jane Doe", email: "nowhere")
+        XCTAssertEqual(invalid, L("Enter a valid email address."))
+        let error = await manager.identity.save(fullName: "Jane Doe", email: "jane@example.invalid")
+        XCTAssertNil(error)
+        guard case .ready(let details) = manager.identity.state else {
+            return XCTFail("\(manager.identity.state)")
+        }
+        XCTAssertEqual(details.fullName, "Jane Doe")
+        XCTAssertEqual(details.email, "jane@example.invalid")
+
+        setenv("SYMERASEME_IDENTITY_MASTER_KEY", String(repeating: "cd", count: 32), 1)
+        let refused = await manager.identity.save(fullName: "Someone Else", email: "else@example.invalid")
+        XCTAssertNotNil(refused, "a profile that cannot be read must stay")
+        setenv("SYMERASEME_IDENTITY_MASTER_KEY", String(repeating: "ab", count: 32), 1)
+        await manager.identity.load()
+        XCTAssertEqual(manager.identity.state, .ready(details))
+    }
+
     @MainActor
     func testDefaultBundledRustLaunchAuthToolsAndShutdown() async throws {
         guard let bundle = ProcessInfo.processInfo.environment["SYMERASEME_RUST_TEST_APP_BUNDLE"] else {

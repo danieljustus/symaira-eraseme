@@ -65,6 +65,7 @@ Sources/SymairaEraseMe/
 │   └── Profile.swift        IdentityProfile, ExecuteResponse
 ├── Services/
 │   ├── APIKeyStore.swift    Anthropic API key in the login Keychain + legacy migration
+│   ├── IdentityStore.swift  Identity profile through the bundled command
 │   ├── MCPClient.swift      JSON-RPC 2.0 HTTP actor (tools/call, tools/list)
 │   └── ServerManager.swift  Bundled/Dev/Homebrew Rust server process manager
 ├── ViewModels/     @MainActor ObservableObject view models
@@ -79,6 +80,7 @@ Sources/SymairaEraseMe/
 │   ├── SymairaEraseMeApp.swift   App entry + sidebar navigation
 │   ├── DashboardView.swift         Summary cards, chart, tables, grid, timeline
 │   ├── CampaignsView.swift         List, create sheet, execute confirmation
+│   ├── IdentityViews.swift         First steps, details sheet and settings section
 │   ├── RequestsView.swift          Paginated list, filters, event detail panel
 │   ├── BrokersView.swift           Filterable grid, detail sheet
 │   ├── CalendarView.swift          Calendar by ISO week
@@ -96,6 +98,12 @@ Sources/SymairaEraseMe/
 3. The app connects to `http://127.0.0.1:8000` via JSON-RPC 2.0.
 4. Each view fetches data from the appropriate MCP tool.
 5. The app parses `result.content[0].text` → JSON → Swift models.
+
+Without any request yet, the dashboard shows the first steps: enter your name and
+email address, then create a campaign. The details can be changed in the settings
+window. The app reads and writes them with the `show-profile` and `init-profile`
+commands of the same binary; the MCP server offers no tool for the identity
+profile, so an agent cannot read or replace it.
 
 The server never outlives the app. A normal quit stops it directly; the app also
 launches it with `SYMERASEME_MCP_PARENT_PID=<app pid>`, so the server shuts down

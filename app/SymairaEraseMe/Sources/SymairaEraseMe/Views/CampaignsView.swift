@@ -3,11 +3,13 @@ import SymairaTheme
 
 /// Campaigns management view — list, create, and execute campaigns.
 struct CampaignsView: View {
+    @EnvironmentObject private var serverManager: ServerManager
     @StateObject private var vm = CampaignsViewModel()
     @ObservedObject private var commands = AppCommandCenter.shared
     @State private var selection: DashboardCampaign.ID?
     @State private var showCreateSheet = false
     @State private var showExecuteAlert = false
+    @State private var showIdentitySheet = false
     @State private var pendingExecuteId: String?
 
     var body: some View {
@@ -44,8 +46,7 @@ struct CampaignsView: View {
                     )
                 } else {
                     CampaignsTable(campaigns: campaigns, selection: $selection) { id in
-                        pendingExecuteId = id
-                        showExecuteAlert = true
+                        Task { await prepareExecution(id) }
                     }
                 }
             }
@@ -59,6 +60,12 @@ struct CampaignsView: View {
         }
         .sheet(isPresented: $showCreateSheet) {
             createSheet
+        }
+        // Without a name no broker can find the user, and every request fails.
+        .sheet(isPresented: $showIdentitySheet) {
+            if case .ready = serverManager.identity.state { showExecuteAlert = true }
+        } content: {
+            IdentitySheet(identity: serverManager.identity)
         }
         .alert(L("Execute Campaign?"), isPresented: $showExecuteAlert) {
             Button(L("Cancel"), role: .cancel) { pendingExecuteId = nil }
@@ -76,6 +83,16 @@ struct CampaignsView: View {
                     format: L("Up to %d of %d planned requests in \"%@\" go out by email. A broker with a web form becomes a manual task. A sent request cannot be taken back."),
                     min(campaign.planned, CampaignExecutionSource.batchSize), campaign.planned, campaign.id))
             }
+        }
+    }
+
+    private func prepareExecution(_ id: DashboardCampaign.ID) async {
+        pendingExecuteId = id
+        await serverManager.identity.load()
+        if serverManager.identity.state == .missing {
+            showIdentitySheet = true
+        } else {
+            showExecuteAlert = true
         }
     }
 

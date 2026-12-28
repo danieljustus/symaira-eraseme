@@ -77,8 +77,9 @@ Some broker-specific web flows still require manual review.
   there. No login or session-cookie lookup.
 - AES-256-GCM encrypted identity profile, standard Fernet encrypted database at rest, and explicit destructive-operation consent.
 - Native SwiftUI dashboard, breach alerts, monitored assets, monitoring settings
-  and footprint page for macOS, including opt-in local notifications. Rust-only
-  release DMGs bundle the Rust CLI/MCP server.
+  and footprint page for macOS, including opt-in local notifications. A new user
+  enters name and email address in the app and creates the first campaign from the
+  dashboard. Rust-only release DMGs bundle the Rust CLI/MCP server.
 
 ## Platform support
 

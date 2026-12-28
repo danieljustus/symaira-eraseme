@@ -1,41 +1,16 @@
 import Foundation
 
-/// Identity profile from `get_profile`.
-struct IdentityProfile: Codable, Sendable {
+/// Who the requests are sent for, from `show-profile`. The profile can hold
+/// more; the app shows the two details nearly every broker asks for.
+struct IdentityProfile: Decodable, Equatable, Sendable {
     let fullName: String
-    let nameVariants: [String]
-    let dateOfBirth: String?
-    let addresses: [ProfileAddress]
-    let emailAddresses: [String]
-    let phoneNumbers: [String]
-    let jurisdictions: [String]
+    let emailAddresses: [String]?
+
+    var email: String { emailAddresses?.first ?? "" }
 
     enum CodingKeys: String, CodingKey {
         case fullName = "full_name"
-        case nameVariants = "name_variants"
-        case dateOfBirth = "date_of_birth"
-        case addresses
         case emailAddresses = "email_addresses"
-        case phoneNumbers = "phone_numbers"
-        case jurisdictions
-    }
-}
-
-struct ProfileAddress: Codable, Sendable {
-    let street: String
-    let city: String
-    let postalCode: String
-    let country: String
-    let state: String?
-    let validFrom: String?
-    let validTo: String?
-
-    enum CodingKeys: String, CodingKey {
-        case street, city
-        case postalCode = "postal_code"
-        case country, state
-        case validFrom = "valid_from"
-        case validTo = "valid_to"
     }
 }
 

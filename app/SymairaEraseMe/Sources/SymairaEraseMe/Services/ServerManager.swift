@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import Combine
 import Darwin
+import SymairaCLIRunner
 import SymairaToolKit
 import SymairaDaemonKit
 
@@ -65,6 +66,8 @@ final class ServerManager: ObservableObject {
     /// are a start, not an outage, so no page has to report one.
     @Published private(set) var isStarting: Bool
 
+    /// Name and address of the user, kept by the same binary and data directory.
+    private(set) lazy var identity = IdentityStore { [unowned self] in try await runCommand($0) }
 
     typealias Probe = @MainActor () async -> ConnectionStatus
     private let probe: Probe
@@ -289,6 +292,17 @@ final class ServerManager: ObservableObject {
     /// Stop the MCP server subprocess.
     func stop() {
         supervisor.stop()
+    }
+
+    /// Runs one command of the server's binary on the server's data directory.
+    func runCommand(_ arguments: [String]) async throws -> CLIResult {
+        let plan = resolveLaunchPlan()
+        guard let executable = plan.executable else {
+            throw CLIRunnerError.binaryNotFound(tool: "symeraseme")
+        }
+        let environment = dataDir.isEmpty
+            ? [:] : ["SYMERASEME_DATA_DIR": (dataDir as NSString).expandingTildeInPath]
+        return try await CLIRunner().run(executable, arguments: arguments, environment: environment)
     }
 
     // MARK: - Launch-plan resolution

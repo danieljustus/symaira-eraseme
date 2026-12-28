@@ -761,16 +761,6 @@
         }
       }
     },
-    "Create a campaign to start removing your data from brokers.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erstelle eine Kampagne, um deine Daten bei Brokern entfernen zu lassen."
-          }
-        }
-      }
-    },
     "Create your first campaign to start removing data from brokers.": {
       "localizations": {
         "de": {
@@ -1407,16 +1397,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Kampagnen"
-          }
-        }
-      }
-    },
-    "No Data Yet": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Daten"
           }
         }
       }
@@ -4001,6 +3981,16 @@
         }
       }
     },
+    "Loading dashboard…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersicht wird geladen…"
+          }
+        }
+      }
+    },
     "Loading campaigns…": {
       "localizations": {
         "de": {
@@ -4127,6 +4117,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle geplanten Anfragen dieser Kampagne sind gesendet."
+          }
+        }
+      }
+    },
+    "Brokers need both to find your data. They are stored encrypted on this Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broker brauchen beides, um deine Daten zu finden. Gespeichert wird es verschlüsselt auf diesem Mac."
+          }
+        }
+      }
+    },
+    "Your Details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Angaben"
+          }
+        }
+      }
+    },
+    "Not entered yet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht eingetragen"
+          }
+        }
+      }
+    },
+    "Full Name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vollständiger Name"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speichern"
+          }
+        }
+      }
+    },
+    "Edit Details…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angaben ändern…"
+          }
+        }
+      }
+    },
+    "Enter Details…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Angaben eintragen…"
+          }
+        }
+      }
+    },
+    "Have Your Data Deleted": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lass deine Daten löschen"
+          }
+        }
+      }
+    },
+    "EraseMe asks data brokers to delete what they store about you, and keeps track of their answers and deadlines.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EraseMe fordert Datenhändler auf, alles über dich Gespeicherte zu löschen, und behält ihre Antworten und Fristen im Blick."
+          }
+        }
+      }
+    },
+    "Enter your details": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trag deine Angaben ein"
+          }
+        }
+      }
+    },
+    "Brokers need your name and email address to find your data.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broker brauchen deinen Namen und deine E-Mail-Adresse, um deine Daten zu finden."
+          }
+        }
+      }
+    },
+    "Create your first campaign": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leg deine erste Kampagne an"
+          }
+        }
+      }
+    },
+    "Choose which brokers get a request. Nothing is sent until you execute it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle, welche Broker eine Anfrage bekommen. Gesendet wird erst, wenn du sie ausführst."
           }
         }
       }
