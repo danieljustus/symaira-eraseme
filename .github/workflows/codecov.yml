@@ -52,12 +52,14 @@ jobs:
 
       - name: Cache cargo-llvm-cov
         id: llvm_cov_cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # Restore only: this job installs one of the five tools. Saving that
+        # under the shared key would leave every pull request without nextest.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/erase-me-cargo-install-root
           # Same key as rust-ci.yml so the default-branch seed from job
           # rust-tools-cache is reused instead of rebuilding the tool.
-          key: rust-tools-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-nextest-0.9.143-audit-0.22.2-deny-0.20.2-hack-0.6.45-llvm-cov-0.9.0
+          key: rust-tools-all-${{ runner.os }}-${{ runner.arch }}-${{ env.RUST_TOOLCHAIN }}-nextest-0.9.143-audit-0.22.2-deny-0.20.2-hack-0.6.45-llvm-cov-0.9.0
 
       - name: Install cargo-llvm-cov on cache miss
         if: steps.llvm_cov_cache.outputs.cache-hit != 'true'
