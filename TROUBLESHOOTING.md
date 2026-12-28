@@ -136,7 +136,7 @@ CLI prerequisites; keep provider credentials out of issues and logs.
 Generate files first, inspect them, then install only after review:
 
 ```bash
-symeraseme generate-scheduler --platform launchd --output ./schedules
+symeraseme generate-scheduler --platform launchd --output-dir ./schedules
 symeraseme schedule install --platform launchd
 symeraseme schedule status --platform launchd
 ```

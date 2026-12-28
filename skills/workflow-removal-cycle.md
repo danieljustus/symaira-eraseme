@@ -204,7 +204,7 @@ For fully automated removal cycles, use the built-in scheduler:
 
 ```bash
 # Generate scheduler configs
-symeraseme generate-scheduler --output ./schedules
+symeraseme generate-scheduler --output-dir ./schedules
 
 # Install (launchd on macOS, cron on Linux)
 symeraseme schedule install

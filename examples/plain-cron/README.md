@@ -40,7 +40,7 @@ Generate native schedules for the current platform instead of maintaining cron
 manually:
 
 ```bash
-symeraseme generate-scheduler --platform cron --output ./schedules
+symeraseme generate-scheduler --platform cron --output-dir ./schedules
 symeraseme schedule status --platform cron
 ```
 
