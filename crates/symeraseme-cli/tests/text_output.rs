@@ -236,13 +236,42 @@ fn plan_execute_text_reports_failed_requests_instead_of_executed() {
     );
 }
 
+/// #1477: a command that changes something says what it did, and one that
+/// changed nothing fails.
 #[test]
-fn mutating_commands_keep_the_success_line() {
+fn mutating_commands_print_their_result() {
     let dir = seeded();
+    let text = |args: &[&str]| stdout(dir.path(), args);
     assert_eq!(
-        stdout(dir.path(), &["manual-tasks", "cleanup", "--dry-run"]),
-        "success\n"
+        text(&["manual-tasks", "cleanup", "--dry-run"]),
+        "No manual tasks directory found — nothing to clean up.\n"
     );
+    assert_eq!(
+        text(&["manual-tasks", "complete", "1"]),
+        "Manual task #1 marked as completed.\n"
+    );
+    let missing = run(dir.path(), &["manual-tasks", "complete", "99"]);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(missing.stdout.is_empty(), "{missing:?}");
+    assert!(
+        missing.stderr.starts_with(b"Manual task #99 not found."),
+        "{missing:?}"
+    );
+
+    // The token alone, so `--consent "$(symeraseme grant execute)"` works.
+    let token = text(&["grant", "execute"]);
+    let token = token.trim_end();
+    assert!(
+        text(&["grant", "--list"]).starts_with(&format!(
+            "Consent tokens: 1\n  {token} for execute, expires "
+        )),
+        "{token}"
+    );
+    assert_eq!(
+        text(&["grant", "--revoke", token]),
+        "revoked 1 consent token(s)\n"
+    );
+    assert_eq!(text(&["grant", "--list"]), "Consent tokens: 0\n");
 }
 
 /// The `Available Commands:` rows of one `--help` output as (name, description).

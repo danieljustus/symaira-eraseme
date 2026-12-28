@@ -78,7 +78,7 @@ symeraseme manual-tasks show 3
 
   ```bash
   symeraseme manual-tasks send 3 --dry-run
-  symeraseme grant execute --output json        # returns a consent token
+  symeraseme grant execute                      # prints a consent token
   symeraseme manual-tasks send 3 --consent <token>
   ```
 

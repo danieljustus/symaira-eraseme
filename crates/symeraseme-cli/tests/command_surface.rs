@@ -2017,15 +2017,17 @@ fn manual_tasks_populated_paths_match_the_go_bodies() {
     assert_eq!(shown.stdout, format!("{after_message}\n").into_bytes());
     assert_eq!(shown.status.code(), Some(0), "show text status");
 
-    // The mutating commands keep the contract's `success` line.
-    for argv in [
-        vec!["manual-tasks", "complete", "1"],
-        vec!["manual-tasks", "cleanup", "--dry-run"],
-    ] {
-        let text = run_with_data_dir(&argv, &home, &cwd, &capture, 907, &data_dir, &[]);
-        assert_eq!(text.stdout, b"success\n", "{argv:?} text stdout");
-        assert_eq!(text.status.code(), Some(0), "{argv:?} text status");
-    }
+    // #1477: so does the cleanup, with what it would remove.
+    let argv = ["manual-tasks", "cleanup", "--dry-run"];
+    let text = run_with_data_dir(&argv, &home, &cwd, &capture, 907, &data_dir, &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&text.stdout),
+        format!(
+            "Would remove 0 artifact(s) from {}. Run again without dry run to remove them.\n",
+            tasks_dir.display()
+        )
+    );
+    assert_eq!(text.status.code(), Some(0), "cleanup text status");
 }
 
 /// `manual-tasks show` renders the `TIMESTAMP` columns the way Go's SQL driver

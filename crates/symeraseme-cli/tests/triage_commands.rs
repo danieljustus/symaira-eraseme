@@ -3,6 +3,8 @@
 #[path = "support/frozen_unix_process.rs"]
 mod frozen_unix_process;
 use frozen_unix_process::go_source_pin;
+#[path = "support/post_cutover_1477.rs"]
+mod post_cutover_1477;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -142,14 +144,13 @@ fn replay_case(case: &Case) {
         case.id,
         String::from_utf8_lossy(&output.stderr)
     );
-    assert_eq!(
-        output.stdout,
-        base64::engine::general_purpose::STANDARD
+    // Post-cutover contract change #1477: text mode prints the letter.
+    let expected_stdout = post_cutover_1477::rebuttal_text(
+        &base64::engine::general_purpose::STANDARD
             .decode(&case.stdout_base64)
             .expect("fixture stdout base64"),
-        "{} stdout",
-        case.id
     );
+    assert_eq!(output.stdout, expected_stdout, "{} stdout", case.id);
     let expected_stderr = base64::engine::general_purpose::STANDARD
         .decode(&case.stderr_base64)
         .expect("fixture stderr base64");

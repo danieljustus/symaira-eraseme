@@ -115,7 +115,11 @@ fn reply_triage_uses_the_profile_and_the_request_broker() {
         .find(|broker| broker.id == broker_id)
         .expect("planned broker is in the registry");
 
-    ok(root, &["classify-reply", "1", "--save=false"]);
+    // The fake answer names no known class, which counts as unclear.
+    assert_eq!(
+        ok(root, &["classify-reply", "1", "--save=false"]),
+        "request #1: unclear (confidence 0.90, check by hand)\n  asks for identity\n"
+    );
     let rebuttal: Value = serde_json::from_str(&ok(
         root,
         &["--output", "json", "generate-rebuttal", "1", "--save=false"],
@@ -152,4 +156,7 @@ fn reply_triage_uses_the_profile_and_the_request_broker() {
         body.contains("- Email address: erika@example.invalid"),
         "{body}"
     );
+    // #1477: text mode is the letter alone, ready to copy or to save.
+    let letter = ok(root, &["generate-rebuttal", "1", "--save=false"]);
+    assert_eq!(letter, format!("{}\n", body.trim_end()));
 }

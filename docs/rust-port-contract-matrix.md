@@ -479,15 +479,25 @@ payload unless `--output json` was given. Text mode now prints the data
 | `schedule status` | `Scheduler platform: P`, then one `label: installed/not installed, active/inactive[, legacy] (path)[ - error]` line per unit |
 | `plan execute` (#1358) | `executed X of N request(s)` or, with `--dry-run`, `dry run: X of N request(s) ready to send`, where X counts results with `success: true`; `, F failed` and one `#id: error` line per failed request follow when any failed. Previously `executed N request(s)` with N = attempted requests |
 | `generate-report` (#1366) | the report itself when no `--output` file is named (ending in one newline), otherwise `wrote <path> (<format>)`. Previously `success`, which dropped the report without `--output`. The command's own `--output` still names the file and shadows the root format flag; `symeraseme --output json generate-report ...` returns the payload unchanged |
+| `grant` (#1477) | the new token alone, `Consent tokens: N` with one `token for command, expires time` line each, or `revoked N consent token(s)`; `--dry-run` keeps `success` |
+| `poll-inbox` (#1477) | the tool's `message`: how many mails were fetched and matched, then one `[request] subject` line per mail, with control characters of the subject as spaces. `--output json` prints the object again; the Rust port had wrapped it in a JSON string |
+| `classify-reply` (#1477) | `request #id: class (confidence C[, check by hand])`, then the summary and one line per extracted field |
+| `generate-rebuttal` (#1477) | the letter alone |
+| `manual-tasks complete`, `manual-tasks cleanup` (#1477) | the tool's `message`. An unknown task prints its error to stderr and exits with 1 instead of `success` and 0; `--output json` still reports `success: false` with exit code 0 |
 
-Unchanged: the mutating commands (`manual-tasks complete|cleanup`, `grant`,
-`generate-dashboard`, `generate-scheduler`, `redact-file`) keep `success`; exit codes, stderr and error
-paths. The only frozen text record that changes is `cli-schedule`
-`status-launchd-without-launchctl`: `post_cutover_1302::schedule_status_text`
+Unchanged: `generate-dashboard`, `generate-scheduler` and `redact-file` keep
+`success`; exit codes, stderr and error paths. #1302 changes one frozen text
+record, `cli-schedule` `status-launchd-without-launchctl`:
+`post_cutover_1302::schedule_status_text`
 (`crates/symeraseme-cli/tests/support/post_cutover_1302.rs`) replaces exactly
 its recorded `success\n` with the rendering of the recorded
 `status-launchd-json` payload of the same scenario. The other frozen cases of
-these commands are `--output json` and need no override. New behavior is pinned by
+these commands are `--output json` and need no override. #1477 changes two,
+`generate-rebuttal-text` and `rebuttal-save-false-env-provider` of the CLI triage
+corpus: `post_cutover_1477::rebuttal_text`
+(`crates/symeraseme-cli/tests/support/post_cutover_1477.rs`) replaces exactly
+their recorded `success\n` with the letter of the recorded Go MCP answer for the
+same request. New behavior is pinned by
 `crates/symeraseme-cli/tests/text_output.rs` and the `text_render` unit tests.
 `generate-report` (#1366) changes two frozen text records, each through
 `crates/symeraseme-cli/tests/support/post_cutover_1366.rs`: the command-surface

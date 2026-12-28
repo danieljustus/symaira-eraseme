@@ -1647,10 +1647,12 @@ impl ContractHandler {
                     .request_id
                     .map(|id| format!("{id}"))
                     .unwrap_or_else(|| "unmatched".to_owned());
+                // One line per message: a sender can encode line breaks and
+                // terminal sequences into the subject.
                 let subj = if m.message.subject.is_empty() {
                     "(no subject)".to_owned()
                 } else {
-                    m.message.subject.clone()
+                    m.message.subject.replace(char::is_control, " ")
                 };
                 lines.push(format!("  [{req_id_str}] {subj}"));
             }
@@ -5048,26 +5050,33 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// A message whose header block carries no Subject line is reported as
-    /// `(no subject)` rather than failing the report render.
+    /// The report has one line per message, whatever its header says: a missing
+    /// Subject is `(no subject)`, and an encoded one cannot add lines or move
+    /// the cursor of the terminal that prints the report.
     #[test]
-    fn poll_inbox_labels_messages_without_a_subject_header() {
+    fn poll_inbox_reports_one_line_per_message() {
         let mut folders = std::collections::HashMap::new();
         folders.insert(
             "INBOX".to_owned(),
             ScriptedFolder {
                 uid_validity: 1,
-                messages: vec![ScriptedMessage {
-                    uid: 1,
+                messages: [
+                    (1, ""),
+                    (2, "Subject: =?utf-8?q?Hi=1B[2J=0A__[7]_gone?=\r\n"),
+                ]
+                .map(|(uid, subject)| ScriptedMessage {
+                    uid,
                     flags: vec![],
                     internal_date: "2026-08-01T10:00:00+00:00".to_owned(),
-                    header: "Message-ID: <no-subject@example.com>\r\n\
-                             From: broker@example.invalid\r\n\
-                             To: user@example.invalid\r\n\
-                             Date: Sat, 01 Aug 2026 10:00:00 +0000\r\n\r\n"
-                        .to_owned(),
+                    header: format!(
+                        "Message-ID: <{uid}@example.com>\r\n{subject}\
+                         From: broker@example.invalid\r\n\
+                         To: user@example.invalid\r\n\
+                         Date: Sat, 01 Aug 2026 10:00:00 +0000\r\n\r\n"
+                    ),
                     body: "Hello".to_owned(),
-                }],
+                })
+                .to_vec(),
             },
         );
         let (root, handler) = seeded_handler("poll-no-subject");
@@ -5084,10 +5093,12 @@ mod tests {
             .call_go_map("poll_inbox", &arguments)
             .expect("poll succeeds");
         let payload = poll_payload(&value);
-        assert_eq!(payload["total_fetched"], serde_json::json!(1), "{payload}");
-        let message = payload["message"].as_str().expect("report text");
-        assert!(message.contains("(no subject)"), "{message}");
-        assert!(message.contains("[unmatched]"), "{message}");
+        assert_eq!(payload["total_fetched"], serde_json::json!(2), "{payload}");
+        assert_eq!(
+            payload["message"],
+            "Fetched 2 messages from inbox\nMatched to requests: 0\n  \
+             [unmatched] (no subject)\n  [unmatched] Hi [2J   [7] gone"
+        );
         let first = payload["messages"]
             .as_array()
             .and_then(|messages| messages.first())

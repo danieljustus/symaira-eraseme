@@ -28,10 +28,10 @@ This template ties all sub-skills together into a repeatable cycle.
 │    symeraseme classify-reply <request_id>                      │
 ├─────────────────────────────────────────────────────────────────┤
 │ 6. RESPOND                                                     │
-│    CONFIRMATION → log, done                                    │
-│    VERIFICATION_REQUIRED → auto-confirm or manual              │
-│    REJECTED → generate-rebuttal → send rebuttal                │
-│    COMPLETED → mark done                                       │
+│    ack, confirmed → done                                       │
+│    verification → auto-confirm or manual                       │
+│    rejected → generate-rebuttal → send rebuttal                │
+│    human_required, unclear → read the reply                    │
 ├─────────────────────────────────────────────────────────────────┤
 │ 7. TICK (daily)                                                │
 │    symeraseme tick                                        │

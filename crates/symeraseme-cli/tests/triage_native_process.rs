@@ -13,6 +13,8 @@ mod mcp_http_port;
 use mcp_http_port::StartedChild;
 #[path = "support/frozen_native_triage.rs"]
 mod frozen_native_triage;
+#[path = "support/post_cutover_1477.rs"]
+mod post_cutover_1477;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -222,7 +224,12 @@ fn assert_process_and_state(go: &Value, rust: Output, rust_root: &Path, case: &s
             .decode(go[format!("{stream}_base64")].as_str().unwrap())
             .unwrap()
     };
-    assert_eq!(rust.stdout, decode("stdout"), "{case} stdout");
+    // Post-cutover contract change #1477: text mode prints the letter.
+    assert_eq!(
+        rust.stdout,
+        post_cutover_1477::rebuttal_text(&decode("stdout")),
+        "{case} stdout"
+    );
     assert_eq!(
         normalize_provider_order(&rust.stderr),
         normalize_provider_order(&decode("stderr")),

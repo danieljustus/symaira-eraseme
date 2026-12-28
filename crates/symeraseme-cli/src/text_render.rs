@@ -6,13 +6,70 @@
 //! readable lines; the JSON bytes are never touched.
 
 use serde_json::Value;
+use symeraseme_core::timeutil;
+use symeraseme_core::triage_contract::ClassificationResult;
+use time::OffsetDateTime;
 
-/// `manual-tasks list|show`: the tool already carries a human `message`.
+/// `manual-tasks`, `poll-inbox`: the tool already carries a human `message`.
 pub fn message(result: &Value) -> String {
     result
         .get("message")
         .and_then(Value::as_str)
         .map_or_else(|| "success".to_owned(), str::to_owned)
+}
+
+/// `grant`: the new token alone, so `--consent "$(symeraseme grant execute)"`
+/// works, the stored tokens, or how many were revoked.
+pub fn grant(result: &Value) -> String {
+    if result.get("token").is_some() {
+        return text(result, "token").to_owned();
+    }
+    if result.get("revoked").is_some() {
+        return format!("revoked {} consent token(s)", number(result, "revoked"));
+    }
+    let Some(tokens) = result.get("tokens") else {
+        return message(result);
+    };
+    let mut out = format!("Consent tokens: {}", number(result, "count"));
+    for token in tokens.as_array().into_iter().flatten() {
+        let expires = OffsetDateTime::from_unix_timestamp(number(token, "expires_at"))
+            .map_or_else(|_| "-".to_owned(), timeutil::format_rfc3339_nano);
+        out.push_str(&format!(
+            "\n  {} for {}, expires {expires}",
+            text(token, "token"),
+            text(token, "command"),
+        ));
+    }
+    out
+}
+
+/// `classify-reply`: what the reply means. The summary is model text about a
+/// stranger's mail, so it gets one line without control characters.
+pub fn classification(request_id: i64, result: &ClassificationResult) -> String {
+    let mut out = format!(
+        "request #{request_id}: {} (confidence {:.2}{})",
+        result.classification,
+        result.confidence,
+        if result.needs_human_review {
+            ", check by hand"
+        } else {
+            ""
+        }
+    );
+    let line = |text: &str| text.replace(char::is_control, " ");
+    let summary = line(&String::from_utf8_lossy(result.summary.as_bytes()));
+    if !summary.is_empty() {
+        out.push_str(&format!("\n  {summary}"));
+    }
+    for (name, value) in &result.extracted_fields {
+        out.push_str(&format!("\n  {}: {value}", line(name)));
+    }
+    out
+}
+
+/// `generate-rebuttal`: the letter alone, ready to copy or to save.
+pub fn letter(result: &Value) -> String {
+    text(result, "rebuttal_body").trim_end().to_owned()
 }
 
 /// `manual-tasks send` (#1375): what was sent, or the full reminder of a dry
@@ -113,19 +170,14 @@ pub fn requests_list(result: &Value) -> String {
     out
 }
 
-/// `events show`: the tool result is the event list as JSON text, or null when
-/// the request has no events.
+/// `events show`: the event list, or null when the request has no events.
 pub fn events(result: &Value) -> String {
-    let parsed: Vec<Value> = match result {
-        Value::String(rendered) => serde_json::from_str(rendered).unwrap_or_default(),
-        Value::Array(list) => list.clone(),
-        _ => Vec::new(),
-    };
-    if parsed.is_empty() {
+    let events = result.as_array().map_or(&[][..], Vec::as_slice);
+    if events.is_empty() {
         return "No events found.".to_owned();
     }
-    let mut out = format!("Events ({}):", parsed.len());
-    for event in &parsed {
+    let mut out = format!("Events ({}):", events.len());
+    for event in events {
         out.push_str(&format!(
             "\n  #{} {} {} ({})",
             number(event, "ID"),
@@ -290,6 +342,17 @@ pub fn schedule_status(result: &Value) -> String {
 mod tests {
     use super::*;
     use serde_json::json;
+    use symeraseme_core::triage_contract::parse_classification_response;
+
+    #[test]
+    fn a_classification_stays_on_its_lines() {
+        let answer = r#"{"classification":"verification","confidence":0.95,
+            "summary":"Wants\u001b[2J\nproof","extracted_fields":{"case":"A-7"}}"#;
+        assert_eq!(
+            classification(2, &parse_classification_response(answer)),
+            "request #2: verification (confidence 0.95)\n  Wants [2J proof\n  case: \"A-7\""
+        );
+    }
 
     #[test]
     fn plan_execute_counts_only_successful_requests() {
@@ -337,10 +400,11 @@ mod tests {
     }
 
     #[test]
-    fn events_render_the_rendered_json_list_or_report_none() {
-        let list = json!(
-            r#"[{"ID":1,"RequestID":1,"OccurredAt":"2026-08-07T08:59:00Z","EventType":"PLANNED","Source":"system"},{"ID":2,"RequestID":1,"OccurredAt":"2026-08-07T09:00:00Z","EventType":"SENT","Source":"user"}]"#
-        );
+    fn events_render_the_list_or_report_none() {
+        let list = json!([
+            {"ID": 1, "RequestID": 1, "OccurredAt": "2026-08-07T08:59:00Z", "EventType": "PLANNED", "Source": "system"},
+            {"ID": 2, "RequestID": 1, "OccurredAt": "2026-08-07T09:00:00Z", "EventType": "SENT", "Source": "user"},
+        ]);
         assert_eq!(
             events(&list),
             "Events (2):\n  #1 2026-08-07T08:59:00Z PLANNED (system)\n  #2 2026-08-07T09:00:00Z SENT (user)"

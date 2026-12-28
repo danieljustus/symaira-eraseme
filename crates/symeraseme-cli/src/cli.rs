@@ -673,7 +673,9 @@ fn dispatch(parsed: &Parsed) -> Answer {
             parsed,
             text_render::events,
         ),
-        "grant" => contract_command_text("grant", grant_arguments(parsed), parsed, success),
+        "grant" => {
+            contract_command_text("grant", grant_arguments(parsed), parsed, text_render::grant)
+        }
         "poll-inbox" => poll_inbox_command(parsed),
         "classify-reply" => classify_reply_command(parsed),
         "generate-rebuttal" => generate_rebuttal_command(parsed),
@@ -1235,13 +1237,17 @@ pub(crate) fn serve_http(
     Ok(Outcome::Stdout(Vec::new()))
 }
 
-/// The CLI commands that are thin wrappers over a mutating MCP tool share Go's
-/// body: call the tool, print its result as JSON, or `success` in text mode.
-/// Read-only commands use [`contract_command_text`] instead (#1302).
-/// Like Go's `RunE`, the tool runs before the format is validated, so a tool
-/// error takes precedence over a format error.
+/// The CLI commands that are thin wrappers over a mutating MCP tool: print its
+/// result as JSON, or its message in text mode, where a command that changed
+/// nothing fails (#1477). Read-only commands use [`contract_command_text`]
+/// instead (#1302). Like Go's `RunE`, the tool runs before the format is
+/// validated, so a tool error takes precedence over a format error.
 fn contract_command(tool: &str, arguments: Value, parsed: &Parsed) -> Answer {
-    emit(parsed, &contract_call(tool, arguments)?, success)
+    let result = contract_call(tool, arguments)?;
+    match text_render::failure(&result) {
+        Some(error) if output_format(parsed)? != "json" => Err(error.into()),
+        _ => emit(parsed, &result, text_render::message),
+    }
 }
 
 /// [`contract_command`] for the read-only tools: JSON mode is unchanged, text
@@ -1253,20 +1259,22 @@ fn contract_command_text(
     parsed: &Parsed,
     render: fn(&Value) -> String,
 ) -> Answer {
-    let result = contract_call(tool, arguments)?;
+    let mut result = contract_call(tool, arguments)?;
     let format = output_format(parsed)?;
-    if let ("json", Value::String(rendered)) = (format, &result) {
-        // Go marshals a struct here (`get_events`, `grant --list-tokens`) and
-        // keeps its field order, so the tool returns the finished JSON text.
-        return Ok(Outcome::Stdout(format!("{rendered}\n").into_bytes()));
+    // Go marshals a struct for `get_events`, `poll_inbox` and a token list and
+    // keeps its field order, so these tools return the finished JSON text.
+    if let Value::String(rendered) = &result {
+        if format == "json" {
+            return Ok(Outcome::Stdout(format!("{rendered}\n").into_bytes()));
+        }
+        result = serde_json::from_str(rendered)?;
     }
     emit_as(format, &result, |result| {
         text_render::failure(result).unwrap_or_else(|| render(result))
     })
 }
 
-/// Go's `poll-inbox` CLI adapter: forward only explicitly supplied flags and
-/// print the handler's message in text mode.
+/// Go's `poll-inbox` CLI adapter: forward only explicitly supplied flags.
 fn poll_inbox_command(parsed: &Parsed) -> Answer {
     let mut arguments = json!({});
     for (flag, key) in [
@@ -1291,10 +1299,7 @@ fn poll_inbox_command(parsed: &Parsed) -> Answer {
     if parsed.flags.contains_key("ssl") {
         arguments["ssl"] = json!(bool_flag(parsed, "ssl"));
     }
-    let result = contract_call("poll_inbox", arguments)?;
-    emit(parsed, &result, |result| {
-        result["message"].as_str().unwrap_or("success").to_owned()
-    })
+    contract_command_text("poll_inbox", arguments, parsed, text_render::message)
 }
 
 /// Build the provider client selected by Go's `llm.Create`, including CoreKit's
@@ -1378,7 +1383,9 @@ fn classify_reply_command(parsed: &Parsed) -> Answer {
         if let Some(error) = outcome.error {
             return Err(triage_error(&raw_error, &error));
         }
-        emit(parsed, &outcome.result, success)
+        emit(parsed, &outcome.result, |result| {
+            text_render::classification(request_id, result)
+        })
     })
 }
 
@@ -1410,7 +1417,7 @@ fn generate_rebuttal_command(parsed: &Parsed) -> Answer {
             "llm_used": result.llm_used,
             "usage": result.usage.record(),
         });
-        emit(parsed, &result, success)
+        emit(parsed, &result, text_render::letter)
     })
 }
 

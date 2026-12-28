@@ -65,13 +65,20 @@ The classifier categorizes replies as:
 
 | Classification | Meaning | Next action |
 |----------------|---------|-------------|
-| `CONFIRMATION` | Request acknowledged | No action needed; update status |
-| `VERIFICATION_REQUIRED` | Need to verify identity | See [handle-action-required](handle-action-required.md) |
-| `REJECTED` | Request denied | Generate rebuttal |
-| `COMPLETED` | Data deleted | Mark as done |
-| `REQUEST_MORE_INFO` | Need additional details | Provide requested info |
-| `ESCALATED_TO_HUMAN` | Sent to human agent | Monitor for follow-up |
-| `AUTO_CONFIRM` | Auto-confirmation link found | Run `auto-confirm` |
+| `ack` | Broker acknowledges receipt | None; wait for the result |
+| `confirmed` | Data deleted or account closed | None; the request is resolved |
+| `rejected` | Request denied | Generate rebuttal |
+| `verification` | Broker wants more information or proof of identity | See [handle-action-required](handle-action-required.md) |
+| `human_required`, `unclear` | Needs a person | Read the reply and decide |
+| `autoresponder` | Automatic notice | None; wait for the reply |
+| `bounce` | Address does not exist or mailbox is full | Check the broker's address |
+
+Text output names the class, the confidence and a summary:
+
+```text
+request #1: verification (confidence 0.95)
+  Broker requests identity verification via email link
+```
 
 ### JSON output
 
@@ -81,21 +88,14 @@ symeraseme classify-reply 1 --output json
 
 ```json
 {
-  "request_id": 1,
-  "reply_id": 1,
-  "classification": "VERIFICATION_REQUIRED",
+  "classification": "verification",
   "event_type": "VERIFICATION_REQUESTED",
   "confidence": 0.95,
   "summary": "Broker requests identity verification via email link",
-  "needs_human_review": false,
   "extracted_fields": {
     "verification_url": "https://acxiom.com/verify?token=abc"
   },
-  "usage": {
-    "cost": 0.001234,
-    "input_tokens": 450,
-    "output_tokens": 120
-  }
+  "needs_human_review": false
 }
 ```
 
@@ -113,11 +113,10 @@ Recommended daily schedule:
 1. **Morning**: Run `poll-inbox` to fetch new replies
 2. **Classify**: Run `classify-reply` for each unmatched reply
 3. **Act**: Handle each classification:
-   - `CONFIRMATION` / `COMPLETED` → Log and continue
-   - `VERIFICATION_REQUIRED` → Run `auto-confirm` or handle manually
-   - `REJECTED` → Run `generate-rebuttal`
-   - `REQUEST_MORE_INFO` → Draft response
-   - `AUTO_CONFIRM` → Run `auto-confirm`
+   - `ack` / `confirmed` / `autoresponder` → Continue
+   - `verification` → Run `auto-confirm` or handle manually
+   - `rejected` → Run `generate-rebuttal`
+   - `human_required` / `unclear` → Read the reply and decide
 4. **Evening**: Run `tick` for deadline tracking
 
 ## Best practices
