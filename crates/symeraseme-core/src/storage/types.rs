@@ -213,7 +213,3 @@ pub struct TickCandidate {
     /// reminder itself (#1375).
     pub last_event_at: String,
 }
-
-/// Compatibility aliases for callers that prefer the query-oriented names.
-pub type RequestRow = RemovalRequestRow;
-pub type RemovalRequestWithState = RemovalRequestRow;

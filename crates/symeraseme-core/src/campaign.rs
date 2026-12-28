@@ -515,27 +515,11 @@ pub fn letter_renderer(
     move |template_id, profile, broker_id| {
         let broker = brokers.iter().find(|broker| broker.id == broker_id);
         let context = crate::templating::RenderContext {
-            full_name: profile.full_name.clone(),
-            name_variants: profile.name_variants.clone(),
-            date_of_birth: profile.date_of_birth.clone(),
-            addresses: profile
-                .addresses
-                .iter()
-                .map(|address| crate::templating::Address {
-                    street: address.street.clone(),
-                    city: address.city.clone(),
-                    postal_code: address.postal_code.clone(),
-                    country: address.country.clone(),
-                })
-                .collect(),
-            email_addresses: profile.email_addresses.clone(),
-            phone_numbers: profile.phone_numbers.clone(),
-            jurisdictions: profile.jurisdictions.clone(),
             broker_name: broker.map_or_else(|| broker_id.to_owned(), |broker| broker.name.clone()),
             broker_website: broker
                 .map(|broker| broker.website.clone())
                 .unwrap_or_default(),
-            ..crate::templating::RenderContext::default()
+            ..profile.into()
         };
         let rendered = crate::templating::render(template_id, &context)
             .map_err(|error| format!("render {template_id}: {error}"))?;

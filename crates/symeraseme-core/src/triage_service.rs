@@ -8,7 +8,7 @@ use crate::llm::UsageRecord;
 use crate::redaction::{Address as RedactionAddress, RedactionProfile};
 use crate::registry::Broker;
 use crate::storage::{EventType, Source, Store};
-use crate::templating::{self, Address, FrozenDateTime, RenderContext};
+use crate::templating::{self, FrozenDateTime, RenderContext};
 use crate::triage_contract::{
     ClassificationResult, RejectionClassification, SummaryBytes, parse_classification_response,
     parse_rejection_classification, select_fallback_template,
@@ -544,36 +544,13 @@ fn render_context(
     extra: std::collections::BTreeMap<String, Value>,
     now: FrozenDateTime,
 ) -> RenderContext {
-    let mut context = RenderContext {
+    RenderContext {
         broker_name: options.broker_name.clone(),
         broker_website: options.broker_website.clone(),
         extra,
         now,
-        ..RenderContext::default()
-    };
-    if profile.is_none() {
-        // Go's text/template writes `<no value>` for this missing map key.
-        context.full_name = "<no value>".to_owned();
+        ..profile.map_or_else(RenderContext::without_profile, RenderContext::from)
     }
-    if let Some(profile) = profile {
-        context.full_name = profile.full_name.clone();
-        context.name_variants = profile.name_variants.clone();
-        context.date_of_birth = profile.date_of_birth.clone();
-        context.addresses = profile
-            .addresses
-            .iter()
-            .map(|address| Address {
-                street: address.street.clone(),
-                city: address.city.clone(),
-                postal_code: address.postal_code.clone(),
-                country: address.country.clone(),
-            })
-            .collect();
-        context.email_addresses = profile.email_addresses.clone();
-        context.phone_numbers = profile.phone_numbers.clone();
-        context.jurisdictions = profile.jurisdictions.clone();
-    }
-    context
 }
 
 #[cfg(test)]

@@ -289,19 +289,6 @@ fn ensure_parent_dir(dir: impl AsRef<Path>) -> io::Result<()> {
     fs::create_dir_all(dir)
 }
 
-/// Ensures a file has mode 0600 (POSIX).
-pub fn ensure_private_file(path: impl AsRef<Path>, mode: u32) -> io::Result<()> {
-    let path = path.as_ref();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(path, fs::Permissions::from_mode(mode))?;
-    }
-    let _ = path;
-    let _ = mode;
-    Ok(())
-}
-
 /// Syncs the containing directory to ensure durability of renames and directory metadata.
 pub fn sync_dir(dir: impl AsRef<Path>) -> io::Result<()> {
     let dir = dir.as_ref();

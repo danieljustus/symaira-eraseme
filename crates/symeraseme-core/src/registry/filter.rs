@@ -63,13 +63,6 @@ pub fn filter_brokers<'a>(brokers: &'a [Broker], filter: &BrokerFilter) -> Vec<&
         .collect()
 }
 
-pub fn filter_brokers_owned(brokers: &[Broker], filter: &BrokerFilter) -> Vec<Broker> {
-    filter_brokers(brokers, filter)
-        .into_iter()
-        .cloned()
-        .collect()
-}
-
 trait RegistryEnumName {
     fn registry_name(self) -> &'static str;
 }

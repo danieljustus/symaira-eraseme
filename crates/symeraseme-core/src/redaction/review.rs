@@ -8,7 +8,6 @@ pub enum Action {
     Skip,
     Quit,
 }
-pub type Decision = Action;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReviewResult {

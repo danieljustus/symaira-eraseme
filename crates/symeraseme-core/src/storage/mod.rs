@@ -15,9 +15,9 @@ pub use campaign_delete::{
 pub use encrypted_store::{
     CheckpointError, EncryptedStoreError, MasterKeyProvider, STALE_SCAVENGE_AGE,
     atomic_transition_with_recovery, checkpoint_wal_conn, clear_master_key, current_master_key,
-    decrypt_existing, encrypt_existing, ensure_private_dir, ensure_private_file, finalise_all,
-    is_stale_temp_name, open_configured, open_encrypted, remove_wal_siblings, scavenge_stale_temps,
-    set_master_key, set_master_key_provider, sync_dir,
+    decrypt_existing, encrypt_existing, ensure_private_dir, finalise_all, is_stale_temp_name,
+    open_configured, open_encrypted, remove_wal_siblings, scavenge_stale_temps, set_master_key,
+    set_master_key_provider, sync_dir,
 };
 pub use locking::{DbLock, LockError, lock_path_for};
 

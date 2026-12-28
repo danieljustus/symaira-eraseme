@@ -8,7 +8,7 @@ pub use pii::{
     Address, MAX_PROFILE_LITERAL_BYTES, MAX_PROFILE_VECTOR_ENTRIES, Match, RedactionError,
     RedactionProfile, Rule, collect_matches, redact_bytes, redact_text, rules,
 };
-pub use review::{Action, Decision, ReviewError, ReviewResult, review_bytes, review_text};
+pub use review::{Action, ReviewError, ReviewResult, review_bytes, review_text};
 
 #[cfg(test)]
 mod tests {

@@ -3,8 +3,8 @@
 //! suppresses password resolution (the raw value is still carried).
 //!
 //! The loader takes the environment explicitly so callers and parity tests
-//! measure the same code, and [`load_imap_config`] is the process-environment
-//! wrapper production uses.
+//! measure the same code, and [`load_imap_config_with_options`] is the
+//! process-environment wrapper production uses.
 
 use crate::email::smtp::SmtpConfig;
 use crate::email::types::{ImapConfig, OAuth2Token};
@@ -22,10 +22,6 @@ pub struct ImapConfigOptions {
 
 const PASSWORD_ENV: &str = "IMAP_PASSWORD";
 const OAUTH2_ENV: &str = "IMAP_OAUTH2_ACCESS_TOKEN";
-
-pub fn load_imap_config() -> Result<ImapConfig, String> {
-    load_imap_config_with_options(ImapConfigOptions::default())
-}
 
 /// Reads the process environment. Prefer [`load_imap_config_with`] where the
 /// environment is already known.
@@ -154,13 +150,6 @@ pub fn load_smtp_config_with(
         timeout: Duration::ZERO,
         oauth2: None,
     }))
-}
-
-pub fn resolve_imap_oauth2(
-    access_token: &str,
-    username: &str,
-) -> Result<Option<OAuth2Token>, String> {
-    resolve_imap_oauth2_from(access_token, username, false, &process_environment())
 }
 
 /// A secret reference resolves through the shared resolver; a literal token is

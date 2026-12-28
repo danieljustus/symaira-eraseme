@@ -656,6 +656,40 @@ impl ValidationBudget {
     }
 }
 
+impl RenderContext {
+    /// Go's text/template writes `<no value>` for the missing name.
+    pub fn without_profile() -> Self {
+        Self {
+            full_name: "<no value>".to_owned(),
+            ..Self::default()
+        }
+    }
+}
+
+impl From<&crate::identity::Profile> for RenderContext {
+    fn from(profile: &crate::identity::Profile) -> Self {
+        Self {
+            full_name: profile.full_name.clone(),
+            name_variants: profile.name_variants.clone(),
+            date_of_birth: profile.date_of_birth.clone(),
+            addresses: profile
+                .addresses
+                .iter()
+                .map(|address| Address {
+                    street: address.street.clone(),
+                    city: address.city.clone(),
+                    postal_code: address.postal_code.clone(),
+                    country: address.country.clone(),
+                })
+                .collect(),
+            email_addresses: profile.email_addresses.clone(),
+            phone_numbers: profile.phone_numbers.clone(),
+            jurisdictions: profile.jurisdictions.clone(),
+            ..Self::default()
+        }
+    }
+}
+
 fn validate_context(context: &RenderContext) -> Result<(), TemplateError> {
     let mut budget = ValidationBudget::default();
     budget.add_string(&context.full_name)?;

@@ -24,10 +24,7 @@ mod tls;
 pub mod types;
 pub mod wire;
 
-pub use config::{
-    ImapConfigOptions, load_imap_config, load_imap_config_with, load_imap_config_with_options,
-    resolve_imap_oauth2,
-};
+pub use config::{ImapConfigOptions, load_imap_config_with, load_imap_config_with_options};
 pub use hwm::{HwmStore, MemoryHwmStore, StagingHwmStore};
 pub use imap::ImapDialer as ImapTransportDialer;
 pub use inbox_store::InboxStore;
