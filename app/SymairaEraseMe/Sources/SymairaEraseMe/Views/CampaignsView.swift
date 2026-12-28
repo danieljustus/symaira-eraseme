@@ -7,7 +7,6 @@ struct CampaignsView: View {
     @StateObject private var vm = CampaignsViewModel()
     @ObservedObject private var commands = AppCommandCenter.shared
     @State private var selection: DashboardCampaign.ID?
-    @State private var showCreateSheet = false
     @State private var showExecuteAlert = false
     @State private var showIdentitySheet = false
     @State private var pendingExecuteId: String?
@@ -19,7 +18,7 @@ struct CampaignsView: View {
         ) {
             Spacer()
             Button {
-                showCreateSheet = true
+                commands.showsNewCampaign = true
             } label: {
                 Label(L("New Campaign"), symairaIcon: .add)
             }
@@ -55,10 +54,7 @@ struct CampaignsView: View {
         .onChange(of: commands.refreshToken) { _, _ in
             Task { await vm.refresh() }
         }
-        .onChange(of: commands.newCampaignToken) { _, _ in
-            showCreateSheet = true
-        }
-        .sheet(isPresented: $showCreateSheet) {
+        .sheet(isPresented: $commands.showsNewCampaign) {
             createSheet
         }
         // Without a name no broker can find the user, and every request fails.
@@ -131,7 +127,7 @@ struct CampaignsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(L("Cancel")) {
-                        showCreateSheet = false
+                        commands.showsNewCampaign = false
                         vm.resetForm()
                     }
                     .symairaButtonStyle(.secondary)
@@ -141,7 +137,7 @@ struct CampaignsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Create Campaign")) {
                         Task {
-                            if await vm.createCampaign() { showCreateSheet = false }
+                            if await vm.createCampaign() { commands.showsNewCampaign = false }
                         }
                     }
                     .symairaButtonStyle(.primary)

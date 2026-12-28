@@ -75,9 +75,26 @@ final class NativeChromeTests: XCTestCase {
         XCTAssertEqual(window.toolbarStyle, .unified)
         XCTAssertEqual(window.titleVisibility, .visible)
         XCTAssertFalse(manager.isRunning)
+        try await verifyNewCampaignForm(in: window)
         guard checkAccessibility else { return }
         try await verifyNavigation(in: window)
         XCTAssertFalse(manager.isRunning)
+    }
+
+    /// The command opens the Campaigns page and its form in one step, also when
+    /// that page did not exist before (⌘N and the first steps on the dashboard).
+    @MainActor
+    private func verifyNewCampaignForm(in window: NSWindow) async throws {
+        let commands = AppCommandCenter.shared
+        commands.destination = .dashboard  // the tests share this object
+        try await Task.sleep(for: .milliseconds(100))
+        commands.newCampaign()
+        for _ in 0..<30 where window.attachedSheet == nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNotNil(window.attachedSheet, "New Campaign opened the page without its form")
+        commands.showsNewCampaign = false
+        for _ in 0..<30 where window.attachedSheet != nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNil(window.attachedSheet)
+        commands.destination = .dashboard
     }
 
     @MainActor

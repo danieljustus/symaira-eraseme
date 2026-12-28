@@ -11,8 +11,9 @@ final class AppCommandCenter: ObservableObject {
     @Published var destination: ContentView.NavItem = .dashboard
     /// Incremented by the Refresh command; pages reload on change.
     @Published private(set) var refreshToken = 0
-    /// Incremented by the New Campaign command; Campaigns presents its sheet.
-    @Published private(set) var newCampaignToken = 0
+    /// The form for a new campaign on the Campaigns page. A state and not a
+    /// signal: the page that shows it may only appear because of the command.
+    @Published var showsNewCampaign = false
 
     private init() {}
 
@@ -20,6 +21,6 @@ final class AppCommandCenter: ObservableObject {
 
     func newCampaign() {
         destination = .campaigns
-        newCampaignToken += 1
+        showsNewCampaign = true
     }
 }
