@@ -6,7 +6,7 @@ SWIFT ?= swift
 PYTHON ?= python3
 RUST_TARGET_DIR ?= $(if $(CARGO_TARGET_DIR),$(CARGO_TARGET_DIR),build/rust)
 COVERAGE_FILE ?= $(RUST_TARGET_DIR)/coverage.json
-NIGHTLY := nightly-2026-09-20
+NIGHTLY := nightly-2026-12-27
 
 # Local packaging inputs: supplied native binaries only; empty RELEASE_VERSION reads Cargo.toml.
 RELEASE_BINARIES ?= $(RUST_TARGET_DIR)/release-binaries

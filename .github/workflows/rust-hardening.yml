@@ -40,7 +40,7 @@ permissions:
   contents: read
 
 env:
-  NIGHTLY: nightly-2026-09-20
+  NIGHTLY: nightly-2026-12-27
   CARGO_TERM_COLOR: always
 
 jobs:

@@ -134,7 +134,7 @@ jobs:
       - name: Install pinned Rust toolchains
         run: |
           rustup toolchain install 1.101.0 --profile minimal
-          rustup toolchain install nightly-2026-09-20 --profile minimal --component miri,rust-src
+          rustup toolchain install nightly-2026-12-27 --profile minimal --component miri,rust-src
       - name: Prepare immutable frozen producer history
         run: python3 scripts/prepare-frozen-history.py --fetch
       - name: Build and test
