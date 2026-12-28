@@ -27,10 +27,15 @@ struct CampaignsView: View {
             if let plan = vm.planResult {
                 SymairaNotice(message: plan.summary, tone: .positive)
             }
-            if let exec = vm.executeResult {
-                SymairaNotice(message: exec.message ?? "Execution complete", tone: .positive)
+            if let outcome = vm.executeResult {
+                SymairaNotice(title: outcome.title, message: outcome.message, tone: outcome.tone) {
+                    vm.executeResult = nil
+                }
             }
-            SymairaPageState(state: vm.state.pageState, loading: "Loading campaigns…", retry: { Task { await vm.refresh() } }) { campaigns in
+            SymairaPageState(
+                state: vm.state.pageState, loading: vm.isExecuting ? L("Sending requests…") : L("Loading campaigns…"),
+                retry: { Task { await vm.refresh() } }
+            ) { campaigns in
                 if campaigns.isEmpty {
                     SymairaPageEmpty(
                         icon: .announcement,
@@ -55,7 +60,7 @@ struct CampaignsView: View {
         .sheet(isPresented: $showCreateSheet) {
             createSheet
         }
-        .alert("Execute Campaign", isPresented: $showExecuteAlert) {
+        .alert(L("Execute Campaign?"), isPresented: $showExecuteAlert) {
             Button(L("Cancel"), role: .cancel) { pendingExecuteId = nil }
             Button(L("Execute")) {
                 if let id = pendingExecuteId {
@@ -66,8 +71,10 @@ struct CampaignsView: View {
                 }
             }
         } message: {
-            if let id = pendingExecuteId {
-                Text(String(format: L("This will send opt-out requests for campaign \"%@\". Are you sure you want to proceed?"), id))
+            if let campaign = vm.campaigns.first(where: { $0.id == pendingExecuteId }) {
+                Text(String(
+                    format: L("Up to %d of %d planned requests in \"%@\" go out by email. A broker with a web form becomes a manual task. A sent request cannot be taken back."),
+                    min(campaign.planned, CampaignExecutionSource.batchSize), campaign.planned, campaign.id))
             }
         }
     }
@@ -174,17 +181,23 @@ struct CampaignsTable: View {
                 Button(L("Execute")) { execute(campaign.id) }
                     .symairaButtonStyle(.secondary)
                     .controlSize(.small)
+                    .disabled(!canExecute(campaign.id))
             }
             .width(min: 72, ideal: 80)
         }
         .contextMenu(forSelectionType: DashboardCampaign.ID.self) { ids in
             if let id = ids.first {
                 Button(L("Execute")) { execute(id) }
+                    .disabled(!canExecute(id))
             }
         } primaryAction: { ids in
-            if let id = ids.first { execute(id) }
+            if let id = ids.first, canExecute(id) { execute(id) }
         }
         .frame(minHeight: 200)
         .symairaCard()
+    }
+
+    private func canExecute(_ id: DashboardCampaign.ID) -> Bool {
+        campaigns.contains { $0.id == id && $0.planned > 0 }
     }
 }

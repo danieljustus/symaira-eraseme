@@ -1,11 +1,16 @@
 import Foundation
 import SwiftUI
+import SymairaTheme
 
 /// Production sources for campaign execution, named functions rather than
 /// closures so tests can inject fakes without an actor-crossing default
 /// argument.
 @MainActor
 enum CampaignExecutionSource {
+    /// Requests per run, the server's own default. Mail providers limit how
+    /// much one account may send, so a run stays small and says what is left.
+    static let batchSize = 5
+
     /// Issues the single-use consent token the confirmation alert implies.
     static func grantConsent() async throws -> String {
         let result = try await MCPClient.shared.callToolRaw(
@@ -21,7 +26,52 @@ enum CampaignExecutionSource {
         try await MCPClient.shared.callTool("execute", arguments: [
             "campaign_id": campaignId,
             "consent_token": consentToken,
+            "batch_size": batchSize,
         ])
+    }
+
+    static func campaigns() async throws -> [DashboardCampaign] {
+        let data: DashboardData = try await MCPClient.shared.callTool("get_dashboard_data")
+        return data.campaigns
+    }
+}
+
+/// What one run did, in the words of the page. The server answers a run whose
+/// requests all failed like a complete one, so the results decide (#1484).
+struct ExecuteOutcome {
+    let title: String
+    let message: String
+    let tone: SymairaTone
+
+    init(_ response: ExecuteResponse) {
+        let results = response.results ?? []
+        let sent = results.filter(\.success).count
+        let manual = results.filter(\.needsManualTask).count
+        let failures = results.filter { !$0.success && !$0.needsManualTask }
+        let left = max(0, (response.totalPlanned ?? 0) - results.count)
+
+        title = sent == 0
+            ? L("No request was sent")
+            : String(format: sent == 1 ? L("%d request sent") : L("%d requests sent"), sent)
+        var lines: [String] = []
+        if results.isEmpty { lines.append(L("This campaign has no planned requests.")) }
+        if manual > 0 {
+            lines.append(String(
+                format: manual == 1
+                    ? L("%d request needs a web form. Finish it in Manual Tasks.")
+                    : L("%d requests need a web form. Finish them in Manual Tasks."), manual))
+        }
+        // One line per reason: without mail settings all of them fail alike.
+        for (reason, group) in Dictionary(grouping: failures, by: { $0.error ?? "" }).sorted(by: { $0.key < $1.key }) {
+            lines.append(String(format: L("%d failed: %@"), group.count, reason))
+        }
+        if left > 0, failures.count < results.count {
+            lines.append(String(format: L("%d more are planned. Execute the campaign again for the next ones."), left))
+        } else if sent > 0, sent == results.count {
+            lines.append(L("All planned requests of this campaign are sent."))
+        }
+        message = lines.joined(separator: "\n")
+        tone = !failures.isEmpty ? .critical : manual > 0 ? .warning : sent > 0 ? .positive : .neutral
     }
 }
 
@@ -30,10 +80,12 @@ enum CampaignExecutionSource {
 final class CampaignsViewModel: ObservableObject {
     typealias ConsentGranter = () async throws -> String
     typealias Executor = (_ campaignId: String, _ consentToken: String) async throws -> ExecuteResponse
+    typealias Loader = () async throws -> [DashboardCampaign]
 
     @Published var state: ViewState<[DashboardCampaign]> = .idle
     @Published var planResult: PlanCreateResponse?
-    @Published var executeResult: ExecuteResponse?
+    @Published var executeResult: ExecuteOutcome?
+    @Published private(set) var isExecuting = false
 
     /// New campaign form fields.
     @Published var newCampaignId: String = ""
@@ -44,13 +96,16 @@ final class CampaignsViewModel: ObservableObject {
 
     private let grantConsent: ConsentGranter
     private let execute: Executor
+    private let loadCampaigns: Loader
 
     init(
         grantConsent: @escaping ConsentGranter = CampaignExecutionSource.grantConsent,
-        execute: @escaping Executor = CampaignExecutionSource.execute
+        execute: @escaping Executor = CampaignExecutionSource.execute,
+        loadCampaigns: @escaping Loader = CampaignExecutionSource.campaigns
     ) {
         self.grantConsent = grantConsent
         self.execute = execute
+        self.loadCampaigns = loadCampaigns
     }
 
     /// Values the filter menus offer, taken from the registry itself (#1318).
@@ -99,8 +154,7 @@ final class CampaignsViewModel: ObservableObject {
         state = .loading
 
         do {
-            let dashboardData: DashboardData = try await MCPClient.shared.callTool("get_dashboard_data")
-            state = .loaded(dashboardData.campaigns)
+            state = .loaded(try await loadCampaigns())
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -137,10 +191,15 @@ final class CampaignsViewModel: ObservableObject {
     func executeCampaign(_ campaignId: String) async {
         state = .loading
         executeResult = nil
+        planResult = nil
+        isExecuting = true
+        defer { isExecuting = false }
 
         do {
             let consentToken = try await grantConsent()
-            executeResult = try await execute(campaignId, consentToken)
+            executeResult = ExecuteOutcome(try await execute(campaignId, consentToken))
+            isExecuting = false
+            await refresh()
         } catch {
             state = .failed(error.localizedDescription)
         }

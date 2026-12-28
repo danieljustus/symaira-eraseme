@@ -113,12 +113,16 @@ struct ExecuteResult: Codable, Identifiable, Sendable {
     let dryRun: Bool?
     let error: String?
     let to: String?
+    let status: String?
+
+    /// A web form is neither sent nor failed: it waits as a manual task.
+    var needsManualTask: Bool { status == "manual_action_required" }
 
     enum CodingKeys: String, CodingKey {
         case requestId = "request_id"
         case success
         case dryRun = "dry_run"
-        case error, to
+        case error, to, status
     }
 }
 

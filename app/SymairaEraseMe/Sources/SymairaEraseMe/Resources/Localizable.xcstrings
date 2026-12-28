@@ -2201,16 +2201,6 @@
         }
       }
     },
-    "This will send opt-out requests for campaign \"%@\". Are you sure you want to proceed?": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dies sendet Opt-out-Anfragen für die Kampagne \"%@\". Möchtest du fortfahren?"
-          }
-        }
-      }
-    },
     "Tool call failed: %@": {
       "localizations": {
         "de": {
@@ -3997,6 +3987,136 @@
           "stringUnit": {
             "state": "translated",
             "value": "unbekannt"
+          }
+        }
+      }
+    },
+    "Loading campaigns…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kampagnen werden geladen…"
+          }
+        }
+      }
+    },
+    "Sending requests…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anfragen werden gesendet…"
+          }
+        }
+      }
+    },
+    "Execute Campaign?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kampagne ausführen?"
+          }
+        }
+      }
+    },
+    "Up to %d of %d planned requests in \"%@\" go out by email. A broker with a web form becomes a manual task. A sent request cannot be taken back.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis zu %d von %d geplanten Anfragen in „%@“ gehen per E-Mail raus. Aus einem Broker mit Webformular wird eine manuelle Aufgabe. Eine gesendete Anfrage lässt sich nicht zurückholen."
+          }
+        }
+      }
+    },
+    "No request was sent": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Anfrage wurde gesendet"
+          }
+        }
+      }
+    },
+    "%d request sent": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Anfrage gesendet"
+          }
+        }
+      }
+    },
+    "%d requests sent": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Anfragen gesendet"
+          }
+        }
+      }
+    },
+    "This campaign has no planned requests.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Kampagne hat keine geplanten Anfragen."
+          }
+        }
+      }
+    },
+    "%d request needs a web form. Finish it in Manual Tasks.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Anfrage braucht ein Webformular. Erledige sie unter „Manuelle Aufgaben“."
+          }
+        }
+      }
+    },
+    "%d requests need a web form. Finish them in Manual Tasks.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Anfragen brauchen ein Webformular. Erledige sie unter „Manuelle Aufgaben“."
+          }
+        }
+      }
+    },
+    "%d failed: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d fehlgeschlagen: %@"
+          }
+        }
+      }
+    },
+    "%d more are planned. Execute the campaign again for the next ones.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d weitere sind geplant. Führe die Kampagne erneut aus, um die nächsten zu senden."
+          }
+        }
+      }
+    },
+    "All planned requests of this campaign are sent.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle geplanten Anfragen dieser Kampagne sind gesendet."
           }
         }
       }
