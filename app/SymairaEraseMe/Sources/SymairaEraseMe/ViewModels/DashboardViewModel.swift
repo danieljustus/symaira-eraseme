@@ -197,14 +197,17 @@ final class DashboardViewModel: ObservableObject {
                 id: "confirmed", title: L("Confirmed"), value: confirmed, tone: .positive,
                 icon: .success, detail: nil, statusFilter: "CONFIRMED"),
             DashboardSummaryTile(
-                id: "rejected", title: L("Rejected"), value: rejected, tone: .critical,
+                id: "rejected", title: L("Rejected"), value: rejected, tone: Self.alarm(rejected),
                 icon: .failure, detail: nil, statusFilter: "REJECTED_FINAL"),
             DashboardSummaryTile(
-                id: "sendFailed", title: L("Send Failed"), value: failedSends, tone: .critical,
-                icon: .failure, detail: L("needs attention"), statusFilter: "SEND_FAILED"),
+                id: "sendFailed", title: L("Send Failed"), value: failedSends, tone: Self.alarm(failedSends),
+                icon: .failure, detail: failedSends > 0 ? L("needs attention") : nil, statusFilter: "SEND_FAILED"),
             DashboardSummaryTile(
-                id: "overdue", title: L("Overdue"), value: overdue, tone: .critical,
-                icon: .warning, detail: L("needs attention"), statusFilter: "OVERDUE"),
+                id: "overdue", title: L("Overdue"), value: overdue, tone: Self.alarm(overdue),
+                icon: .warning, detail: overdue > 0 ? L("needs attention") : nil, statusFilter: "OVERDUE"),
         ]
     }
+
+    /// Zero problems are no alarm.
+    private static func alarm(_ count: Int) -> SymairaTone { count > 0 ? .critical : .neutral }
 }

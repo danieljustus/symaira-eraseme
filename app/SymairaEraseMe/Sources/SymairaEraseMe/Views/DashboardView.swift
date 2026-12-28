@@ -12,6 +12,7 @@ struct DashboardView: View {
     /// Link from the monitoring card to the Alerts destination (#1455).
     private var openAlerts: (() -> Void)?
     @State private var showingAssets = false
+    @Environment(\.openSettings) private var openSettings
 
     init(openStatus: ((String) -> Void)? = nil, openAlerts: (() -> Void)? = nil) {
         self.openStatus = openStatus
@@ -75,6 +76,9 @@ struct DashboardView: View {
                     Button(L("View Alerts")) { openAlerts?() }
                         .symairaButtonStyle(.secondary)
                         .accessibilityLabel(String(format: L("View Alerts (%d unresolved)"), card.unresolved))
+                } else {
+                    Button(L("Open Settings")) { openSettings() }
+                        .symairaButtonStyle(.secondary)
                 }
             }
             if card.isEnabled {
@@ -107,14 +111,10 @@ struct DashboardView: View {
                         .symairaText(.caption)
                 }
             } else {
-                SymairaPageEmpty(
-                    icon: .shieldAlert,
-                    title: L("Monitoring Is Off"),
-                    message: L("Turn on breach monitoring in Settings to check your email addresses and usernames for data breaches.")
-                ) {
-                    Button(L("Manage Assets")) { showingAssets = true }
-                        .symairaButtonStyle(.secondary)
-                }
+                // A caption, not a page-sized empty state: monitoring is off by
+                // default, and that pushed the request figures down (STATE-2).
+                Text(L("Turn on breach monitoring in Settings to check your email addresses and usernames for data breaches."))
+                    .symairaText(.caption)
             }
         }
         .symairaCard()

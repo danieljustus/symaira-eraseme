@@ -66,6 +66,14 @@ final class DashboardViewModelIssue1340Tests: XCTestCase {
         XCTAssertEqual(overdue.value, 5)
     }
 
+    func testZeroProblemsRaiseNoAlarm() throws {
+        let vm = try viewModel(payload(total: 4, byStatus: #"{"PLANNED":4}"#))
+        let failed = try XCTUnwrap(vm.summaryTiles.first { $0.id == "sendFailed" })
+        XCTAssertEqual(failed.value, 0)
+        XCTAssertFalse(failed.isAttention, "a red tile for zero failed sends")
+        XCTAssertNil(failed.detail)
+    }
+
     func testLegacyPayloadStillBuildsABreakdown() throws {
         let data = Data("""
         {"campaigns":[],"total_requests":2,"planned":1,"sent":0,

@@ -3261,16 +3261,6 @@
         }
       }
     },
-    "Monitoring Is Off": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Überwachung ist aus"
-          }
-        }
-      }
-    },
     "Monitoring disabled.": {
       "localizations": {
         "de": {
@@ -3557,6 +3547,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Profil öffnen"
+          }
+        }
+      }
+    },
+    "Open Settings": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen öffnen"
           }
         }
       }
