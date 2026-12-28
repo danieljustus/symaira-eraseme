@@ -28,6 +28,8 @@ Without a terminal, pass both:
 symeraseme init-profile --full-name "Jane Doe" --email jane@example.com
 ```
 
+Run it again to change the name or the main email address. Every other detail
+stays, and a profile that cannot be read with the current key is not replaced.
 
 ### Step 2: Verify the profile
 

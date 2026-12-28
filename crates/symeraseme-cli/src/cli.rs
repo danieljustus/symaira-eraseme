@@ -2166,17 +2166,34 @@ fn init_profile_command(parsed: &Parsed) -> Answer {
     if !is_plain_address(&email) {
         return Err("invalid email address".into());
     }
-    let profile = Profile {
-        full_name,
-        email_addresses: vec![email],
-        ..Profile::default()
+    let location = string_flag(parsed, "profile");
+    let location = Path::new(&location);
+    let paths = ProfilePaths::from_process();
+    let mut keys = MasterKeyResolver::from_process();
+    // Go replaced an existing profile without a word: its other details were
+    // gone, and so was one that only needed its own key back.
+    let mut profile = match load_profile(location, &paths, &mut keys) {
+        Ok(profile) => profile,
+        Err(ProfileError::NotFound) => Profile::default(),
+        // Without its key or folder a new profile could not be saved either.
+        Err(error @ (ProfileError::Key(_) | ProfileError::Stat)) => return Err(error.into()),
+        Err(error) => {
+            let kept = paths.resolve(location);
+            return Err(format!(
+                "{error}\n{} was not changed; move it away to start a new profile",
+                kept.display()
+            )
+            .into());
+        }
     };
-    let target = init_profile(
-        &profile,
-        Path::new(&string_flag(parsed, "profile")),
-        &ProfilePaths::from_process(),
-        &mut MasterKeyResolver::from_process(),
-    )?;
+    profile.full_name = full_name;
+    // The first address is the main one, the others stay.
+    profile.email_addresses.retain(|known| *known != email);
+    match profile.email_addresses.first_mut() {
+        Some(first) => *first = email,
+        None => profile.email_addresses.push(email),
+    }
+    let target = init_profile(&profile, location, &paths, &mut keys)?;
     let payload = json!({
         "profile_path": target.to_string_lossy(),
         "success": true,

@@ -185,6 +185,11 @@ and `poll_inbox_stores_replies_and_continues_after_them`.
 - `init-profile` asks for a missing name or email address when standard input is
   a terminal. Without one it still fails with `--full-name and --email are
   required`.
+- `init-profile` on an existing profile changes the name and the first email
+  address and keeps every other detail. A profile that cannot be read with the
+  current key is an error and keeps its bytes. Go replaced both without a word.
+  Pinned by `init_profile_keeps_other_details_and_an_unreadable_profile`
+  (`crates/symeraseme-cli/tests/command_surface.rs`).
 - `plan execute` and the MCP tool `execute` answer an email request without SMTP
   settings with the text of `manual-tasks send`, which names the settings, instead
   of Go's `campaign: email_sender is required for email-based requests`. Two

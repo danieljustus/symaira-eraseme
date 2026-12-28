@@ -1796,6 +1796,83 @@ fn init_profile_round_trips_through_show_profile() {
     assert_eq!(output.stderr, b"invalid email address\n");
 }
 
+/// Go replaced an existing profile without a word. Now a second `init-profile`
+/// changes the two details it asks for, and a profile that cannot be read with
+/// the current key keeps its bytes (#1485).
+#[test]
+fn init_profile_keeps_other_details_and_an_unreadable_profile() {
+    use std::collections::BTreeMap;
+    use symeraseme_core::identity::{
+        FakeKeyring, MasterKeyResolver, Profile, ProfilePaths, load_profile, save_profile,
+    };
+    const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    const OTHER_KEY: &str = "ff112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    let root = unique_root();
+    let home = root.join("home");
+    let cwd = root.join("cwd");
+    let capture = root.join("capture");
+    let data_dir = root.join("data");
+    for directory in [&home, &cwd, &capture, &data_dir] {
+        fs::create_dir_all(directory).expect("isolated directory");
+    }
+    let _cleanup = Cleanup(root.clone());
+    let target = data_dir.join("identity.encrypted");
+    let paths = ProfilePaths::new(Some(home.clone()), BTreeMap::new());
+    let mut keys = MasterKeyResolver::with_environment(
+        FakeKeyring::new(),
+        BTreeMap::from([("SYMERASEME_IDENTITY_MASTER_KEY".to_owned(), KEY.to_owned())]),
+    );
+    let before = Profile {
+        full_name: "Jane Doe".to_owned(),
+        name_variants: vec!["Jane Roe".to_owned()],
+        date_of_birth: Some("1980-01-02".to_owned()),
+        email_addresses: vec![
+            "old@example.invalid".to_owned(),
+            "second@example.invalid".to_owned(),
+        ],
+        ..Profile::default()
+    };
+    save_profile(&before, &target, &paths, &mut keys).expect("seed profile");
+
+    let init = |index: usize, key: &str| {
+        run_with_data_dir(
+            &[
+                "init-profile",
+                "--full-name",
+                "Jane Smith",
+                "--email",
+                "new@example.invalid",
+            ],
+            &home,
+            &cwd,
+            &capture,
+            index,
+            &data_dir,
+            &[("SYMERASEME_IDENTITY_MASTER_KEY", key)],
+        )
+    };
+    let encrypted = fs::read(&target).unwrap();
+    let refused = init(0, OTHER_KEY);
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains(&target.display().to_string()));
+    assert_eq!(fs::read(&target).unwrap(), encrypted);
+
+    assert_eq!(init(1, KEY).status.code(), Some(0));
+    let after = load_profile(&target, &paths, &mut keys).expect("readable");
+    let expected = Profile {
+        full_name: "Jane Smith".to_owned(),
+        email_addresses: vec![
+            "new@example.invalid".to_owned(),
+            "second@example.invalid".to_owned(),
+        ],
+        ..before
+    };
+    assert!(
+        after == expected,
+        "only the name and the first address change"
+    );
+}
+
 /// Seeds one manual task and one artifact file, then replays the populated
 /// paths of `manual-tasks show`, `complete` and `cleanup`.
 ///
