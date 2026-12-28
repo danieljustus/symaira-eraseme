@@ -49,18 +49,22 @@ class ArtifactSbomControls(unittest.TestCase):
                             sbom.read_inventory(binary, extractor)
                     self.assertFalse(marker.exists(), 'producer completed before the cap was enforced')
 
-            pid_file = root / 'pid'
-            extractor.write_text(
-                '#!/usr/bin/env python3\nimport os, time\nfrom pathlib import Path\n'
-                f'Path({str(pid_file)!r}).write_text(str(os.getpid()))\n'
-                'time.sleep(60)\n')
+            extractor.write_text('#!/usr/bin/env python3\nimport time\ntime.sleep(60)\n')
+            popen, processes = subprocess.Popen, []
+
+            def start(*arguments, **options):
+                # A busy machine may stop the extractor before it could report its own pid.
+                processes.append(popen(*arguments, **options))
+                return processes[-1]
+
             started = time.monotonic()
-            with patch.object(sbom, 'EXTRACTOR_TIMEOUT_SECONDS', 1):
+            with patch.object(sbom, 'EXTRACTOR_TIMEOUT_SECONDS', 1), patch.object(subprocess, 'Popen', start):
                 with self.assertRaises(subprocess.TimeoutExpired):
                     sbom.read_inventory(binary, extractor)
             self.assertLess(time.monotonic() - started, 5)
+            self.assertEqual(len(processes), 1)
             with self.assertRaises(ProcessLookupError):
-                os.kill(int(pid_file.read_text()), 0)
+                os.kill(processes[0].pid, 0)
 
     def test_embedded_graph_rejects_cycle_roots_bad_indexes_and_unreachable_packages(self):
         cycle = copy.deepcopy(INVENTORY)
