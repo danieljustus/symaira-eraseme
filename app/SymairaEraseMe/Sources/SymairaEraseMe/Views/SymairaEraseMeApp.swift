@@ -4,7 +4,7 @@ import SymairaTheme
 
 @main
 struct SymairaEraseMeApp: App {
-    @StateObject private var serverManager = ServerManager()
+    @StateObject private var serverManager = ServerManager(startsAutomatically: true)
     @AppStorage("symeraseme_appearance") private var appearance: SymairaAppearance = .system
 
     var body: some Scene {
@@ -188,7 +188,7 @@ struct ContentView: View {
         .frame(maxHeight: .infinity)
     }
 
-    /// Sidebar engine state: connected, rejected by the server, or offline.
+    /// Sidebar engine state: connected, rejected by the server, starting or offline.
     private var engineStatus: (label: String, tone: SymairaTone) {
         switch serverManager.mcpConnectionStatus {
         case .connected:
@@ -196,13 +196,36 @@ struct ContentView: View {
         case .unauthorized:
             // The server is up but our token was rejected (#1402).
             return (L("Removal engine rejected the app"), .critical)
+        case .unreachable where serverManager.isStarting:
+            return (L("Starting removal engine…"), .neutral)
         case .unreachable:
             return (L("Removal engine offline"), .critical)
         }
     }
 
+    /// No page can load before the engine answers. When it did not start, the
+    /// reason is known here, while a page could only call it unreachable.
     @ViewBuilder
     private var detail: some View {
+        if serverManager.isStarting {
+            ProgressView(L("Starting removal engine…"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let error = serverManager.lastError, !serverManager.mcpReachable {
+            SymairaPage(title: selectedNav.accessibilityName, maxWidth: PageLayout.maxWidth) {
+                EmptyView()
+            } content: {
+                SymairaPageState(
+                    state: SymairaPageLoadState<Void>.failed(error), loading: "",
+                    retry: { Task { await serverManager.startAndWait() } }
+                ) { _ in }
+            }
+        } else {
+            page
+        }
+    }
+
+    @ViewBuilder
+    private var page: some View {
         switch selectedNav {
         case .dashboard:
             DashboardView(

@@ -92,7 +92,7 @@ Sources/SymairaEraseMe/
 ## How It Works
 
 1. The app starts and shows the sidebar navigation.
-2. Click the toolbar gear to open the settings window directly, then click **Start Server** to spawn the bundled Rust `symeraseme mcp` binary.
+2. The app starts the bundled Rust `symeraseme mcp` binary unless a server already answers, and shows the pages after its first answer. The settings window can stop and start it.
 3. The app connects to `http://127.0.0.1:8000` via JSON-RPC 2.0.
 4. Each view fetches data from the appropriate MCP tool.
 5. The app parses `result.content[0].text` → JSON → Swift models.

@@ -61,6 +61,15 @@ final class ServerManager: ObservableObject {
     /// offline server instead of calling both "offline" (#1402).
     @Published var mcpConnectionStatus: ConnectionStatus = .unreachable
 
+    /// True until the engine answers, fails or takes too long. These seconds
+    /// are a start, not an outage, so no page has to report one.
+    @Published private(set) var isStarting: Bool
+
+
+    typealias Probe = @MainActor () async -> ConnectionStatus
+    private let probe: Probe
+    private let startTimeout: Duration
+
     private let supervisor = DaemonSupervisor()
     private let apiKeyStore: APIKeyStore
     private let defaults: UserDefaults
@@ -77,8 +86,14 @@ final class ServerManager: ObservableObject {
         resourceURL: URL? = Bundle.main.resourceURL,
         executableURL: URL? = Bundle.main.executableURL,
         apiKeyStore: APIKeyStore = KeychainAPIKeyStore(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        startsAutomatically: Bool = false,
+        startTimeout: Duration = .seconds(30),
+        probe: @escaping Probe = { await MCPClient.shared.ping() }
     ) {
+        self.isStarting = startsAutomatically
+        self.startTimeout = startTimeout
+        self.probe = probe
         self.resourceURL = resourceURL
         self.executableURL = executableURL
         self.apiKeyStore = apiKeyStore
@@ -130,9 +145,22 @@ final class ServerManager: ObservableObject {
     func autoStartIfNeeded() async {
         guard !autoStartAttempted else { return }
         autoStartAttempted = true
-        guard !isRunning else { return }
-        guard await refreshReachability() == .unreachable else { return }
+        await startAndWait()
+    }
+
+    /// Starts the engine unless one already answers, then waits for its first
+    /// answer. The shared poller asks only every ten seconds, and until then
+    /// every page would call a healthy start unreachable.
+    func startAndWait() async {
+        isStarting = true
+        defer { isStarting = false }
+        guard !isRunning, await refreshReachability() == .unreachable else { return }
         start()
+        let deadline = ContinuousClock.now + startTimeout
+        while lastError == nil, ContinuousClock.now < deadline, !Task.isCancelled {
+            if await refreshReachability() != .unreachable { return }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
     }
 
     /// Writes the edited key to the Keychain. A failed save keeps the key in
@@ -172,7 +200,7 @@ final class ServerManager: ObservableObject {
     /// from a transport failure in their error text.
     @discardableResult
     func refreshReachability() async -> ConnectionStatus {
-        let status = await MCPClient.shared.ping()
+        let status = await probe()
         mcpConnectionStatus = status
         mcpReachable = (status == .connected)
         return status
