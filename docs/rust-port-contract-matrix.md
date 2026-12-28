@@ -202,7 +202,7 @@ file with its recorded bytes or digest. Pinned by
 ## Post-cutover contract change: the working directory decides nothing (2026-12-28)
 
 The working directory may be somebody else's checkout, and Go trusted two files
-in it.
+in it. The port trusted programs in it as well.
 
 - `.symeraseme.toml` is read only with `SYMERASEME_PROJECT_CONFIG=true`. Without a
   decision the command runs without the file and names it once on stderr; a false
@@ -215,11 +215,14 @@ in it.
   false value still does. In Go the default counted as that decision, so the
   daily job undid an encryption that only a shell variable had switched on. The
   mode is read under the database lock.
-
+- `launchctl`, `systemctl`, `crontab`, `security` and `symvault` are found by Go's
+  `exec.LookPath` rule again: a match from a relative `PATH` entry, such as `.`,
+  counts as not found. Go refused it, the port up to v0.27.0 did not.
 
 The frozen Go records stay untouched: `config_parity.rs` gives the cases with a
-project file the consent. Pinned by `a_project_file_needs_consent` and
-`only_an_explicit_setting_decrypts_the_database` in
+project file the consent. Pinned by `a_project_file_needs_consent`,
+`only_an_explicit_setting_decrypts_the_database` and
+`a_relative_path_entry_starts_nothing_from_the_working_directory` in
 `crates/symeraseme-cli/tests/foreign_working_directory.rs`, by
 `an_open_without_a_requested_mode_keeps_the_mode` in
 `crates/symeraseme-core/tests/storage_encrypted_lifecycle.rs` and by

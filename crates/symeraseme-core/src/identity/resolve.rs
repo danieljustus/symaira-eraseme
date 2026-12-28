@@ -8,6 +8,7 @@
 //! become an error or debug string.
 
 use super::keyring::{KeyringBackend, OsKeyring};
+use crate::programs::look_path;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Read};
@@ -86,7 +87,8 @@ impl SecretBackend for OsSecretBackend {
     fn resolve_keychain(&self, service: &str, account: &str) -> Result<String, SecretBackendError> {
         #[cfg(target_os = "macos")]
         {
-            let mut command = Command::new("security");
+            let program = look_path("security").ok_or(SecretBackendError::KeychainUnavailable)?;
+            let mut command = Command::new(program);
             command.args(["find-generic-password", "-w", "-s", service, "-a", account]);
             run_secret_command(
                 command,
@@ -108,7 +110,8 @@ impl SecretBackend for OsSecretBackend {
             return Err(SecretBackendError::SymvaultUnavailable);
         }
 
-        let mut command = Command::new("symvault");
+        let program = look_path("symvault").ok_or(SecretBackendError::SymvaultUnavailable)?;
+        let mut command = Command::new(program);
         command.args(["get", "--", path, "--print"]);
         run_secret_command(
             command,

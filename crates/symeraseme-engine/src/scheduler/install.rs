@@ -21,6 +21,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use symeraseme_core::programs::look_path;
+
 use super::scan_legacy_python_units;
 use super::{Config, LegacyUnit, Platform, SchedulerError, write_files, write_with_mode};
 
@@ -35,7 +37,7 @@ pub struct ExecRunner;
 
 impl Runner for ExecRunner {
     fn run(&self, name: &str, args: &[&str]) -> io::Result<Vec<u8>> {
-        let program = look_path(name)?;
+        let program = look_path(name).ok_or_else(|| missing_executable(name))?;
         let output = Command::new(program).args(args).output()?;
         // Go's CombinedOutput returns stdout+stderr together and reports a
         // non-zero exit as an error carrying that combined text.
@@ -52,50 +54,11 @@ impl Runner for ExecRunner {
     }
 }
 
-/// Resolves an executable the way Go's `exec.LookPath` does: only the `PATH`
-/// environment variable is searched, and an unset or empty `PATH` is an error
-/// rather than a fallback to a compiled-in default. `std::process::Command`
-/// alone would fall back to a system search path, so a cleared `PATH` would
-/// still find `/bin/launchctl` — a silent behavioural difference from Go, and
-/// one that would run a system binary where Go refuses.
 fn missing_executable(name: &str) -> io::Error {
     io::Error::new(
         io::ErrorKind::NotFound,
         format!("exec: {name:?}: executable file not found in $PATH"),
     )
-}
-
-fn look_path(name: &str) -> io::Result<PathBuf> {
-    if name.contains('/') {
-        return Ok(PathBuf::from(name));
-    }
-    let not_found = || missing_executable(name);
-    let path = std::env::var_os("PATH").ok_or_else(not_found)?;
-    if path.is_empty() {
-        return Err(not_found());
-    }
-    for dir in std::env::split_paths(&path) {
-        if dir.as_os_str().is_empty() {
-            continue;
-        }
-        let candidate = dir.join(name);
-        if is_executable(&candidate) {
-            return Ok(candidate);
-        }
-    }
-    Err(not_found())
-}
-
-fn is_executable(path: &Path) -> bool {
-    let metadata = match fs::metadata(path) {
-        Ok(metadata) => metadata,
-        Err(_) => return false,
-    };
-    if !metadata.is_file() {
-        return false;
-    }
-    use std::os::unix::fs::PermissionsExt;
-    metadata.permissions().mode() & 0o111 != 0
 }
 
 /// The options Go's `InstallOptions` carries.

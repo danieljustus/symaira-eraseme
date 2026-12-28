@@ -18,6 +18,7 @@ pub mod jsonorder;
 pub mod llm;
 pub mod manualtasks;
 pub mod monitor;
+pub mod programs;
 pub mod redaction;
 pub mod registry;
 pub mod reminders;

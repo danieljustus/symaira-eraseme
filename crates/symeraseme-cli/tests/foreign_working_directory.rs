@@ -5,6 +5,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+use serde_json::json;
+
 const CONSENT: &str = "SYMERASEME_PROJECT_CONFIG";
 const NOTE: &str = "note: ignoring .symeraseme.toml in this directory; if it is yours, set SYMERASEME_PROJECT_CONFIG=true to use it\n";
 
@@ -73,4 +75,72 @@ fn only_an_explicit_setting_decrypts_the_database() {
     assert!(run(&[]), "a missing setting decrypted the database");
     assert!(!run(&[("SYMERASEME_ENCRYPT_DB", "0")]));
     assert!(!run(&[]), "a plain database stays plain");
+}
+
+/// `.` and an empty entry in `PATH` mean the working directory.
+#[test]
+fn a_relative_path_entry_starts_nothing_from_the_working_directory() {
+    let root = tempfile::tempdir().expect("test root");
+    // A shell writes them: a concurrent test could inherit a descriptor of this
+    // process, and Linux does not run a file that is open for writing.
+    let written = Command::new("/bin/sh")
+        .args([
+            "-c",
+            r#"for name in launchctl systemctl crontab security symvault; do
+                printf '#!/bin/sh\necho "${0##*/}" >>"$HOME/started"\nexit 1\n' >"$name" &&
+                    chmod 700 "$name" || exit 1
+            done"#,
+        ])
+        .current_dir(root.path())
+        .status()
+        .expect("run sh");
+    assert!(written.success());
+
+    let mut calls = vec![("schedule_status", json!({}))];
+    for password in ["keychain://a/b", "symvault://a/b"] {
+        let arguments = json!({
+            "host": "127.0.0.1", "port": 1, "ssl": false,
+            "username": "u", "password": password, "since_days": 1,
+        });
+        calls.push(("poll_inbox", arguments));
+    }
+    let requests = calls.iter().enumerate().map(|(id, (name, arguments))| {
+        let params = json!({"name": name, "arguments": arguments});
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": params}).to_string()
+    });
+    let requests = requests.collect::<Vec<_>>().join("\n") + "\n";
+    fs::write(root.path().join("requests"), requests).expect("requests");
+
+    let started = |path: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_symeraseme-rust"))
+            .args(["mcp", "--stdio"])
+            .current_dir(root.path())
+            .env_clear()
+            .env("HOME", root.path())
+            .env("PATH", path)
+            // The fallback for the vault keeps this test away from the keychain.
+            .env("IMAP_PASSWORD", "unused")
+            .stdin(fs::File::open(root.path().join("requests")).expect("requests"))
+            .output()
+            .expect("run symeraseme");
+        assert!(output.status.success(), "{output:?}");
+        let log = root.path().join("started");
+        let names = fs::read_to_string(&log).unwrap_or_default();
+        let _ = fs::remove_file(log);
+        names
+    };
+
+    // The same calls do start the programs behind an absolute entry.
+    let names = started(root.path().to_str().expect("UTF-8 path"));
+    let expected = if cfg!(target_os = "macos") {
+        ["launchctl", "security", "symvault"].as_slice()
+    } else {
+        ["systemctl", "symvault"].as_slice()
+    };
+    for name in expected {
+        assert!(names.contains(name), "{name} was not started: {names:?}");
+    }
+    for path in [".", ":"] {
+        assert_eq!(started(path), "", "PATH={path}");
+    }
 }

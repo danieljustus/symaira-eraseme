@@ -23,6 +23,8 @@ use std::thread;
 use std::time::Duration;
 use std::time::Instant;
 
+use crate::programs::is_executable;
+
 /// Cancellation shared with CoreKit's interruptible HTTP transport and host
 /// agent subprocesses.
 pub type CancellationToken = symaira_core_llm::CancellationToken;
@@ -1019,17 +1021,6 @@ fn cli_on_path_from(
         }
     }
     false
-}
-
-fn is_executable(path: &Path) -> bool {
-    let Ok(metadata) = std::fs::metadata(path) else {
-        return false;
-    };
-    if !metadata.is_file() {
-        return false;
-    }
-    use std::os::unix::fs::PermissionsExt;
-    metadata.permissions().mode() & 0o111 != 0
 }
 
 #[cfg(test)]

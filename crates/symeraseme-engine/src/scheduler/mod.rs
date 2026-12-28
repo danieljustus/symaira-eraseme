@@ -23,6 +23,7 @@ use std::fmt;
 use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Component, Path, PathBuf};
+use symeraseme_core::programs::look_path;
 
 const WRAPPER_DIR_PLACEHOLDER: &str = "__WRAPPER_DIR__";
 
@@ -98,27 +99,10 @@ pub fn detect_platform() -> Platform {
     if cfg!(target_os = "macos") {
         return Platform::Launchd;
     }
-    if cfg!(target_os = "linux") && which_systemctl().is_some() {
+    if cfg!(target_os = "linux") && look_path("systemctl").is_some() {
         return Platform::Systemd;
     }
     Platform::Cron
-}
-
-fn which_systemctl() -> Option<PathBuf> {
-    let path_var = env::var_os("PATH")?;
-    env::split_paths(&path_var)
-        .map(|dir| dir.join("systemctl"))
-        .find(|candidate| is_executable_file(candidate))
-}
-
-/// Matches Go's `exec.LookPath`, which on Unix skips a `PATH` candidate that
-/// exists but is not executable rather than accepting the first same-named
-/// file it finds.
-fn is_executable_file(path: &Path) -> bool {
-    use std::os::unix::fs::PermissionsExt;
-    fs::metadata(path)
-        .map(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
-        .unwrap_or(false)
 }
 
 /// Describes the schedule to generate. Default values select the Python
