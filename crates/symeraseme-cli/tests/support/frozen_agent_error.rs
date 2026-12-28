@@ -13,26 +13,26 @@ const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 const RECORDS: &[(&str, &str, &str, &[u8])] = &[
     (
         "darwin/arm64",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "49dad8e2517ba745e5756348ca04b80d75c1dccb6765bf08a2f6bf5b0cafddc4",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "78659097d78ed96992af350c4cbe09d735aa842edbf5bf3a706a4432102283db",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/agent-error/darwin-arm64/agent-error.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/agent-error/darwin-arm64/agent-error.json"
         ),
     ),
     (
         "linux/amd64",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "96bb1cbb694f72fef240f572ca6f63a10d55d999d63e36c436447544cf20cca5",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "ad4da3a4fbcd9dd74498fe7bbe70fb2a62a58fe3edafc39da1b51b7b33b3ecc0",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/agent-error/linux-amd64/agent-error.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/agent-error/linux-amd64/agent-error.json"
         ),
     ),
     (
         "linux/arm64",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "cb4e4047f6b2077eb606693daad256cb9b481b964935e879d4ad6d9914f1c37c",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "9fe03d464c9dae4b7f1a17396ca30df568d5aca24fe52fd4eabe4d9449c38e3b",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/agent-error/linux-arm64/agent-error.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/agent-error/linux-arm64/agent-error.json"
         ),
     ),
 ];

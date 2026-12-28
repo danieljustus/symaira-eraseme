@@ -14,55 +14,55 @@ const RECORDS: &[(&str, &str, &str, &str, &[u8])] = &[
     (
         "darwin/arm64",
         "cli",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "2b3a00bf328d764baa962b31cf527bd5c9db56baadf675729358f7bff20ae86a",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "e739efb1f480add3117d968aeb87bf33c07bb340a226fe2a9d9f1b6f24f829fc",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/native-triage/darwin-arm64/cli.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/darwin-arm64/cli.json"
         ),
     ),
     (
         "darwin/arm64",
         "mcp",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "8ee1bbc707a62b51c78d3564217e0633bde3082a5cc8ff63186769505843a019",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "b248efe0760fc22c4abe519e533a506b36be5b37f6339c6aa4eef45f837e542a",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/native-triage/darwin-arm64/mcp.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/darwin-arm64/mcp.json"
         ),
     ),
     (
         "linux/amd64",
         "cli",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "0e3857c8893b5e3937582a5031d92d64976563245146966a8023920c29e9e056",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "5a3735dff83fca9c6f4c65d2e0849d825f6d021e502294b3a5990642a03781f4",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/native-triage/linux-amd64/cli.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-amd64/cli.json"
         ),
     ),
     (
         "linux/amd64",
         "mcp",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "463292ab21ea646ac6de9cf0623729014b8d3d3ce87863bf27262edfbbef6c62",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "ffb7c1cb4c2dca8a5d2bf924856f4e3431380c940cf33625f9787ece71c6fdf8",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/native-triage/linux-amd64/mcp.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-amd64/mcp.json"
         ),
     ),
     (
         "linux/arm64",
         "cli",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "e0665aa249f426eade6963deb1f314aa4c6bfbcb8082a8fcacfdc35a6f54aa07",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "f30a2bfaa8bf495103a42060c0f9c1621f24edf90f90752655ee3ecc8468103e",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/native-triage/linux-arm64/cli.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-arm64/cli.json"
         ),
     ),
     (
         "linux/arm64",
         "mcp",
-        "68ea247af36d61f6356242feb6ee7590ebbfeafc",
-        "0b217d6ce604e0f15d3b0b9bb367d0b1b607da44e35ee85424cdfef11b30486f",
+        "36aad37729890573e780b82590e78ced5855b9d3",
+        "b6cda5b9829941dba6abb0312929dba51ccc21e3a974f07adac1f0819674728e",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-93c7bb6e/native-triage/linux-arm64/mcp.json"
+            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-arm64/mcp.json"
         ),
     ),
 ];
