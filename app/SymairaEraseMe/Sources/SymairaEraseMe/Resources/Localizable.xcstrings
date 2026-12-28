@@ -4101,16 +4101,6 @@
         }
       }
     },
-    "%d more are planned. Execute the campaign again for the next ones.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d weitere sind geplant. Führe die Kampagne erneut aus, um die nächsten zu senden."
-          }
-        }
-      }
-    },
     "All planned requests of this campaign are sent.": {
       "localizations": {
         "de": {
@@ -4407,6 +4397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Schlüssel oder die Datei ist nicht zugänglich. Wenn macOS nach dem Zugriff fragt, erlaube ihn und versuche es erneut."
+          }
+        }
+      }
+    },
+    "Still planned: %d. Execute the campaign again to continue.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch geplant: %d. Führe die Kampagne erneut aus, um weiterzumachen."
           }
         }
       }

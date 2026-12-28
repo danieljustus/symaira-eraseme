@@ -43,12 +43,13 @@ struct ExecuteOutcome {
     let message: String
     let tone: SymairaTone
 
-    init(_ response: ExecuteResponse) {
+    /// `stillPlanned` comes from the list after the run, nil when it could not
+    /// be loaded. The answer cannot tell: some failed requests stay planned.
+    init(_ response: ExecuteResponse, stillPlanned: Int?) {
         let results = response.results ?? []
         let sent = results.filter(\.success).count
         let manual = results.filter(\.needsManualTask).count
         let failures = results.filter { !$0.success && !$0.needsManualTask }
-        let left = max(0, (response.totalPlanned ?? 0) - results.count)
 
         title = sent == 0
             ? L("No request was sent")
@@ -65,9 +66,9 @@ struct ExecuteOutcome {
         for (reason, group) in Dictionary(grouping: failures, by: { $0.error ?? "" }).sorted(by: { $0.key < $1.key }) {
             lines.append(String(format: L("%d failed: %@"), group.count, reason))
         }
-        if left > 0, failures.count < results.count {
-            lines.append(String(format: L("%d more are planned. Execute the campaign again for the next ones."), left))
-        } else if sent > 0, sent == results.count {
+        if let stillPlanned, stillPlanned > 0, failures.count < results.count {
+            lines.append(String(format: L("Still planned: %d. Execute the campaign again to continue."), stillPlanned))
+        } else if stillPlanned == 0, sent > 0, sent == results.count {
             lines.append(L("All planned requests of this campaign are sent."))
         }
         message = lines.joined(separator: "\n")
@@ -197,9 +198,11 @@ final class CampaignsViewModel: ObservableObject {
 
         do {
             let consentToken = try await grantConsent()
-            executeResult = ExecuteOutcome(try await execute(campaignId, consentToken))
+            let answer = try await execute(campaignId, consentToken)
             isExecuting = false
             await refresh()
+            executeResult = ExecuteOutcome(
+                answer, stillPlanned: campaigns.first { $0.id == campaignId }?.planned)
         } catch {
             state = .failed(error.localizedDescription)
         }

@@ -23,7 +23,7 @@ final class CampaignExecutionTests: XCTestCase {
     func testExecuteExchangesTheConfirmationForASingleUseToken() async throws {
         var grants = 0
         var receivedToken: String?
-        let answer = try response()
+        let answer = try response(#"[{"request_id":1,"success":true}]"#, planned: 9)
         let list = try campaigns()
         let vm = CampaignsViewModel(
             grantConsent: {
@@ -40,7 +40,10 @@ final class CampaignExecutionTests: XCTestCase {
 
         XCTAssertEqual(grants, 1)
         XCTAssertEqual(receivedToken, "tok-1")
-        XCTAssertNotNil(vm.executeResult)
+        XCTAssertEqual(
+            vm.executeResult?.message,
+            String(format: L("Still planned: %d. Execute the campaign again to continue."), 3),
+            "the rest must be the number of the list on the same page")
         XCTAssertNil(vm.errorMessage)
         XCTAssertEqual(vm.campaigns.map(\.id), ["c1"], "the list must come back after the run")
         XCTAssertFalse(vm.isExecuting)
@@ -69,7 +72,7 @@ final class CampaignExecutionTests: XCTestCase {
 
     func testFailedRequestsAreNoSuccess() throws {
         let failed = #"[{"request_id":1,"success":false,"error":"no host"},{"request_id":2,"success":false,"error":"no host"}]"#
-        let outcome = ExecuteOutcome(try response(failed, planned: 2, batch: 2))
+        let outcome = ExecuteOutcome(try response(failed, planned: 2, batch: 2), stillPlanned: 2)
         XCTAssertEqual(outcome.tone, .critical)
         XCTAssertEqual(outcome.title, L("No request was sent"))
         XCTAssertEqual(outcome.message, String(format: L("%d failed: %@"), 2, "no host"))
@@ -77,25 +80,39 @@ final class CampaignExecutionTests: XCTestCase {
 
     func testAWebFormIsNeitherSentNorFailed() throws {
         let mixed = #"[{"request_id":1,"success":false,"status":"manual_action_required","task_id":7},{"request_id":2,"success":true,"to":"a@example.invalid"}]"#
-        let outcome = ExecuteOutcome(try response(mixed, planned: 9, batch: 2))
+        let outcome = ExecuteOutcome(try response(mixed, planned: 9, batch: 2), stillPlanned: 7)
         XCTAssertEqual(outcome.tone, .warning)
         XCTAssertEqual(outcome.title, String(format: L("%d request sent"), 1))
         XCTAssertEqual(outcome.message, [
             String(format: L("%d request needs a web form. Finish it in Manual Tasks."), 1),
-            String(format: L("%d more are planned. Execute the campaign again for the next ones."), 7),
+            String(format: L("Still planned: %d. Execute the campaign again to continue."), 7),
         ].joined(separator: "\n"))
+    }
+
+    /// Without a mail account the web form leaves the plan and the mail does not.
+    func testAFailedRequestCanStayPlanned() throws {
+        let mixed = #"[{"request_id":1,"success":false,"status":"manual_action_required","task_id":7},{"request_id":2,"success":false,"error":"no host"}]"#
+        let outcome = ExecuteOutcome(try response(mixed, planned: 9, batch: 2), stillPlanned: 8)
+        XCTAssertEqual(outcome.tone, .critical)
+        XCTAssertTrue(outcome.message.hasSuffix(
+            String(format: L("Still planned: %d. Execute the campaign again to continue."), 8)), outcome.message)
+    }
+
+    func testAnUnknownRestIsNotClaimed() throws {
+        let sent = #"[{"request_id":1,"success":true}]"#
+        XCTAssertEqual(ExecuteOutcome(try response(sent, planned: 9), stillPlanned: nil).message, "")
     }
 
     func testACompleteRunIsASuccess() throws {
         let sent = #"[{"request_id":1,"success":true},{"request_id":2,"success":true}]"#
-        let outcome = ExecuteOutcome(try response(sent, planned: 2, batch: 2))
+        let outcome = ExecuteOutcome(try response(sent, planned: 2, batch: 2), stillPlanned: 0)
         XCTAssertEqual(outcome.tone, .positive)
         XCTAssertEqual(outcome.title, String(format: L("%d requests sent"), 2))
         XCTAssertEqual(outcome.message, L("All planned requests of this campaign are sent."))
     }
 
     func testAnEmptyRunSaysThatNothingWasPlanned() throws {
-        let outcome = ExecuteOutcome(try response(planned: 0, batch: 0))
+        let outcome = ExecuteOutcome(try response(planned: 0, batch: 0), stillPlanned: 0)
         XCTAssertEqual(outcome.tone, .neutral)
         XCTAssertEqual(outcome.message, L("This campaign has no planned requests."))
     }
