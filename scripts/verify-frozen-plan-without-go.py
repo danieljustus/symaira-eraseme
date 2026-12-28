@@ -55,7 +55,8 @@ with tempfile.TemporaryDirectory(prefix="native-plan-no-go-") as temporary:
         sys.stdout.buffer.write(result.stdout)
         assert result.returncode == 0, "native Go-absent Unix comparator failed"
         totals = re.findall(rb"test result: ok\. (\d+) passed; (\d+) failed; (\d+) ignored;", result.stdout)
-        assert totals == [(b"1", b"0", b"0")] * 3, "all three real cases must execute"
+        # triage_commands also checks how narrow its accepted difference (#1477) is.
+        assert totals == [(b"1", b"0", b"0"), (b"1", b"0", b"0"), (b"2", b"0", b"0")], "all three real cases must execute"
     assert shutil.which("go", path=environment["PATH"]) is None
     print("Verified: Go absent; retired backend selector cannot dispatch a legacy sibling", flush=True)
     result = subprocess.run([cargo, "+1.101.0", "test", "-p", "symeraseme-cli", "--test", "backend_fallback_process",
