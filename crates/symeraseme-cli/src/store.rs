@@ -35,7 +35,7 @@ pub(crate) fn open(context: &ConfigContext) -> Result<Store, String> {
             .map_err(|error| format!("eventstore: secure database directory: {error}"))?;
     }
 
-    if storage.encrypt_db || encrypted_header(&storage.db_path)? {
+    if storage.encrypt_db == Some(true) || encrypted_header(&storage.db_path)? {
         let mut keys = MasterKeyResolver::from_process();
         let key = keys.resolve_existing().map_err(|error| error.to_string())?;
         set_master_key(*key.as_bytes());

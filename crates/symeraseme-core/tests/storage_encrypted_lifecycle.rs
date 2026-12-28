@@ -219,7 +219,7 @@ fn open_configured_rejects_whitespace_only_temp_dir() {
     let _guard = TEST_LOCK.lock().unwrap();
     let dir = tempdir().unwrap();
     for tmp_dir in [Path::new(" \t\n"), Path::new("relative-tmp")] {
-        let error = open_configured(dir.path().join("configured.db"), Some(tmp_dir), false)
+        let error = open_configured(dir.path().join("configured.db"), Some(tmp_dir), Some(false))
             .expect_err("invalid temp directory must be rejected");
         assert!(matches!(error, EncryptedStoreError::InvalidPath(_)));
 
@@ -234,9 +234,29 @@ fn plain_open_without_temp_dir_does_not_resolve_encrypted_temp_root() {
     let _guard = TEST_LOCK.lock().unwrap();
     let dir = tempdir().unwrap();
     let path = dir.path().join("plain.db");
-    let store = open_configured(&path, None, false).expect("plain open without temp root");
+    let store = open_configured(&path, None, Some(false)).expect("plain open without temp root");
     assert_eq!(store.path(), path);
     store.close().expect("close plain store");
+}
+
+#[test]
+fn an_open_without_a_requested_mode_keeps_the_mode() {
+    let _guard = TEST_LOCK.lock().unwrap();
+    set_master_key(KEY);
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("events.db");
+    let tmp = dir.path().join("tmp");
+    let encrypted_after = |mode| {
+        let store = open_configured(&path, Some(&tmp), mode).expect("open");
+        store.close().expect("close");
+        fs::read(&path).unwrap().starts_with(b"SYMERASEME_ENC")
+    };
+    assert!(!encrypted_after(None), "a new database is plain");
+    assert!(!encrypted_after(None));
+    assert!(encrypted_after(Some(true)));
+    assert!(encrypted_after(None), "nobody asked to decrypt it");
+    assert!(!encrypted_after(Some(false)));
+    clear_master_key();
 }
 
 #[cfg(unix)]
@@ -247,7 +267,7 @@ fn plain_open_does_not_chmod_an_existing_canonical_parent() {
     fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();
     let path = dir.path().join("plain-parent.db");
 
-    let store = open_configured(&path, None, false).expect("plain open");
+    let store = open_configured(&path, None, Some(false)).expect("plain open");
     store.close().expect("close plain store");
 
     assert_eq!(

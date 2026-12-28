@@ -214,7 +214,8 @@ Encrypted-file detection: file begins with the V1 header **or** `V2/V3
 magic + salt` prefix. Decrypted copies live below the current user's cache
 directory in `symeraseme/database/`, with 0700 directories and 0600 files
 (POSIX modes on macOS and Linux).
-`SYMERASEME_ENCRYPT_DB` unset/`0` → plain SQLite file.
+`SYMERASEME_ENCRYPT_DB=0` → plain SQLite file. Unset → a new database is a plain
+SQLite file, an existing one keeps its mode.
 
 Close lifecycle and failure semantics:
 - Production stores opened through configured storage hold the sibling database

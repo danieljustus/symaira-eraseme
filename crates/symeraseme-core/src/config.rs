@@ -17,6 +17,7 @@ const DEFAULT_PORT: i32 = 8000;
 const CONFIG_DIR: &str = "symeraseme";
 const CONFIG_FILE: &str = "config.toml";
 const PROJECT_FILE: &str = ".symeraseme.toml";
+const PROJECT_CONSENT: &str = "SYMERASEME_PROJECT_CONFIG";
 const DATABASE_FILE: &str = "symeraseme.db";
 
 /// Inputs used by [`load`] and [`resolve_storage`].
@@ -48,6 +49,9 @@ pub struct Config {
     pub data_dir: String,
     pub db_dir: String,
     pub encrypt_db: bool,
+    /// Whether a file or variable set `encrypt_db`; the default decides nothing.
+    #[serde(skip)]
+    pub encrypt_db_set: bool,
     pub port: i32,
     pub allow_remote: bool,
 }
@@ -76,7 +80,8 @@ pub struct Storage {
     pub db_dir: PathBuf,
     pub db_path: PathBuf,
     pub temp_dir: PathBuf,
-    pub encrypt_db: bool,
+    /// The explicit setting. Without one a database keeps the mode it has.
+    pub encrypt_db: Option<bool>,
 }
 
 /// A configuration failure with an optional supported-field classification.
@@ -139,12 +144,14 @@ pub fn defaults() -> Config {
         data_dir: DEFAULT_DATA_DIR.to_owned(),
         db_dir: String::new(),
         encrypt_db: false,
+        encrypt_db_set: false,
         port: DEFAULT_PORT,
         allow_remote: false,
     }
 }
 
 /// Loads configuration in the order defaults, global file, project file, env.
+/// The project file counts only with consent, see [`skipped_project_file`].
 pub fn load(context: &ConfigContext) -> Result<Config, ConfigError> {
     validate_context(context)?;
     let mut config = defaults();
@@ -152,12 +159,41 @@ pub fn load(context: &ConfigContext) -> Result<Config, ConfigError> {
     let global_path = global_config_path(context);
     merge_file(&mut config, &global_path, "global")?;
 
-    let project_path = context.current_dir.join(PROJECT_FILE);
-    merge_file(&mut config, &project_path, "project")?;
+    // The working directory may be somebody else's checkout. Its file could move
+    // the database or switch its encryption off.
+    if project_consent(context)? == Some(true) {
+        let project_path = context.current_dir.join(PROJECT_FILE);
+        merge_file(&mut config, &project_path, "project")?;
+    }
 
     apply_environment(&mut config, context)?;
     validate_config(&config)?;
     Ok(config)
+}
+
+/// The user's decision about the project file, `None` as long as there is none.
+fn project_consent(context: &ConfigContext) -> Result<Option<bool>, ConfigError> {
+    match context.environment.get(PROJECT_CONSENT) {
+        Some(value) if !value.is_empty() => parse_bool(&Value::String(value.clone()))
+            .map(Some)
+            .map_err(|message| ConfigError::Field {
+                scope: PROJECT_CONSENT,
+                field: "project_config",
+                message,
+            }),
+        _ => Ok(None),
+    }
+}
+
+/// The note for a project file that is skipped because nobody decided about it.
+pub fn skipped_project_file(context: &ConfigContext) -> Option<String> {
+    let skipped = matches!(project_consent(context), Ok(None))
+        && context.current_dir.join(PROJECT_FILE).exists();
+    skipped.then(|| {
+        format!(
+            "note: ignoring {PROJECT_FILE} in this directory; if it is yours, set {PROJECT_CONSENT}=true to use it"
+        )
+    })
 }
 
 /// Resolves all persistent paths and a user-scoped encrypted temp directory.
@@ -176,7 +212,7 @@ pub fn resolve_storage(context: &ConfigContext) -> Result<Storage, ConfigError> 
         data_dir,
         db_dir,
         temp_dir,
-        encrypt_db: config.encrypt_db,
+        encrypt_db: config.encrypt_db_set.then_some(config.encrypt_db),
     })
 }
 
@@ -299,6 +335,7 @@ fn apply_value(
             let parsed = parse_bool(value).map_err(|message| field_error(scope, key, message))?;
             if key == "encrypt_db" {
                 config.encrypt_db = parsed;
+                config.encrypt_db_set = true;
             } else {
                 config.allow_remote = parsed;
             }

@@ -758,12 +758,14 @@ fn validate_temp_dir(path: &Path) -> Result<(), EncryptedStoreError> {
     Ok(())
 }
 
-/// Opens the database using the requested at-rest mode.
+/// Opens the database using the requested at-rest mode. Without a request it
+/// keeps the mode it has: the daily job and the app may lack the variable that
+/// switched the encryption on. A new database is then plain.
 /// Single entry point for CLI and engine callers.
 pub fn open_configured(
     path: impl AsRef<Path>,
     tmp_dir: Option<&Path>,
-    encrypt: bool,
+    encrypt: Option<bool>,
 ) -> Result<Store, EncryptedStoreError> {
     let path = path.as_ref();
     if path.as_os_str().is_empty() {
@@ -775,9 +777,11 @@ pub fn open_configured(
         validate_temp_dir(tmp_dir)?;
     }
 
-    if encrypt {
-        let default_tmp = default_encrypted_temp_dir()?;
-        let tmp = tmp_dir.unwrap_or(&default_tmp);
+    let private_tmp =
+        || tmp_dir.map_or_else(default_encrypted_temp_dir, |tmp| Ok(tmp.to_path_buf()));
+
+    if encrypt == Some(true) {
+        let tmp = private_tmp()?;
         // Check master key availability before touching anything
         if current_master_key().is_err() {
             return Err(EncryptedStoreError::MasterKeyUnavailable);
@@ -801,6 +805,12 @@ pub fn open_configured(
     };
 
     if !raw.is_empty() && is_encrypted(&raw) {
+        // Decided under the lock: another process may just have encrypted it.
+        if encrypt.is_none() {
+            let tmp = private_tmp()?;
+            ensure_private_dir(&tmp)?;
+            return open_encrypted_locked(path.to_path_buf(), tmp, lock);
+        }
         decrypt_existing(path)?;
     }
 
@@ -827,6 +837,15 @@ pub fn open_encrypted(
     ensure_private_dir(&tmp_dir)?;
 
     let lock = DbLock::lock(&enc_path, 1)?;
+    open_encrypted_locked(enc_path, tmp_dir, lock)
+}
+
+/// The part of [`open_encrypted`] that needs the lock and a private `tmp_dir`.
+fn open_encrypted_locked(
+    enc_path: PathBuf,
+    tmp_dir: PathBuf,
+    lock: DbLock,
+) -> Result<Store, EncryptedStoreError> {
     // An interrupted process cannot remove its decrypted copy. A leftover that
     // cannot be removed now must not block the store; the next open retries.
     let _ = scavenge_stale_temps(&tmp_dir);

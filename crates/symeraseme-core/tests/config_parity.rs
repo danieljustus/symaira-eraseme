@@ -539,7 +539,7 @@ fn normalized_result(root: &Path, config: &Config, storage: &Storage) -> Value {
             "db_dir": normalize_path(root, "$ROOT", &storage.db_dir),
             "db_path": normalize_path(root, "$ROOT", &storage.db_path),
             "temp_dir": normalize_path(cache_root, "$CACHE", &storage.temp_dir),
-            "encrypt_db": storage.encrypt_db,
+            "encrypt_db": storage.encrypt_db.unwrap_or(false),
         },
     })
 }
@@ -558,6 +558,12 @@ fn normalize_path(root: &Path, placeholder: &str, value: &Path) -> String {
         return format!("{placeholder}{suffix}");
     }
     value
+}
+
+/// Go read the project file without asking. The recorded cases still apply once
+/// the user consents; `foreign_working_directory.rs` covers the rest.
+fn project_file_consent() -> (String, String) {
+    ("SYMERASEME_PROJECT_CONFIG".into(), "true".into())
 }
 
 fn assert_field(error: ConfigError, field: &str) {
@@ -607,6 +613,7 @@ fn cfg_002_precedence_is_defaults_global_project_then_environment() {
         ("SYMERASEME_ENCRYPT_DB".into(), "true".into()),
         ("SYMERASEME_PORT".into(), "8123".into()),
         ("SYMERASEME_ALLOW_REMOTE".into(), "yes".into()),
+        project_file_consent(),
     ]);
     let context = tree.context(environment);
 
@@ -625,7 +632,7 @@ fn cfg_003_relative_and_tilde_paths_are_absolute_from_context() {
         tree.project().join(".symeraseme.toml"),
         "data_dir = \"~/custom/data\"\ndb_dir = \"relative-db\"\n",
     );
-    let context = tree.context(BTreeMap::new());
+    let context = tree.context(BTreeMap::from([project_file_consent()]));
 
     let storage = resolve_storage(&context).expect("path storage");
     assert_eq!(storage.data_dir, tree.home().join("custom/data"));
@@ -688,7 +695,7 @@ fn cfg_005_malformed_supported_values_are_classified_by_field() {
         "db_dir = \"   \"\n",
     );
     assert_field(
-        load(&tree.context(BTreeMap::new())).expect_err("empty path"),
+        load(&tree.context(BTreeMap::from([project_file_consent()]))).expect_err("empty path"),
         "db_dir",
     );
     tree.write(
@@ -696,7 +703,7 @@ fn cfg_005_malformed_supported_values_are_classified_by_field() {
         "db_dir = \"bad\\u0000path\"\n",
     );
     assert_field(
-        load(&tree.context(BTreeMap::new())).expect_err("NUL path"),
+        load(&tree.context(BTreeMap::from([project_file_consent()]))).expect_err("NUL path"),
         "db_dir",
     );
 
@@ -719,7 +726,7 @@ fn cfg_006_relative_xdg_falls_back_and_temp_dir_is_user_scoped() {
 
     let config = load(&context).expect("fallback config");
     let storage = resolve_storage(&context).expect("fallback storage");
-    assert!(storage.encrypt_db);
+    assert_eq!(storage.encrypt_db, Some(true));
     assert_eq!(config.port, 9000);
     assert_eq!(storage.data_dir, tree.project().join("default-global"));
     assert_eq!(

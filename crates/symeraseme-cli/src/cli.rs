@@ -14,7 +14,7 @@ use std::io::{BufRead, IsTerminal};
 use std::path::Path;
 
 use symeraseme_core::campaign;
-use symeraseme_core::config::{Config, ConfigContext};
+use symeraseme_core::config::{Config, ConfigContext, skipped_project_file};
 use symeraseme_core::deadlines::{self, RunOpts, TickAction, TickOutcome};
 use symeraseme_core::identity::{
     ConsentOptions, ConsentStore, MasterKeyResolver, Profile, ProfileError, ProfilePaths,
@@ -865,13 +865,24 @@ fn now_utc() -> OffsetDateTime {
 }
 
 /// The process environment as a [`ConfigContext`], as every command sees it.
+/// Names a skipped project file on stderr, once per process.
 fn process_context() -> ConfigContext {
+    static NOTE: std::sync::Once = std::sync::Once::new();
+
     let home = env::var_os("HOME")
         .map(std::path::PathBuf::from)
         .unwrap_or_default();
     let cwd = env::current_dir().unwrap_or_default();
     let environment = env::vars().collect::<BTreeMap<_, _>>();
-    ConfigContext::new(home, cwd, environment)
+    let context = ConfigContext::new(home, cwd, environment);
+    NOTE.call_once(|| {
+        use std::io::Write as _;
+
+        if let Some(note) = skipped_project_file(&context) {
+            let _ = writeln!(std::io::stderr(), "{note}");
+        }
+    });
+    context
 }
 
 /// Go's `dataStore()`: resolve the storage location, create the database

@@ -199,6 +199,33 @@ file with its recorded bytes or digest. Pinned by
 `a_launchd_unit_names_any_directory_correctly` in
 `crates/symeraseme-engine/src/scheduler/install.rs`.
 
+## Post-cutover contract change: the working directory decides nothing (2026-12-28)
+
+The working directory may be somebody else's checkout, and Go trusted two files
+in it.
+
+- `.symeraseme.toml` is read only with `SYMERASEME_PROJECT_CONFIG=true`. Without a
+  decision the command runs without the file and names it once on stderr; a false
+  value skips it silently, any other value is an error. Go always read it, so a
+  foreign file could move the database or switch its encryption off.
+- The host agent (`claude -p`) starts in `/` instead of the caller's directory.
+  Claude Code runs the hooks in the `.claude/settings.json` of its working
+  directory, and in this mode it does not ask first.
+- A missing `encrypt_db` no longer decrypts an encrypted database, an explicit
+  false value still does. In Go the default counted as that decision, so the
+  daily job undid an encryption that only a shell variable had switched on. The
+  mode is read under the database lock.
+
+
+The frozen Go records stay untouched: `config_parity.rs` gives the cases with a
+project file the consent. Pinned by `a_project_file_needs_consent` and
+`only_an_explicit_setting_decrypts_the_database` in
+`crates/symeraseme-cli/tests/foreign_working_directory.rs`, by
+`an_open_without_a_requested_mode_keeps_the_mode` in
+`crates/symeraseme-core/tests/storage_encrypted_lifecycle.rs` and by
+`host_agent_does_not_start_in_the_callers_directory` in
+`crates/symeraseme-core/src/llm/host_agent_tests.rs`.
+
 ## Post-cutover contract change: the first steps work without help (2026-12-28, #1484, #1485)
 
 - `symeraseme` and every command that only groups others print their help and
@@ -1502,7 +1529,7 @@ SQLite, network transcript or process behavior.
 | CLI-025 | CLI | `poll-inbox` real IMAP adapter, alias flags and errors | recorded Go CLI corpus, fake IMAP transcript | CLI process replay + transport parity | byte+transcript | all | PASS (native CI: workspace suite and doctests green on all six targets at `5b5ce7c8`, run 36467919816; unix-gated cases ran on the four Unix targets). The live CLI adapter routes into the production Rust IMAP dialer; source-bound Go cases for a refused local connection and invalid `--since` replay byte-exactly. The nine-case MCP handler and eleven-case IMAP transport corpora exercise inbox policy and wire behavior without a paid provider. |
 | CFG-001 | config | defaults | no config/env | unit + differential | semantic | all | PASS |
 | CFG-002 | config | global TOML path | isolated HOME/XDG | unit + differential | semantic | all | PASS |
-| CFG-003 | config | project `.symeraseme.toml` | isolated cwd | unit + differential | semantic | all | PASS |
+| CFG-003 | config | project `.symeraseme.toml`, only with `SYMERASEME_PROJECT_CONFIG` | isolated cwd | unit + differential | semantic | all | PASS |
 | CFG-004 | config | defaults→global→project→env precedence | conflict fixture | unit + differential | semantic | all | PASS |
 | CFG-005 | config | `SYMERASEME_DATA_DIR/DB_DIR/ENCRYPT_DB/PORT/ALLOW_REMOTE` | env matrix | unit + differential | semantic | all | PASS |
 | CFG-006 | config | missing/malformed/unknown TOML values | config corpus | negative cases | byte+exit | all | PASS |
