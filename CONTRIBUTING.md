@@ -163,7 +163,7 @@ contain its own hash and the evidence must be part of the tagged commit:
 
 ```bash
 # 1. From a clean checkout of P on main (HEAD == P, no untracked files).
-#    Needs cargo/rustc 1.100.1 and no RUSTFLAGS/RUSTC_WRAPPER in the environment.
+#    Needs cargo/rustc 1.101.0 and no RUSTFLAGS/RUSTC_WRAPPER in the environment.
 python3 scripts/record_standalone_evidence.py --tag vX.Y.Z
 
 # 2. Commit only the two evidence files as E, directly on top of P.

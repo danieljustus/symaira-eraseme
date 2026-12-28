@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  RUST_TOOLCHAIN: '1.100.1'
+  RUST_TOOLCHAIN: '1.101.0'
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: '0'
   SYMERASEME_PARITY_LIVE_GO: '0'

@@ -5,7 +5,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/danieljustus/symaira-eraseme/ci.yml?branch=main&label=CI&logo=github)](https://github.com/danieljustus/symaira-eraseme/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/danieljustus/symaira-eraseme?label=Release&logo=github)](https://github.com/danieljustus/symaira-eraseme/releases)
 [![License](https://img.shields.io/github/license/danieljustus/symaira-eraseme?label=License)](LICENSE)
-[![Rust](https://img.shields.io/badge/rust-1.100.1-orange)](https://www.rust-lang.org)
+[![Rust](https://img.shields.io/badge/rust-1.101.0-orange)](https://www.rust-lang.org)
 [![Swift](https://img.shields.io/badge/swift-6.4%2B-F05138)](https://swift.org)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/danieljustus/symaira-eraseme/badge)](https://scorecard.dev/viewer/?uri=github.com/danieljustus/symaira-eraseme)
 [![Downloads](https://img.shields.io/github/downloads/danieljustus/symaira-eraseme/total)](https://github.com/danieljustus/symaira-eraseme/releases)
@@ -247,7 +247,7 @@ providers and falls back to the deterministic template.
 
 ## Development
 
-Requirements: Rust 1.100.1 (pinned in `rust-toolchain.toml`). The Rust build,
+Requirements: Rust 1.101.0 (pinned in `rust-toolchain.toml`). The Rust build,
 test suite and frozen-observation checks do not require Go. A full Xcode
 installation is required for the macOS GUI.
 
