@@ -50,6 +50,9 @@ struct DashboardView: View {
         .onChange(of: serverManager.mcpReachable) { _, reachable in
             Task { await vm.reachabilityChanged(reachable) }
         }
+        .onChange(of: commands.refreshToken) { _, _ in
+            Task { await vm.refresh() }
+        }
         .sheet(isPresented: $showingAssets) {
             MonitoringAssetsView()
         }
@@ -78,7 +81,9 @@ struct DashboardView: View {
                         .symairaButtonStyle(.secondary)
                 }
             }
-            if card.isEnabled {
+            if let error = vm.monitoringError {
+                SymairaNotice(message: error, tone: .critical)
+            } else if card.isEnabled {
                 LazyVGrid(
                     columns: Array(repeating: GridItem(.flexible(), spacing: SymairaSpacing.medium), count: 3),
                     spacing: SymairaSpacing.medium

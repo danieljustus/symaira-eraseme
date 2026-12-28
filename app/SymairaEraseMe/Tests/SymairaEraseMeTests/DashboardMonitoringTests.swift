@@ -22,6 +22,26 @@ final class DashboardMonitoringTests: XCTestCase {
         return vm
     }
 
+    /// Monitoring needs the identity profile, the request figures do not: a
+    /// profile that cannot be read used to replace the whole page by an error.
+    func testAnUnreadableProfileHidesOnlyTheMonitoringPart() async throws {
+        let data = try dashboard(monitoring: nil)
+        let reason = MCPClientError.toolCallFailed("identity: profile corrupt")
+        let vm = DashboardViewModel { arguments in
+            if arguments["include_monitoring"] != nil { throw reason }
+            return data
+        }
+        await vm.refresh()
+        XCTAssertNotNil(vm.data)
+        XCTAssertNil(vm.errorMessage)
+        XCTAssertEqual(vm.monitoringError, reason.localizedDescription)
+
+        let offline = DashboardViewModel { _ in throw reason }
+        await offline.refresh()
+        XCTAssertEqual(offline.errorMessage, reason.localizedDescription)
+        XCTAssertNil(offline.monitoringError)
+    }
+
     func testEnabledMonitoringCardShowsCountsByKindAndLastCheck() throws {
         let vm = try viewModel(monitoring: """
         {"enabled":true,"unresolved":3,"resolved":4,

@@ -71,6 +71,8 @@ final class DashboardViewModel: ObservableObject {
     @Published var state: ViewState<DashboardData> = .idle
     /// Registry display names by broker id, loaded once for the broker cards.
     @Published private(set) var brokerNames: [String: String] = [:]
+    /// Why the monitoring part is missing although the rest was loaded.
+    @Published private(set) var monitoringError: String?
     private let loadDashboard: Loader
 
     init(loadDashboard: @escaping Loader = DashboardSource.dashboard) {
@@ -88,12 +90,18 @@ final class DashboardViewModel: ObservableObject {
 
     func refresh() async {
         state = .loading
+        monitoringError = nil
 
         do {
-            let data = try await loadDashboard(DashboardSource.monitoringArguments)
-            state = .loaded(data)
+            state = .loaded(try await loadDashboard(DashboardSource.monitoringArguments))
         } catch {
-            state = .failed(error.localizedDescription)
+            // Monitoring needs the identity profile, the request figures do not.
+            guard let data = try? await loadDashboard([:]) else {
+                state = .failed(error.localizedDescription)
+                return
+            }
+            monitoringError = error.localizedDescription
+            state = .loaded(data)
         }
     }
 
