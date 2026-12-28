@@ -2,6 +2,79 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.28.0] - 2026-12-28
+
+After the update, run `symeraseme schedule install` once if you use the daily
+job on macOS. If you use a `.symeraseme.toml`, see the second point below.
+
+### Security
+
+- With the `agent` provider, Claude Code ran the hooks in the
+  `.claude/settings.json` of the directory you were in, so somebody else's
+  checkout could run commands with your rights. It now starts outside of it
+  (GHSA-4fw6-267m-pjcx).
+- A `.symeraseme.toml` in the working directory could move the database or
+  switch its encryption off. It is now read only with
+  `SYMERASEME_PROJECT_CONFIG=true`; settings for every directory belong in
+  `~/.config/symeraseme/config.toml` (GHSA-q3hp-3xj7-gwgj).
+- An encrypted database stays encrypted until `encrypt_db` is explicitly false.
+  Every process without `SYMERASEME_ENCRYPT_DB`, such as the daily job, used to
+  decrypt it (GHSA-q3hp-3xj7-gwgj).
+- With a relative entry in `PATH`, such as `.`, a program from the working
+  directory could run in place of `symvault` or a system tool such as
+  `launchctl` or `security`. Such a match now counts as not found
+  (GHSA-4fw6-267m-pjcx).
+- On macOS the daily job wrote its log to `/tmp`, where other local accounts
+  could read the monitored email addresses. The log is now private, next to the
+  job. Delete `/tmp/com.symeraseme.tick.log` and `/tmp/com.symeraseme.tick.err`
+  after `symeraseme schedule install` (GHSA-9654-7gpc-552f).
+- Monitoring and footprint commands no longer leave a decrypted copy of an
+  encrypted database on disk, and copies of interrupted runs are removed
+  (#1487).
+- Footprint addresses must start with `https://` or `http://`. Older entries
+  with another scheme are shown as text instead of a link (#1487).
+- zbus 5.19.1 fixes RUSTSEC-2026-0724. On Linux another program on the same
+  D-Bus could make the stored key unreadable for a run (#1487).
+
+### Added
+
+- macOS app: an empty dashboard shows the first steps, and you enter your name
+  and email address in the app instead of the command line.
+- `init-profile` asks for the name and the email address when you run it in a
+  terminal (#1485).
+
+### Changed
+
+- Text output says what a command did instead of `success`: `grant` prints the
+  token, `classify-reply` the meaning of a reply, `generate-rebuttal` the
+  letter. Completing an unknown manual task is an error (#1477).
+- `init-profile` on an existing profile changes the name and the first email
+  address and keeps the rest. It used to replace the whole profile.
+- Footprint and monitoring reads are faster because they no longer copy the
+  database to disk (#1487).
+- The project builds with Rust 1.101.0.
+
+### Fixed
+
+- `poll-inbox` works with real mail servers and stores the replies. It accepted
+  only the greeting of the test server, so no broker reply ever arrived (#1476).
+- An interrupted campaign run no longer asks companies twice. Each sent mail is
+  recorded before the next one, and the run stops when that fails (#1487).
+- A refused or locked keychain is an error. It counted as a missing key, and
+  creating a profile then stored a new one in its place (#1487).
+- `symeraseme` and every command that only groups others show their help again,
+  and a run without a mail account names the missing settings (#1485).
+- The daily job on macOS also starts when the data directory has `&`, `<` or `>`
+  in its name.
+- macOS app: Execute says how many requests were sent, need a web form or
+  failed, instead of a green notice in every case (#1484).
+- macOS app: no more "Server unreachable" while the engine starts, no red tiles
+  for a count of zero, and the campaign and broker tables fit the window.
+- macOS app: a profile that cannot be read no longer hides the dashboard, and
+  the message says what to do.
+- macOS app: loading texts, filters and two settings labels are now translated
+  into German, and New Campaign opens its form from every page.
+
 ## [v0.27.0] - 2026-12-22
 
 ### Added
