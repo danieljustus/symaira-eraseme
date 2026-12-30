@@ -38,10 +38,11 @@ jobs:
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         run: &verify_release |
           set -euo pipefail
-          case "$RELEASE_TAG" in
-            v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::Invalid release tag: $RELEASE_TAG"; exit 1 ;;
-          esac
+          # The tag ends up in generated Ruby files, so nothing may follow the version.
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag"
+            exit 1
+          fi
           if [ "${DRY_RUN:-false}" != true ]; then
             if [ -z "${GH_TOKEN:-}" ]; then
               echo "::error::GITHUB_TOKEN is required to verify the release state."
