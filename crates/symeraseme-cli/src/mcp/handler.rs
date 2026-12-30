@@ -606,7 +606,13 @@ impl ContractHandler {
     fn generate_dashboard(&self, arguments: &Map<String, Value>) -> Result<Value, ToolError> {
         self.with_open_store(|store| {
             let now = self.recorded_instant()?;
-            let data = reporting::get_dashboard_data(store, "", now)
+            // The page lists brokers and campaigns, not single requests. All of
+            // them together exceed what a template may take.
+            let options = reporting::DashboardOptions {
+                include_requests: false,
+                ..reporting::DashboardOptions::full()
+            };
+            let data = reporting::get_dashboard_data_with(store, "", now, options)
                 .map_err(|error| ToolError(error.to_string()))?;
             let content =
                 reporting::generate_dashboard(&data, get_int(arguments, "auto_refresh", 0), now)
@@ -4631,6 +4637,53 @@ mod tests {
         // as JSON null, which is exactly what an empty store carries.
         assert!(result.get("campaigns").is_some(), "campaigns key present");
         assert!(result.get("requests").is_some(), "requests key present");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #1478: the exports cover several campaigns over the whole registry.
+    #[test]
+    fn html_exports_cover_several_campaigns_over_the_whole_registry() {
+        let (root, handler) = seeded_handler("exports-whole-registry");
+        let store = Store::open(root.join("data").join("symeraseme.db")).expect("store");
+        store
+            .connection()
+            .execute_batch(
+                "WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 8)
+                 INSERT INTO campaigns (id, created_at, kind)
+                     SELECT 'campaign-' || i, '2026-07-01T08:00:00+00:00', 'initial' FROM c;
+                 WITH RECURSIVE b(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM b WHERE i < 1300)
+                 INSERT INTO removal_requests
+                         (broker_id, channel, campaign_id, created_at, jurisdiction, template_id,
+                          identity_snapshot_hash)
+                     SELECT 'a-broker-with-a-long-name-' || b.i, 'email', campaigns.id,
+                            '2026-07-01T08:00:00+00:00', 'GDPR', 'gdpr-art17.en.md.j2', 'h'
+                     FROM campaigns, b;
+                 INSERT INTO request_state
+                         (request_id, current_status, sent_at, resolved_at, deadline_at,
+                          reminders_sent, escalation_level)
+                     SELECT id,
+                            CASE id % 4 WHEN 0 THEN 'CONFIRMED' WHEN 1 THEN 'REJECTED_FINAL'
+                                        ELSE 'AWAITING_RESPONSE' END,
+                            '2026-07-01T08:00:00+00:00',
+                            CASE WHEN id % 4 < 2 THEN '2026-07-03T08:00:00+00:00' END,
+                            '2026-07-31T08:00:00+00:00', 1, 0
+                     FROM removal_requests;",
+            )
+            .expect("eight campaigns");
+        drop(store);
+
+        let result = handler
+            .call("generate_dashboard", &Map::new())
+            .expect("dashboard");
+        assert_eq!(result["requests"], serde_json::json!(10_400));
+        let dashboard = result["dashboard"].as_str().expect("dashboard page");
+        assert_eq!(dashboard.matches("class=\"broker-card\"").count(), 1300);
+        let mut arguments = Map::new();
+        arguments.insert("all_campaigns".to_owned(), serde_json::json!(true));
+        let result = handler.call("generate_report", &arguments).expect("report");
+        let report = result["report"].as_str().expect("report page");
+        let note = "Showing first 100 of 1300 requests.";
+        assert_eq!(report.matches(note).count(), 8);
         let _ = fs::remove_dir_all(&root);
     }
 

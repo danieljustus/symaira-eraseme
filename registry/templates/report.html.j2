@@ -159,8 +159,8 @@ tr:last-child td { border-bottom: none; }
     </tbody>
   </table>
   </div>
-  {% if camp.requests|length > 100 %}
-  <p class="note">Showing first 100 of {{ camp.requests|length }} requests.</p>
+  {% if camp.total > 100 %}
+  <p class="note">Showing first 100 of {{ camp.total }} requests.</p>
   {% endif %}
   {% else %}
   <p class="empty">No requests in this campaign.</p>

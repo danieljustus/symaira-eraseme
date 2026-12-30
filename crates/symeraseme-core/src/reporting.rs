@@ -1232,12 +1232,23 @@ fn export_csv(data: &Value) -> String {
     out
 }
 
+const HTML_REPORT_REQUESTS: usize = 100;
+
 /// Go's `ExportHTML`: the report template over the report data.
 fn export_html(data: &Value, now: OffsetDateTime) -> Result<String, String> {
     // The HTML export is Symaira-designed and no longer byte-compatible with Go:
     // no blank-line compaction and the timeline lists its event counts.
+    // The template lists the first requests of a campaign and counts the rest.
+    // Several campaigns over the whole registry exceed the context limit.
+    let mut data = data.clone();
+    let campaigns = data.get_mut("campaigns").and_then(Value::as_array_mut);
+    for campaign in campaigns.into_iter().flatten() {
+        if let Some(requests) = campaign.get_mut("requests").and_then(Value::as_array_mut) {
+            requests.truncate(HTML_REPORT_REQUESTS);
+        }
+    }
     let context = RenderContext {
-        data: data.clone(),
+        data,
         now: FrozenDateTime::from_rfc3339(crate::timeutil::format_rfc3339_auto_si(now, false))
             .map_err(|error| error.to_string())?,
         ..RenderContext::default()
