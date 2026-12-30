@@ -123,12 +123,16 @@ release gates pass.
 
 ### macOS GUI
 
-For a published Rust-only version, download its versioned macOS DMG from
+```bash
+brew install --cask danieljustus/tap/symeraseme-app
+```
+
+Or download the versioned macOS DMG of a published Rust-only version from
 [GitHub releases](https://github.com/danieljustus/symaira-eraseme/releases).
 It bundles only the Rust CLI/MCP server. The release workflow requires Developer
 ID signing, notarization, stapling and attestation before publication. Local builds may be ad-hoc signed
 and are not equivalent to that published artifact. Historical `v0.13.0` assets
-remain unchanged. No GUI Homebrew cask is configured.
+remain unchanged.
 
 ### Migration from the pre-cutover installation
 
@@ -350,9 +354,9 @@ Tags matching `v*` trigger [.github/workflows/release.yml](.github/workflows/rel
    pushing a new tag. Published releases can no longer accept asset changes.
 6. When an immutable canary is promoted to stable after its acceptance checks,
    the Homebrew publisher downloads the exact release archives, verifies their
-   checksums, and updates `danieljustus/homebrew-tap/Formula/symeraseme.rb`.
+   checksums, and updates `Formula/symeraseme.rb` and `Casks/symeraseme-app.rb`
+   in `danieljustus/homebrew-tap` with one pull request.
 
-No GUI Homebrew cask is configured; the macOS GUI is distributed as a DMG.
 Previously published `v0.13.0` dual-backend prerelease assets remain unchanged;
 `v0.12.1` is the last Go-only stable release. The `v0.14.0` canary introduced
 the Rust-only package layout; version 0.14.1 added identity/consent safety fixes
