@@ -55,6 +55,11 @@ struct MailAccountSheet: View {
                         SymairaNotice(message: error, tone: .critical)
                     }
                 }
+                if mail.account?.comesFromEnvironment == true {
+                    Section {
+                        SymairaNotice(message: Self.environmentNote)
+                    }
+                }
                 Section {
                     Picker(L("Provider"), selection: provider) {
                         Text(L("Other Provider")).tag("")
@@ -74,7 +79,7 @@ struct MailAccountSheet: View {
                         .textContentType(.emailAddress)
                     SecureField(
                         L("Password"), text: $password,
-                        prompt: mail.account == nil ? nil : Text(L("Leave empty to keep it")))
+                        prompt: mail.account?.comesFromEnvironment == false ? Text(L("Leave empty to keep it")) : nil)
                 } footer: {
                     Text(L("The password is stored in the keychain of this Mac."))
                 }
@@ -106,6 +111,10 @@ struct MailAccountSheet: View {
             username = account.username ?? ""
             sender = account.from == account.username ? "" : account.from ?? ""
         }
+    }
+
+    static var environmentNote: String {
+        L("The SYMERASEME_SMTP environment variables are set and take precedence over a stored account.")
     }
 
     /// Follows the two fields, so a typed server shows as another provider.
@@ -182,15 +191,14 @@ struct MailAccountSection: View {
         } header: {
             Text(L("Mail Account"))
         } footer: {
-            Text(L("Requests go out from this account. The password is stored in the keychain of this Mac."))
+            Text(L("Requests go out from this account. A password entered here is stored in the keychain of this Mac."))
         }
     }
 
     @ViewBuilder
     private func details(_ account: MailAccount) -> some View {
         if account.comesFromEnvironment {
-            SymairaNotice(
-                message: L("The SYMERASEME_SMTP environment variables are set and take precedence over a stored account."))
+            SymairaNotice(message: MailAccountSheet.environmentNote)
         }
         LabeledContent(L("Server"), value: account.host ?? "")
         LabeledContent(L("Port"), value: account.port?.plainDigits ?? "")

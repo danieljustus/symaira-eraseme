@@ -4491,12 +4491,12 @@
         }
       }
     },
-    "Requests go out from this account. The password is stored in the keychain of this Mac.": {
+    "Requests go out from this account. A password entered here is stored in the keychain of this Mac.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Von diesem Konto gehen die Anfragen aus. Das Passwort liegt im Schlüsselbund dieses Macs."
+            "value": "Von diesem Konto gehen die Anfragen aus. Ein hier eingegebenes Passwort liegt im Schlüsselbund dieses Macs."
           }
         }
       }
