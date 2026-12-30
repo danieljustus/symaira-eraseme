@@ -141,8 +141,10 @@ fn verify(raw: &[u8], pin: &str, revision: &str, target: &str, family: &str) -> 
                     pinned.status.success(),
                     "retired triage producer unavailable"
                 );
-                assert_eq!(
-                    archive.stdout, pinned.stdout,
+                assert!(
+                    archive.stdout == pinned.stdout
+                        || go_source_pin::capture_comparator_override(ROOT, name, &pinned.stdout)
+                            .is_some_and(|ported| ported == archive.stdout),
                     "retired triage producer: {name}"
                 );
             } else if go_source_pin::current_tree_bound(name) {

@@ -113,6 +113,19 @@ table from the candidate commit; `scripts/import_capture_refresh.py` accepts an
 `22615ae` bytes or those bytes with the table applied. No other assertion is
 relaxed.
 
+Since 2026-12-30 the table also carries two contract changes that came after Go
+and that the frozen readers already expected. Without them a snapshot stops at
+its first comparator (run `52725150990`, candidate `17b5910b`):
+
+- #1484: `plan_execute_live_process.rs` expects the product's own text where Go
+  said that `email_sender` is required.
+- #1477: `triage_native_process.rs` expects the letter where Go printed only
+  `success`. The frozen reader still compares the whole letter.
+
+A later change of a text that a retired comparator checks needs an entry here in
+the same commit. Running the comparators once on a Mac before the tag is pushed
+shows a missing entry without hosted runners.
+
 ## Lock-binding decision (#1263)
 
 The strict whole-`Cargo.lock` binding in `go_source_pin::assert_current_matches_archive`

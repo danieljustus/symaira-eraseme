@@ -101,15 +101,16 @@ class CaptureSnapshotDerivation(unittest.TestCase):
         self.assertEqual(producers, DERIVE.retired_paths(
             ROOT, TAG, DERIVE.predecessor_candidate(ROOT, TAG)))
 
-    def test_comparator_override_table_ports_only_chrono_calls(self):
-        # #1335: the edits apply exactly `count` times to the 22615ae bytes and
-        # leave no chrono reference; the replay candidate above still locks
-        # chrono, so it carries no override.
+    def test_comparator_override_table_names_every_edit(self):
+        # #1335, #1477, #1484: the edits apply exactly `count` times to the
+        # 22615ae bytes and leave no chrono reference; the replay candidate
+        # above still locks chrono, so it carries no override.
         candidate = git('rev-parse', 'HEAD').decode().strip()
         table = DERIVE.comparator_overrides(ROOT, candidate)
         self.assertEqual(sorted(table), [
             'crates/symeraseme-cli/tests/mcp_http_headers_process.rs',
             'crates/symeraseme-cli/tests/plan_execute_live_process.rs',
+            'crates/symeraseme-cli/tests/triage_native_process.rs',
             'crates/symeraseme-core/tests/campaign_smtp.rs',
         ])
         for path, edits in table.items():
