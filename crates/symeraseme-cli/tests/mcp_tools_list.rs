@@ -50,7 +50,7 @@ fn agent_limits(recorded: &[u8]) -> Vec<u8> {
         (
             1,
             "OAuth2 access token or secret reference; resolved server-side and never returned",
-            "OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST",
+            "OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST and IMAP_PORT",
         ),
         (
             2,
@@ -60,7 +60,7 @@ fn agent_limits(recorded: &[u8]) -> Vec<u8> {
         (
             1,
             "Output directory for config files",
-            "Output directory for config files; existing files are not replaced",
+            "New directory for config files",
         ),
         (
             1,

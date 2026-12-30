@@ -18,8 +18,8 @@ schedule install` once after the update.
   agent misled by a mail could have sent a stored secret to any server. If you
   poll another server than Gmail over MCP, set `IMAP_HOST` for the MCP server.
 - Over MCP, `generate_report` and `generate_dashboard` only create new `.html`,
-  `.json` or `.csv` files, and `generate_scheduler` replaces no file and writes
-  no script for another program. An agent could have overwritten any file of
+  `.json` or `.csv` files, and `generate_scheduler` writes only into a new
+  directory and no script for another program. An agent could have overwritten any file of
   yours, also the script of the daily job. The commands are unchanged.
 
 ### Added

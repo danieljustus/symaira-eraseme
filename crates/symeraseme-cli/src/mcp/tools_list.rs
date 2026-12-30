@@ -87,14 +87,14 @@ const AGENT_LIMITS: [(&str, &str, &str); 7] = [
     (
         "poll_inbox",
         "oauth2_access_token",
-        "OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST",
+        "OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST and IMAP_PORT",
     ),
     ("generate_dashboard", "output", NEW_EXPORT),
     ("generate_report", "output", NEW_EXPORT),
     (
         "generate_scheduler",
         "output_dir",
-        "Output directory for config files; existing files are not replaced",
+        "New directory for config files",
     ),
     (
         "generate_scheduler",

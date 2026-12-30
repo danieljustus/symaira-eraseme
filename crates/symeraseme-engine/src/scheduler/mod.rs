@@ -367,7 +367,7 @@ fn working_directory() -> io::Result<PathBuf> {
 /// callers must not skip the `..`-collapsing step before validating, or a
 /// name like `"a/../../b"` slips through uncollapsed and is written one
 /// level above the intended root.
-fn lexically_clean(path: &Path) -> PathBuf {
+pub fn lexically_clean(path: &Path) -> PathBuf {
     let mut out: Vec<Component<'_>> = Vec::new();
     for component in path.components() {
         match component {

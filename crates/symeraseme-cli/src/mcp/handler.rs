@@ -624,15 +624,19 @@ impl ContractHandler {
                     )));
                 }
             }
-            for name in files.keys() {
-                let path = Path::new(&cfg.output_dir).join(name);
-                if path.symlink_metadata().is_ok() {
-                    return Err(ToolError(format!(
-                        "{} exists already: choose another output_dir",
-                        path.display()
-                    )));
-                }
+            // A new directory holds nothing that could be replaced. The writer
+            // cleans the path the same way, so `..` leads nowhere else.
+            let current = std::env::current_dir().map_err(|error| ToolError(error.to_string()))?;
+            let directory = scheduler::lexically_clean(&current.join(&cfg.output_dir));
+            if let Some(parent) = directory.parent() {
+                std::fs::create_dir_all(parent).map_err(|error| ToolError(error.to_string()))?;
             }
+            std::fs::create_dir(&directory).map_err(|error| {
+                ToolError(format!(
+                    "cannot create a new directory at {}: {error}",
+                    directory.display()
+                ))
+            })?;
         }
         let written = scheduler::write_files(&cfg.output_dir, &files)
             .map_err(|error| ToolError(error.to_string()))?;
@@ -2046,12 +2050,20 @@ fn write_generated_file(
     }
     if agent_caller {
         // Fails for every existing entry, a symlink included.
-        std::fs::File::create_new(&absolute).map_err(|error| {
-            ToolError(format!(
-                "cannot create a new file at {}: {error}",
-                absolute.display()
-            ))
-        })?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options
+            .open(&absolute)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, content))
+            .map_err(|error| {
+                ToolError(format!(
+                    "cannot create a new file at {}: {error}",
+                    absolute.display()
+                ))
+            })?;
+        return Ok(absolute.to_string_lossy().into_owned());
     }
     std::fs::write(&absolute, content).map_err(|error| ToolError(error.to_string()))?;
     #[cfg(unix)]
@@ -4904,8 +4916,20 @@ mod tests {
         }
         assert!(!root.join("schedules").exists());
         write(serde_json::json!({})).expect("a new directory");
-        let error = write(serde_json::json!({})).expect_err("existing files");
-        assert!(error.message.contains("exists already"), "{error:?}");
+        let wrapper = root.join("schedules").join("symeraseme-tick.sh");
+        fs::write(&wrapper, "in use").unwrap();
+        // The system would resolve the second path to a new directory.
+        fs::create_dir_all(root.join("other/sub")).unwrap();
+        std::os::unix::fs::symlink(root.join("other/sub"), root.join("link")).unwrap();
+        for name in ["schedules", "link/../schedules"] {
+            let output = root.join(name).to_string_lossy().into_owned();
+            let error = write(serde_json::json!({"output_dir": output})).expect_err(name);
+            assert!(
+                error.message.contains("cannot create a new directory"),
+                "{error:?}"
+            );
+        }
+        assert_eq!(fs::read_to_string(&wrapper).unwrap(), "in use");
         let _ = fs::remove_dir_all(&root);
     }
 

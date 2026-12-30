@@ -212,7 +212,7 @@ The MCP servers run with `ContractHandler::for_agents`, the command line does
 not. For an agent, `poll_inbox` refuses secret references and uses the
 configured account only with the configured server. `generate_report` and
 `generate_dashboard` create new `.html`, `.json` or `.csv` files only.
-`generate_scheduler` replaces no file and takes `symeraseme_bin`,
+`generate_scheduler` writes only into a new directory and takes `symeraseme_bin`,
 `venv_activate` and `project_dir` only with `dry_run`. Go gave an agent the same
 rights as the user. The descriptions in `tools/list` name the limits.
 

@@ -136,7 +136,7 @@ Parameters:
     - * `host` (string): IMAP server hostname
     - * `port` (integer): IMAP server port
     - * `username` (string): IMAP username (email address)
-    -   `oauth2_access_token` (string): OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST
+    -   `oauth2_access_token` (string): OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST and IMAP_PORT
     -   `oauth2_username` (string): OAuth2 username (defaults to the IMAP username)
     - * `since_days` (integer): Fetch messages from the last N days
     - * `ssl` (boolean): Use SSL/TLS connection
@@ -281,7 +281,7 @@ Required: `—`
 
 Parameters:
     -   `platform` (enum=['cron', 'launchd', 'systemd']): Target platform (auto-detected if omitted)
-    -   `output_dir` (string): Output directory for config files; existing files are not replaced
+    -   `output_dir` (string): New directory for config files
     -   `tick_hour` (integer): Hour to run tick engine
     -   `tick_minute` (integer): Minute to run tick engine
     -   `poll_hours` (string): Comma-separated hours for inbox polling
