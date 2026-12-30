@@ -163,10 +163,9 @@ symeraseme plan create --campaign named --broker acxiom-us --broker redfin-us
 symeraseme plan show --campaign initial
 symeraseme plan execute --campaign initial --dry-run
 
-# Send it from your own mail account, five requests per run
-export SYMERASEME_SMTP_HOST=smtp.example.com
-export SYMERASEME_SMTP_USER=you@example.com
-export SYMERASEME_SMTP_PASSWORD=symvault://email/smtp-password
+# Set up your own mail account once, then send, five requests per run
+symeraseme mail-account set --host smtp.example.com --username you@example.com --password-stdin
+symeraseme mail-account test
 symeraseme plan execute --campaign initial --consent "$(symeraseme grant execute)"
 
 # Sent a request by hand from your mail client? Record it so its deadline runs
@@ -190,6 +189,32 @@ symeraseme footprint scan --registrations --confirm
 
 Destructive execution requires explicit consent. Review the plan first and use
 `symeraseme grant execute --ttl 3600` for a short-lived automation token.
+
+### Mail account
+
+Requests leave from your own mail account. Set it up in the macOS app
+(Settings, Mail Account) or with `symeraseme mail-account set`. The settings are
+kept in `mail-account.toml` in the data directory, readable only by you. The
+file never holds the password:
+
+- `--password-stdin` reads one line and puts it into the OS keyring. On a
+  terminal the typed password is visible.
+- `--password-ref` stores a secret reference (`symvault://`, `vault://`,
+  `env://`, `keychain://`).
+
+Port 465 uses TLS from the first byte, every other port STARTTLS. Many
+providers require an app password. `mail-account show` prints the settings in
+use, `test` sends a mail to your own address and `remove` deletes the account
+and the stored password. No MCP tool can read or change the account.
+
+For servers and scripts the variables still work. While
+`SYMERASEME_SMTP_HOST` is set, they decide alone and the file is ignored:
+
+```bash
+export SYMERASEME_SMTP_HOST=smtp.example.com
+export SYMERASEME_SMTP_USER=you@example.com
+export SYMERASEME_SMTP_PASSWORD=symvault://email/smtp-password
+```
 
 Breach monitoring is off by default. `symeraseme monitor settings --enabled true`
 first prints the complete privacy notice and requires a second call with
@@ -254,8 +279,8 @@ Monitoring settings (`enabled`, `email_notifications`, `mac_notifications`,
 `symeraseme monitor settings --enabled true|false --email-notifications true|false
 --mac-notifications true|false --monthly true|false --confirm`. The optional
 HIBP key reference comes from `SYMERASEME_HIBP_KEY_REF` (a secret reference, never
-a literal key). Monitoring email delivery uses the existing `SYMERASEME_SMTP_*`
-settings and outgoing-mail consent rules. `SYMERASEME_FOOTPRINT_SUMMARY=1`
+a literal key). Monitoring email delivery uses the same mail account and
+outgoing-mail consent rules. `SYMERASEME_FOOTPRINT_SUMMARY=1`
 enables a local-provider footprint summary; it is off by default, rejects remote
 providers and falls back to the deterministic template.
 

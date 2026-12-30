@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- You can set up the mail account that sends your requests without a terminal.
+  The macOS app has a "Mail Account" section in Settings with common providers,
+  a test mail and removal, and asks for the account before the first campaign
+  is executed. The new command `symeraseme mail-account set|show|test|remove`
+  does the same. The settings are kept in `mail-account.toml` in the data
+  directory. The password goes into the OS keyring, or the file holds a secret
+  reference. While `SYMERASEME_SMTP_HOST` is set, the `SYMERASEME_SMTP_*`
+  variables still decide alone (#1494).
+
+### Fixed
+
+- A mail server on port 465 no longer hangs until the timeout. This port now
+  uses TLS from the first byte (#1494).
+
 ## [v0.28.0] - 2026-12-28
 
 After the update, run `symeraseme schedule install` once if you use the daily
