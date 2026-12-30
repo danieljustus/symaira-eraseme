@@ -926,6 +926,20 @@ fn frozen_command_surface_matches_phase_two_contract() {
                     "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
                 )],
             )
+        } else if id == "operate-poll-inbox" {
+            // Post-cutover contract change #1490: without a password the poll
+            // stops before it connects. The recorded refusal needs one.
+            let data_dir = root.join(format!("data-{id}"));
+            fs::create_dir_all(&data_dir).expect("isolated data directory");
+            run_with_data_dir(
+                &argv,
+                &home,
+                &case_cwd,
+                &capture,
+                index,
+                &data_dir,
+                &[("IMAP_PASSWORD", "unused")],
+            )
         } else if store_backed {
             let data_dir = root.join(format!("data-{id}"));
             fs::create_dir_all(&data_dir).expect("isolated data directory");

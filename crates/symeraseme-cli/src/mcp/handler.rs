@@ -1524,6 +1524,24 @@ impl ContractHandler {
             cfg.max_messages = max;
         }
 
+        // Without an account a server only refuses the folder, in words that do
+        // not say why. An injected mailbox has no login.
+        if self.imap_dialer.is_none() {
+            let token = cfg.oauth2.as_ref();
+            if cfg.username.is_empty() && token.is_none_or(|token| token.username.is_empty()) {
+                return Err(ToolError(format!(
+                    "email: no IMAP account: set IMAP_USERNAME or pass a user name to poll {}",
+                    cfg.host
+                )));
+            }
+            if cfg.password.is_empty() && token.is_none() {
+                return Err(ToolError(format!(
+                    "email: no IMAP password for {} at {}: set IMAP_PASSWORD (a symvault:// or keychain:// reference works)",
+                    cfg.username, cfg.host
+                )));
+            }
+        }
+
         // 6. Folder parsing (array / JSON-string / comma-string, default cfg.Folder or INBOX).
         let mut folders = Vec::new();
         if let Some(f_val) = arguments.get("folders") {
@@ -4957,6 +4975,39 @@ mod tests {
             "{message}"
         );
         assert!(message.contains("[unmatched]"), "{message}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #1490: a poll without an account stops before it connects and names
+    /// what is missing. Port 1 refuses a connection that is tried anyway.
+    #[test]
+    fn poll_inbox_without_an_account_says_what_is_missing() {
+        let (root, handler) = seeded_handler("poll-no-account");
+        let mut pairs = vec![
+            ("host", serde_json::json!("127.0.0.1")),
+            ("port", serde_json::json!(1)),
+        ];
+        let error = handler
+            .call_go_map("poll_inbox", &poll_arguments(pairs.clone()))
+            .expect_err("no user name");
+        assert_eq!(
+            error.message,
+            "email: no IMAP account: set IMAP_USERNAME or pass a user name to poll 127.0.0.1"
+        );
+        pairs.push(("username", serde_json::json!("user@example.invalid")));
+        let error = handler
+            .call_go_map("poll_inbox", &poll_arguments(pairs.clone()))
+            .expect_err("no password");
+        assert_eq!(
+            error.message,
+            "email: no IMAP password for user@example.invalid at 127.0.0.1: \
+             set IMAP_PASSWORD (a symvault:// or keychain:// reference works)"
+        );
+        pairs.push(("oauth2_access_token", serde_json::json!("literal-token")));
+        let error = handler
+            .call_go_map("poll_inbox", &poll_arguments(pairs))
+            .expect_err("a token needs no password, but nothing listens here");
+        assert!(error.message.contains("dial tcp"), "{}", error.message);
         let _ = fs::remove_dir_all(&root);
     }
 

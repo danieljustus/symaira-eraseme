@@ -119,6 +119,8 @@ fn stdio_poll_inbox_default_dialer_reaches_local_starttls() {
         .env("XDG_STATE_HOME", home.join("state"))
         .env("XDG_CACHE_HOME", home.join("cache"))
         .env("SYMERASEME_DATA_DIR", &data)
+        // Without one the poll stops before it connects.
+        .env("IMAP_PASSWORD", "unused")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
