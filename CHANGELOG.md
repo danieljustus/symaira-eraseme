@@ -23,8 +23,8 @@ All notable changes to this project are documented in this file.
   errors no longer count as "no account" but as `unknown` (#1481).
 - `poll-inbox` without a user name or password now says which setting is missing
   instead of passing on an unclear answer of the server (#1490).
-- The Homebrew cask of the macOS app follows every release again. It had stayed
-  at 0.23.0 (#1491).
+- Every release now updates the Homebrew cask of the macOS app. That was done by
+  hand before, and the cask stayed at 0.23.0 for several releases (#1491).
 - The documentation called the footprint summary local with the `agent`
   provider too. Claude Code sends the redacted figures to its model provider
   (#1493).
