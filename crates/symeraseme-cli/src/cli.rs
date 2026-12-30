@@ -1,6 +1,7 @@
 //! Clap-compatible command surface, Cobra-compatible help, and handlers.
 
 mod footprint;
+mod mail_account;
 mod monitor;
 
 use crate::command_surface::{self, CommandSpec, FlagSpec};
@@ -72,7 +73,7 @@ impl<E: std::fmt::Display> From<E> for Outcome {
 /// and Cobra format help and parse errors differently.
 pub fn clap_surface() -> clap::Command {
     let specs = command_surface::all();
-    debug_assert_eq!(crate::commands::all_groups().len(), 33);
+    debug_assert_eq!(crate::commands::all_groups().len(), 34);
     build_command(&specs, &[])
 }
 
@@ -570,6 +571,10 @@ fn dispatch(parsed: &Parsed) -> Answer {
         "render-template" => render_template(parsed),
         "init-profile" => init_profile_command(parsed),
         "show-profile" => show_profile_command(parsed),
+        "mail-account set" => mail_account::set(parsed),
+        "mail-account show" => mail_account::show(parsed),
+        "mail-account test" => mail_account::test(parsed),
+        "mail-account remove" => mail_account::remove(parsed),
         "serve" | "mcp" => {
             // Go prints the banner of the deprecated name and then serves.
             let notice = (path == "serve").then(|| {
@@ -2537,10 +2542,11 @@ mod tests {
     fn actual_clap_tree_matches_frozen_inventory() {
         let command = clap_surface();
         // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297),
-        // `manual-tasks send` (#1375), `requests record-sent` (#1392) and the
-        // opt-in `footprint scan` (#1460).
-        assert_eq!(count_commands(&command), 51 + 4 + 29);
-        assert_eq!(command.get_subcommands().count(), 33);
+        // `manual-tasks send` (#1375), `requests record-sent` (#1392), the
+        // opt-in `footprint scan` (#1460) and `mail-account` with its four
+        // subcommands (#1494).
+        assert_eq!(count_commands(&command), 51 + 4 + 29 + 5);
+        assert_eq!(command.get_subcommands().count(), 34);
         let serve = command
             .get_subcommands()
             .find(|child| child.get_name() == "serve")

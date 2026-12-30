@@ -199,7 +199,7 @@ fn monitor_footprint_tools() -> Vec<Value> {
 fn manual_tasks_send_tool() -> Value {
     serde_json::json!({
         "name": "manual_tasks_send",
-        "description": "Send the reminder of a pending reminder_due task by email as a reply to the original request, then complete the task. Needs SYMERASEME_SMTP_* and, unless dry_run, a consent token from grant execute.",
+        "description": "Send the reminder of a pending reminder_due task by email as a reply to the original request, then complete the task. Needs a mail account (symeraseme mail-account) or SYMERASEME_SMTP_* and, unless dry_run, a consent token from grant execute.",
         "inputSchema": {
             "type": "object",
             "properties": {
