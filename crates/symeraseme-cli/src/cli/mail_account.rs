@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use serde_json::json;
 use symeraseme_core::email::account::{self, AccountView, PasswordInput};
 use symeraseme_core::email::config::{SMTP_HOST_ENV, SMTP_NOT_CONFIGURED, load_smtp_config};
+use symeraseme_core::email::hidden_input::HiddenInput;
 use symeraseme_core::identity::OsKeyring;
 
 use super::{
@@ -67,11 +68,13 @@ pub(super) fn set(parsed: &Parsed) -> Answer {
     })
 }
 
-/// One line of standard input, without its line ending.
+/// One line of standard input, without its line ending. A terminal does not
+/// show it.
 fn read_password() -> Result<String, String> {
     let stdin = std::io::stdin();
-    if stdin.is_terminal() {
-        eprint!("Password (shown as you type): ");
+    let hidden = stdin.is_terminal().then(HiddenInput::start).transpose()?;
+    if hidden.is_some() {
+        eprint!("Password: ");
     }
     let mut line = String::new();
     stdin

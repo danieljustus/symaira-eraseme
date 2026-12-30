@@ -12,6 +12,7 @@
 
 pub mod account;
 pub mod config;
+pub mod hidden_input;
 pub mod hwm;
 pub mod imap;
 pub mod inbox_store;

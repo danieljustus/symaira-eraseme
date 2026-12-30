@@ -101,6 +101,50 @@ fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }
 
+/// `script` gives the command a terminal. The host is refused after the
+/// password was read, so nothing reaches a keychain.
+#[test]
+fn a_password_typed_at_a_terminal_is_not_shown() {
+    let sandbox = Sandbox::new();
+    let binary = env!("CARGO_BIN_EXE_symeraseme-rust");
+    let arguments =
+        "mail-account set --host bad@host --username erika@example.test --password-stdin";
+    let mut command = Command::new("script");
+    if cfg!(target_os = "macos") {
+        command
+            .args(["-q", "/dev/null", binary])
+            .args(arguments.split(' '));
+    } else {
+        command.args(["-qec", &format!("'{binary}' {arguments}"), "/dev/null"]);
+    }
+    let mut child = command
+        .env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", sandbox.root.path().join("home"))
+        .env("SYMERASEME_DATA_DIR", sandbox.root.path().join("data"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("script");
+    let mut stdout = child.stdout.take().unwrap();
+    let mut shown = Vec::new();
+    while !shown.ends_with(b"Password: ") {
+        let mut byte = [0];
+        let read = std::io::Read::read(&mut stdout, &mut byte).unwrap();
+        assert_eq!(read, 1, "no prompt: {}", String::from_utf8_lossy(&shown));
+        shown.push(byte[0]);
+    }
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(format!("{SECRET}\n").as_bytes()).unwrap();
+    std::io::Read::read_to_end(&mut stdout, &mut shown).unwrap();
+    drop(stdin);
+    child.wait().unwrap();
+    let shown = String::from_utf8_lossy(&shown);
+    assert!(shown.contains("must be a server name"), "{shown}");
+    assert!(!shown.contains(SECRET), "the password was shown");
+}
+
 #[test]
 fn an_account_is_set_shown_and_removed() {
     let sandbox = Sandbox::new();
