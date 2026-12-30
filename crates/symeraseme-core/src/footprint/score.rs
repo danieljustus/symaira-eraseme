@@ -1,5 +1,5 @@
 //! Deterministic footprint risk score, documented factor weights and the
-//! optional redacted local-inference summary.
+//! optional model-written summary of redacted findings.
 
 use super::alerts::parse_alerts;
 use super::model::Profile;
@@ -262,7 +262,7 @@ pub fn template_summary(score: i64, level: &str, risks: &[String]) -> String {
     }
 }
 
-/// Redacted findings safe to send to a local summary model.
+/// Redacted findings, the only thing a summary model gets to see.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RedactedFindings {
     pub score: i64,
@@ -331,8 +331,9 @@ pub trait SummaryGenerator {
     fn generate(&self, prompt: &str) -> Result<String, String>;
 }
 
-/// Local-only adapter over the existing LLM provider layer. It accepts only
-/// `ollama` and `agent` (host-local CLI) and rejects remote providers.
+/// Adapter over the existing LLM provider layer. `ollama` runs the model on
+/// this machine. `agent` starts a program on this machine that sends the
+/// redacted findings to its own model provider. No other provider is accepted.
 pub struct LocalSummaryGenerator {
     provider: String,
     model: String,
@@ -346,7 +347,7 @@ impl LocalSummaryGenerator {
             .to_ascii_lowercase();
         if provider != "ollama" && provider != "agent" {
             return Err(format!(
-                "footprint summary only uses local inference (ollama or agent), got {provider:?}"
+                "footprint summary only uses ollama or agent, got {provider:?}"
             ));
         }
         let model = std::env::var("SYMERASEME_FOOTPRINT_SUMMARY_MODEL").unwrap_or_default();
@@ -377,7 +378,7 @@ impl SummaryGenerator for LocalSummaryGenerator {
             .map_err(|error| error.to_string())?;
         let trimmed = text.trim().to_owned();
         if trimmed.is_empty() {
-            return Err("local summary was empty".to_owned());
+            return Err("summary was empty".to_owned());
         }
         Ok(trimmed)
     }
@@ -425,6 +426,7 @@ pub fn score_output_with_generator(
             let generated = generated.trim().to_owned();
             if !generated.is_empty() {
                 summary = generated;
+                // Kept for readers of the JSON; `agent` may use a remote model.
                 summary_source = "local_llm";
             }
         }
@@ -439,8 +441,8 @@ pub fn score_output_with_generator(
     }
 }
 
-/// Production entry: off by default; when enabled only local inference is
-/// attempted and any failure falls back to the deterministic template.
+/// Production entry: off by default; when enabled only `ollama` or `agent` is
+/// asked and any failure falls back to the deterministic template.
 pub fn score_output_enabled(profiles: &[Profile], alerts: &[Value], enabled: bool) -> ScoreOutput {
     let generator = if enabled {
         LocalSummaryGenerator::from_env().ok()

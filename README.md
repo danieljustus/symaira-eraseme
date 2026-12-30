@@ -256,8 +256,10 @@ Monitoring settings (`enabled`, `email_notifications`, `mac_notifications`,
 HIBP key reference comes from `SYMERASEME_HIBP_KEY_REF` (a secret reference, never
 a literal key). Monitoring email delivery uses the existing `SYMERASEME_SMTP_*`
 settings and outgoing-mail consent rules. `SYMERASEME_FOOTPRINT_SUMMARY=1`
-enables a local-provider footprint summary; it is off by default, rejects remote
-providers and falls back to the deterministic template.
+lets a model word the footprint summary from redacted figures. It is off by
+default and falls back to the deterministic template. `ollama`, the default,
+runs on this machine; `agent` starts a program on this machine that sends the
+redacted figures to its own model provider. Other providers are rejected.
 
 ## Development
 
