@@ -32,6 +32,7 @@ REVISIONS = (
     'b3c3b01e94e3beec53213adc78c02dc6afae0f42',  # CoreKit v0.31.3, minor-patch group and pin-project-lite 0.2.19 native dependency refresh
     '68ea247af36d61f6356242feb6ee7590ebbfeafc',  # CoreKit v0.31.4 native dependency refresh
     '36aad37729890573e780b82590e78ced5855b9d3',  # zbus 5.19.1 RUSTSEC native dependency refresh
+    '890150305a623a952473243782b2fdc41b816e70',  # zbus 5.19.2, zvariant 5.15.2 and minor-patch native dependency refresh
 )
 REPOSITORY = 'https://github.com/danieljustus/symaira-eraseme.git'
 

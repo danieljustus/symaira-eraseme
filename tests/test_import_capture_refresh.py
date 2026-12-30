@@ -176,17 +176,29 @@ class CaptureRefreshImport(unittest.TestCase):
                                   if label == 'digest' else str(caught.exception))
 
     def test_comparator_override_digest_is_the_only_generator_change(self):
-        # #1335: a retired comparator's archived digest may move only from its
-        # 22615ae entry to the entry with the reviewed chrono edits applied.
+        # A retired comparator's archived digest may move only from its 22615ae
+        # entry, or from that of the predecessor's edits, to the entry with the
+        # reviewed edits applied.
         candidate = git('rev-parse', 'HEAD').decode().strip()
-        overrides = IMPORT.generator_overrides(ROOT, candidate)
-        self.assertEqual(IMPORT.generator_overrides(ROOT, CANDIDATE), {})
+        overrides = IMPORT.generator_overrides(ROOT, candidate, CANDIDATE)
+        self.assertEqual(IMPORT.generator_overrides(ROOT, CANDIDATE, CANDIDATE), {})
+        plan = 'crates/symeraseme-cli/tests/plan_execute_live_process.rs'
+        before = IMPORT.generator_overrides(ROOT, candidate, '29110de6')[plan][0]
+        self.assertEqual(before[0], overrides[plan][0][0])
+        self.assertNotIn(before[1], (before[0], overrides[plan][1]))
+        # A support file in use moves between the bytes of the two candidates.
+        support = 'crates/symeraseme-cli/tests/support/interrupted_read.rs'
+        data = {revision: git('cat-file', 'blob', revision + ':' + support)
+                for revision in ('29110de6', candidate)}
+        self.assertEqual(IMPORT.generator_overrides(ROOT, candidate, '29110de6')[support], (
+            ({'bytes': len(data['29110de6']), 'sha256': IMPORT.sha256(data['29110de6'])},),
+            {'bytes': len(data[candidate]), 'sha256': IMPORT.sha256(data[candidate])}))
         name = 'crates/symeraseme-core/tests/campaign_smtp.rs'
         rel = 'smtp/darwin-arm64/campaign.json'
         old_bytes = (FIXTURES / 'refresh-711fd570' / rel).read_bytes()
         old = json.loads(old_bytes)
-        retired, expected = overrides[name]
-        self.assertEqual(old['archived_generators'][name], retired)
+        accepted_before, expected = overrides[name]
+        self.assertEqual(old['archived_generators'][name], accepted_before[0])
         revision = old['source_revision']
         context = IMPORT.CheckContext(revision, revision, candidate, 0, '', overrides)
         new = json.loads(old_bytes)
@@ -195,7 +207,7 @@ class CaptureRefreshImport(unittest.TestCase):
                                                  rel, 'darwin/arm64', context, revision)
         self.assertEqual(accepted, {'comparator_override': 1})
         new['archived_generators'][name] = {'bytes': expected['bytes'], 'sha256': 'f' * 64}
-        with self.assertRaisesRegex(IMPORT.VerificationError, '#1335'):
+        with self.assertRaisesRegex(IMPORT.VerificationError, 'documented override'):
             IMPORT.validate_provenance(old_bytes, json.dumps(new).encode('utf-8'),
                                        rel, 'darwin/arm64', context, revision)
 
