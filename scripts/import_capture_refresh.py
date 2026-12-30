@@ -56,7 +56,7 @@ CATEGORIES = (
     'ephemeral SMTP ports and derived stdin bytes',
     'elapsed times',
     'Go map order in one provider list',
-    '#1335 comparator override digests of the retired chrono comparators',
+    'comparator override digests (scripts/capture_overrides.json) and candidate support files',
 )
 OVERRIDES = 'scripts/capture_overrides.json'
 CHRONO_LOCK_ENTRY = b'\nname = "chrono"\n'
@@ -184,7 +184,7 @@ class CheckContext:
         self.candidate = candidate
         self.lock_bytes = lock_bytes
         self.lock_digest = lock_digest
-        # {path: (retired entry, overridden entry)} for the #1335 comparators.
+        # {path: (accepted predecessor entries, overridden entry)}.
         self.generator_overrides = generator_overrides or {}
 
 
@@ -511,29 +511,49 @@ def candidate_lock(repo, candidate):
     return len(data), sha256(data)
 
 
-def generator_overrides(repo, candidate):
-    """Expected archived-generator entries for the #1335 comparator override.
-
-    Only a candidate whose Cargo.lock no longer has chrono carries the override;
-    each entry maps a retired comparator to its exact 22615ae entry and to the
-    entry of those bytes with the candidate's reviewed edits applied.
-    """
+def override_table(repo, candidate):
+    """The comparator edits of a candidate; one that still locks chrono has none."""
     if CHRONO_LOCK_ENTRY in git(repo, 'cat-file', '--filters', candidate + ':Cargo.lock'):
         return {}
     table = json.loads(git(repo, 'cat-file', '--filters', candidate + ':' + OVERRIDES))
     if table.get('retirement_revision') != RETIREMENT:
         raise VerificationError(OVERRIDES + ': retirement revision mismatch')
-    expected = {}
-    for path, edits in table['comparators'].items():
-        data = git(repo, 'cat-file', 'blob', RETIREMENT + ':' + path)
-        retired = {'bytes': len(data), 'sha256': sha256(data)}
-        for edit in edits:
-            old, new = edit['old'].encode('utf-8'), edit['new'].encode('utf-8')
-            if data.count(old) != edit['count']:
-                raise VerificationError(OVERRIDES + ': edit count mismatch in ' + path)
-            data = data.replace(old, new)
-        expected[path] = (retired, {'bytes': len(data), 'sha256': sha256(data)})
-    return expected
+    return table['comparators']
+
+
+def ported_entry(repo, path, edits):
+    """The archive entry of the 22615ae bytes with exactly these edits applied."""
+    data = git(repo, 'cat-file', 'blob', RETIREMENT + ':' + path)
+    for edit in edits:
+        old, new = edit['old'].encode('utf-8'), edit['new'].encode('utf-8')
+        if data.count(old) != edit['count']:
+            raise VerificationError(OVERRIDES + ': edit count mismatch in ' + path)
+        data = data.replace(old, new)
+    return {'bytes': len(data), 'sha256': sha256(data)}
+
+
+def generator_overrides(repo, candidate, predecessor):
+    """The archived-generator entries that may differ from the predecessor.
+
+    A test support file that is still in use may move only from the bytes of the
+    predecessor's candidate to those of this candidate. Each retired comparator
+    of the candidate's table may move only from its 22615ae entry, or from the
+    entry with the edits of the predecessor's own candidate, to the entry with
+    the candidate's reviewed edits.
+    """
+    def entry(revision, path):
+        data = git(repo, 'cat-file', 'blob', revision + ':' + path)
+        return {'bytes': len(data), 'sha256': sha256(data)}
+
+    support = git(repo, 'diff', '--name-only', '--diff-filter=M', predecessor, candidate, '--',
+                  'crates/*/tests/support/*.rs').decode('utf-8').splitlines()
+    allowed = {path: ((entry(predecessor, path),), entry(candidate, path)) for path in support}
+    before = override_table(repo, predecessor)
+    for path, edits in override_table(repo, candidate).items():
+        allowed[path] = ((ported_entry(repo, path, []),
+                          ported_entry(repo, path, before.get(path, []))),
+                         ported_entry(repo, path, edits))
+    return allowed
 
 
 def validate_provenance(old_bytes, new_bytes, rel, target, context, snapshot):
@@ -563,9 +583,9 @@ def validate_provenance(old_bytes, new_bytes, rel, target, context, snapshot):
         if generator == 'Cargo.lock':
             continue
         if generator in context.generator_overrides and entry != current:
-            retired, expected = context.generator_overrides[generator]
-            if entry not in (retired, expected) or current != expected:
-                raise VerificationError('archived generator is not the documented #1335 '
+            accepted_before, expected = context.generator_overrides[generator]
+            if entry not in accepted_before or current != expected:
+                raise VerificationError('archived generator is not the documented '
                                         'override: ' + rel + '/archived_generators/' + generator)
             old = json.loads(json.dumps(old))
             old['archived_generators'][generator] = current
@@ -665,7 +685,8 @@ def import_refresh(repo, artifacts_dir, digests_path, run_id, candidate,
     predecessor_snapshot = predecessor_snapshot.pop()
     lock_bytes, lock_digest = candidate_lock(repo, candidate)
     context = CheckContext(snapshot or '', predecessor_snapshot, candidate,
-                           lock_bytes, lock_digest, generator_overrides(repo, candidate))
+                           lock_bytes, lock_digest,
+                           generator_overrides(repo, candidate, predecessor_refresh))
     snapshot_holder = [snapshot]
     records = {}
     artifacts_report = []

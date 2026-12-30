@@ -6,10 +6,13 @@
 //! measure the same code, and [`load_imap_config_with_options`] is the
 //! process-environment wrapper production uses.
 
+use crate::config::ConfigContext;
+use crate::email::account::{self, account_path, read_account};
 use crate::email::smtp::SmtpConfig;
 use crate::email::types::{ImapConfig, OAuth2Token};
-use crate::identity::{OsSecretBackend, SecretResolver};
+use crate::identity::{KeyringBackend, OsKeyring, OsSecretBackend, SecretResolver};
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::time::Duration;
 
 /// Explicit transport overrides. An OAuth2 override is resolved before any
@@ -21,10 +24,12 @@ pub struct ImapConfigOptions {
 }
 
 /// Why nothing can be sent when [`load_smtp_config`] finds no host.
-pub const SMTP_NOT_CONFIGURED: &str = "SMTP is not configured: set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
+pub const SMTP_NOT_CONFIGURED: &str = "SMTP is not configured: run 'symeraseme mail-account set' or enter the mail account in the app's Settings, or set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
 
-const PASSWORD_ENV: &str = "IMAP_PASSWORD";
-const OAUTH2_ENV: &str = "IMAP_OAUTH2_ACCESS_TOKEN";
+pub const PASSWORD_ENV: &str = "IMAP_PASSWORD";
+pub const OAUTH2_ENV: &str = "IMAP_OAUTH2_ACCESS_TOKEN";
+pub const DEFAULT_IMAP_HOST: &str = "imap.gmail.com";
+pub const DEFAULT_IMAP_PORT: i64 = 993;
 
 /// Reads the process environment. Prefer [`load_imap_config_with`] where the
 /// environment is already known.
@@ -40,7 +45,7 @@ pub fn load_imap_config_with(
     options: ImapConfigOptions,
     environment: &BTreeMap<String, String>,
 ) -> Result<ImapConfig, String> {
-    let port = env_port("IMAP_PORT", 993, environment)?;
+    let port = env_port("IMAP_PORT", DEFAULT_IMAP_PORT, environment)?;
     let username = env_value("IMAP_USERNAME", environment).unwrap_or_default();
     let mut oauth_username = env_value("IMAP_OAUTH2_USERNAME", environment).unwrap_or_default();
     if oauth_username.is_empty() {
@@ -79,7 +84,7 @@ pub fn load_imap_config_with(
     }
 
     Ok(ImapConfig {
-        host: env_default("IMAP_HOST", "imap.gmail.com", environment),
+        host: env_default("IMAP_HOST", DEFAULT_IMAP_HOST, environment),
         port,
         username,
         password,
@@ -104,13 +109,43 @@ pub const SMTP_PASSWORD_ENV: &str = "SYMERASEME_SMTP_PASSWORD";
 pub const SMTP_FROM_ENV: &str = "SYMERASEME_SMTP_FROM";
 pub const SMTP_TLS_ENV: &str = "SYMERASEME_SMTP_TLS";
 
-/// The process-environment wrapper of [`load_smtp_config_with`].
+/// The sender that this process uses, see [`load_smtp_config_for`]. It is read
+/// on every call, so a running server sees a changed mail account.
 pub fn load_smtp_config() -> Result<Option<SmtpConfig>, String> {
-    load_smtp_config_with(&process_environment())
+    let environment = process_environment();
+    let home = environment.get("HOME").cloned().unwrap_or_default();
+    let current = std::env::current_dir().unwrap_or_default();
+    load_smtp_config_for(&ConfigContext::new(home, current, environment))
 }
 
-/// Reads the SMTP sender from `SYMERASEME_SMTP_*`. Sending is opt-in: without
-/// a host the result is `Ok(None)` and nothing can be sent. The password may be
+/// [`load_smtp_config_from`] with the account of the context's data directory
+/// and the OS keyring.
+pub fn load_smtp_config_for(context: &ConfigContext) -> Result<Option<SmtpConfig>, String> {
+    // The variables decide alone, so a broken data directory cannot matter.
+    if !env_default(SMTP_HOST_ENV, "", &context.environment).is_empty() {
+        return load_smtp_config_with(&context.environment);
+    }
+    load_smtp_config_from(&context.environment, &account_path(context)?, &OsKeyring)
+}
+
+/// With `SYMERASEME_SMTP_HOST` set, the variables decide alone. Otherwise the
+/// account file at `account_file` decides alone, and without one the result is
+/// `Ok(None)`. Parts of the two sources are never mixed.
+pub fn load_smtp_config_from(
+    environment: &BTreeMap<String, String>,
+    account_file: &Path,
+    keyring: &dyn KeyringBackend,
+) -> Result<Option<SmtpConfig>, String> {
+    if !env_default(SMTP_HOST_ENV, "", environment).is_empty() {
+        return load_smtp_config_with(environment);
+    }
+    read_account(account_file)?
+        .map(|account| account::smtp_config(account, environment, keyring))
+        .transpose()
+}
+
+/// Reads the SMTP sender from `SYMERASEME_SMTP_*` alone. Sending is opt-in:
+/// without a host the result is `Ok(None)` and nothing can be sent. The password may be
 /// a secret reference (`symvault://`, `keychain://`, `env://`); it is resolved
 /// here and never logged. STARTTLS is on unless `SYMERASEME_SMTP_TLS` turns it
 /// off, and the transport refuses to authenticate in clear text to a remote

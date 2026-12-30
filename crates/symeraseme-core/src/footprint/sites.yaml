@@ -10,8 +10,8 @@ sites:
   - id: github
     platform: github
     category: technology
-    profile_url: https://www.github.com/{username}
-    check_url: https://www.github.com/{username}
+    profile_url: https://github.com/{username}
+    check_url: https://github.com/{username}
     statuses: [200]
     timeout_ms: 8000
   - id: codeberg

@@ -120,12 +120,12 @@ pub fn assert_retired_generator_matches_archive(root: &str, name: &str, archived
     );
 }
 
-/// The #1335 comparator override: once chrono has left `Cargo.lock`, a capture
-/// snapshot ports only the chrono calls of three retired comparators to `time`.
-/// Returns the pinned bytes with exactly the reviewed edits of
+/// The comparator override of a capture snapshot: the chrono calls ported to
+/// `time` (#1335) and the two places where the product says more than Go did
+/// (#1477, #1484). Returns the pinned bytes with exactly the reviewed edits of
 /// `scripts/capture_overrides.json` applied, or `None` for any other file.
 #[allow(dead_code)]
-fn capture_comparator_override(root: &str, name: &str, pinned: &[u8]) -> Option<Vec<u8>> {
+pub fn capture_comparator_override(root: &str, name: &str, pinned: &[u8]) -> Option<Vec<u8>> {
     let table = std::fs::read(Path::new(root).join("scripts/capture_overrides.json")).ok()?;
     let table: serde_json::Value =
         serde_json::from_slice(&table).expect("capture override table is JSON");

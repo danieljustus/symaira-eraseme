@@ -9,7 +9,7 @@ use std::net::TcpListener;
 use std::thread;
 use std::time::{Duration, Instant};
 use symeraseme_core::email::OAuth2Token;
-use symeraseme_core::email::smtp::{NetSmtpTransport, SmtpConfig, SmtpTransport};
+use symeraseme_core::email::smtp::{NetSmtpTransport, SmtpConfig, SmtpStage, SmtpTransport};
 
 #[path = "support/frozen_smtp.rs"]
 mod frozen_smtp;
@@ -416,6 +416,119 @@ fn live_go_smtp_envelope_auth_dot_framing_and_failures_match() {
             );
         } else {
             eprintln!("real Go/Rust SMTP case {case}: exact transaction, result and error matched");
+        }
+    }
+}
+
+/// Port 465 speaks TLS from the first byte. The port is injected, so no test
+/// has to serve 465 itself.
+#[test]
+fn the_implicit_tls_port_handshakes_before_the_greeting() {
+    use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+    use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+    use rustls::{ClientConfig, RootCertStore, ServerConfig, ServerConnection, StreamOwned};
+    use std::sync::Arc;
+
+    let root_key = KeyPair::generate().unwrap();
+    let mut params = CertificateParams::new(Vec::<String>::new()).unwrap();
+    params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    let root = params.self_signed(&root_key).unwrap();
+    let issuer = Issuer::from_params(&params, &root_key);
+    let key = KeyPair::generate().unwrap();
+    let cert = CertificateParams::new(vec!["127.0.0.1".into()])
+        .unwrap()
+        .signed_by(&key, &issuer)
+        .unwrap();
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let server_config = Arc::new(
+        ServerConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![CertificateDer::from(cert.der().to_vec())],
+                PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der())),
+            )
+            .unwrap(),
+    );
+    let mut roots = RootCertStore::empty();
+    roots
+        .add(CertificateDer::from(root.der().to_vec()))
+        .unwrap();
+    let trusted = Arc::new(
+        ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(roots)
+            .with_no_client_auth(),
+    );
+    let untrusted = Arc::new(
+        ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_root_certificates(RootCertStore::empty())
+            .with_no_client_auth(),
+    );
+
+    for (client, accepted) in [(trusted, true), (untrusted, false)] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server_config = server_config.clone();
+        let peer = thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut tls = BufReader::new(StreamOwned::new(
+                ServerConnection::new(server_config).unwrap(),
+                socket,
+            ));
+            // Writing the greeting runs the handshake.
+            if tls.get_mut().write_all(b"220 ready\r\n").is_err() {
+                return Vec::new();
+            }
+            let mut seen = Vec::new();
+            for reply in [
+                "250-localhost\r\n250 AUTH PLAIN",
+                "235 authenticated",
+                "250 ok",
+                "250 ok",
+                "354 data",
+            ] {
+                seen.push(line(&mut tls));
+                tls.get_mut()
+                    .write_all(format!("{reply}\r\n").as_bytes())
+                    .unwrap();
+            }
+            while line(&mut tls) != ".\r\n" {}
+            tls.get_mut().write_all(b"250 stored\r\n").unwrap();
+            seen.push(line(&mut tls));
+            tls.get_mut().write_all(b"221 closing\r\n").unwrap();
+            seen
+        });
+        let config = SmtpConfig {
+            host: "127.0.0.1".into(),
+            port: i64::from(port),
+            username: "synthetic-user".into(),
+            password: "synthetic-password".into(),
+            from: "sender@example.invalid".into(),
+            timeout: Duration::from_secs(5),
+            ..SmtpConfig::default()
+        };
+        let result = NetSmtpTransport::new(config)
+            .with_implicit_tls_port(i64::from(port))
+            .with_tls_config(client)
+            .send_reporting_stage(Some(&["to@example.invalid".into()]), b"synthetic body\n");
+        let seen = peer.join().unwrap();
+        if accepted {
+            result.unwrap();
+            assert_eq!(seen[0], "EHLO localhost\r\n");
+            assert!(seen.iter().all(|line| !line.starts_with("STARTTLS")));
+            assert_eq!(seen.last().unwrap(), "QUIT\r\n");
+        } else {
+            let (stage, error) = result.unwrap_err();
+            assert_eq!(stage, SmtpStage::Tls, "{error}");
+            assert!(seen.is_empty());
         }
     }
 }

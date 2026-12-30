@@ -161,7 +161,7 @@ class HomebrewReleaseWorkflow(unittest.TestCase):
         self.assertIn("persist-credentials: false", checkout_step)
         self.assertNotIn("secrets.HOMEBREW_TAP_GITHUB_TOKEN", checkout_step)
 
-        publish_marker = "      - name: Publish updated Formula\n"
+        publish_marker = "      - name: Publish updated Formula and Cask\n"
         publish_start = self.workflow.index(publish_marker)
         publish_end = self.workflow.find("\n      - name:", publish_start + len(publish_marker))
         publish_step = self.workflow[publish_start:publish_end]
@@ -194,7 +194,7 @@ class HomebrewReleaseWorkflow(unittest.TestCase):
         subprocess.run(["git", "init", "--quiet", "tap"], cwd=self.root, env=env,
                        check=True, capture_output=True, timeout=5)
         render = self.workflow.split("      - name: Render and validate Formula\n", 1)[1]
-        render = render.split("      - name: Retain the rendered Formula\n", 1)[0]
+        render = render.split("      - name: Update and validate the app Cask\n", 1)[0]
         shell = render.split("        run: |\n", 1)[1]
         script = "\n".join(line[10:] if line else "" for line in shell.splitlines())
         result = subprocess.run(["bash", "-c", script], cwd=self.root, env=env,
@@ -214,6 +214,47 @@ class HomebrewReleaseWorkflow(unittest.TestCase):
         self.assertIn("brew info --json=v2 --formula local/symeraseme-check/symeraseme", install)
         self.assertIn(".formulae[0].versions.stable", install)
         self.assertIn('= "$version"', install)
+
+    def test_cask_gets_version_and_digest_of_the_released_image(self):
+        # #1491: a labelled local image takes the place of the release download.
+        step = self.workflow.split("      - name: Update and validate the app Cask\n", 1)[1]
+        step = step.split("      - name: Retain the updated Cask\n", 1)[0]
+        shell = step.split("        run: |\n", 1)[1]
+        script = "\n".join(line[10:] if line else "" for line in shell.splitlines())
+        image = b"labelled fixture image\n"
+        digest = hashlib.sha256(image).hexdigest()
+        name = "Symaira-EraseMe-0.29.0-macos.dmg"
+        released = self.root / "released"
+        released.mkdir()
+        (released / name).write_bytes(image)
+        (self.root / "symeraseme-assets").mkdir()
+        cask = self.root / "tap/Casks/symeraseme-app.rb"
+        cask.parent.mkdir(parents=True)
+        template = ('cask "symeraseme-app" do\n  version "{}"\n  sha256 "{}"\n\n'
+                    '  url "https://example.invalid/v#{{version}}/x.dmg"\n  app "A.app"\nend\n')
+        tools = {"sha256sum": 'exec shasum -a 256 "$@"',
+                 "curl": 'for last; do :; done; cp "$RELEASED/$(basename "$last")" "$last"'}
+        for tool, body in tools.items():
+            (self.bin / tool).write_text("#!/bin/sh\n" + body + "\n")
+            (self.bin / tool).chmod(0o755)
+        env = {"PATH": str(self.bin) + os.pathsep + os.environ["PATH"], "HOME": str(self.root),
+               "TMPDIR": str(self.root), "RUNNER_TEMP": str(self.root), "RELEASED": str(released),
+               "RELEASE_TAG": "v0.29.0", "GITHUB_REPOSITORY": "danieljustus/symaira-eraseme"}
+        subprocess.run(["git", "init", "--quiet", "tap"], cwd=self.root, env=env,
+                       check=True, capture_output=True, timeout=5)
+        old = template.format("0.23.0", "0" * 64)
+        for listed, accepted in ((digest, True), ("f" * 64, False)):
+            with self.subTest(accepted=accepted):
+                cask.write_text(old)
+                (released / "checksums.txt").write_text(f"{listed}  {name}\n")
+                result = subprocess.run(["bash", "-c", script], cwd=self.root, env=env,
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode == 0, accepted, result.stderr)
+                self.assertEqual(cask.read_text(),
+                                 template.format("0.29.0", digest) if accepted else old)
+        install = self.workflow.split("  install-check:\n", 1)[1].split("  publish-tap:\n", 1)[0]
+        self.assertIn("brew install --cask local/symeraseme-check/symeraseme-app", install)
+        self.assertIn("CFBundleShortVersionString", install)
 
     def test_release_state_guard_runs_before_any_tap_checkout(self):
         checkout_index = self.workflow.index("      - name: Checkout Homebrew tap\n")
@@ -239,13 +280,16 @@ class HomebrewReleaseWorkflow(unittest.TestCase):
         self.assertIn("    if: ${{ !inputs.dry_run }}\n", publication)
         self.assertIn("          DRY_RUN: 'false'\n        run: *verify_release\n", publication)
         self.assertLess(publication.index("run: *verify_release"), publication.index("Checkout tap"))
-        step = publication.split("      - name: Publish updated Formula\n", 1)[1]
+        step = publication.split("      - name: Publish updated Formula and Cask\n", 1)[1]
         self.assertIn("GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}", step)
         shell = step.split("        run: |\n", 1)[1]
         script = "\n".join(line[10:] if line else "" for line in shell.splitlines())
         (self.root / "tap/Formula").mkdir(parents=True)
         (self.root / "formula").mkdir()
         (self.root / "formula/symeraseme.rb").write_text("verified fixture Formula\n")
+        (self.root / "tap/Casks").mkdir()
+        (self.root / "cask").mkdir()
+        (self.root / "cask/symeraseme-app.rb").write_text("verified fixture Cask\n")
         calls_path = self.root / "publication-calls.jsonl"
         mock = (
             "#!/usr/bin/env python3\n"
@@ -258,7 +302,8 @@ class HomebrewReleaseWorkflow(unittest.TestCase):
             "if tool == 'git':\n"
             "    if args[:2] != ['-C', 'tap']: raise SystemExit(91)\n"
             "    args = args[2:]\n"
-            "    if args == ['diff', '--quiet', '--', 'Formula/symeraseme.rb']:\n"
+            "    if args == ['diff', '--quiet', '--', 'Formula/symeraseme.rb', "
+            "'Casks/symeraseme-app.rb']:\n"
             "        raise SystemExit(0 if case == 'unchanged' else 1)\n"
             "    if args == ['rev-parse', 'HEAD']: print('a' * 40)\n"
             "    if args[:2] == ['push', 'origin']:\n"
@@ -291,6 +336,9 @@ class HomebrewReleaseWorkflow(unittest.TestCase):
                 pushes = [args for tool, args in calls if tool == "git" and args[2:4] == ["push", "origin"]]
                 creates = [args for tool, args in calls if tool == "gh" and args[:2] == ["pr", "create"]]
                 merges = [args for tool, args in calls if tool == "gh" and args[:2] == ["pr", "merge"]]
+                adds = [args[3:] for tool, args in calls if tool == "git" and args[2:3] == ["add"]]
+                self.assertEqual(adds, [] if case == "unchanged" else
+                                 [["Formula/symeraseme.rb", "Casks/symeraseme-app.rb"]])
                 self.assertEqual(pushes, [] if case == "unchanged" else
                                  [["-C", "tap", "push", "origin", "homebrew/symeraseme-v0.14.1-4242-1"]])
                 self.assertEqual(len(creates), int(case not in ("unchanged", "push-error")))

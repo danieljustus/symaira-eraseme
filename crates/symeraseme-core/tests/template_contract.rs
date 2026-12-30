@@ -459,7 +459,8 @@ fn bounded_rendering_rejects_string_aggregate_and_output_amplification() {
         .as_array_mut()
         .expect("fixture requests array");
     requests.clear();
-    let broker_id = format!("{sentinel}{}", "x".repeat(12_000));
+    // Every quote becomes the six bytes of its entity.
+    let broker_id = format!("{sentinel}{}", "\"".repeat(12_000));
     for id in 0..100 {
         requests.push(json!({
             "id": id,

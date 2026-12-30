@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 use time::{Date, Month, OffsetDateTime, PrimitiveDateTime, Time, UtcOffset};
 
 /// Reads one header block and returns its fields in order.
-fn read_header(header: &[u8]) -> Result<Vec<(String, String)>, String> {
+pub(super) fn read_header(header: &[u8]) -> Result<Vec<(String, String)>, String> {
     let text = String::from_utf8_lossy(header);
     let mut lines: Vec<&str> = Vec::new();
     for line in text.split('\n') {
@@ -63,7 +63,7 @@ fn trim_spaces(value: &str) -> &str {
     value.trim_matches(|c| c == ' ' || c == '\t')
 }
 
-fn header_value<'a>(fields: &'a [(String, String)], name: &str) -> Option<&'a str> {
+pub(super) fn header_value<'a>(fields: &'a [(String, String)], name: &str) -> Option<&'a str> {
     fields
         .iter()
         .find(|(key, _)| key.eq_ignore_ascii_case(name))
@@ -194,7 +194,7 @@ fn quoted_printable_decode(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-fn from_hex(byte: u8) -> Option<u8> {
+pub(super) fn from_hex(byte: u8) -> Option<u8> {
     match byte {
         b'0'..=b'9' => Some(byte - b'0'),
         b'A'..=b'F' => Some(byte - b'A' + 10),
@@ -304,6 +304,7 @@ pub fn parse_fetched_message(fetched: &FetchedMessage) -> Result<Message, String
             .unwrap_or_else(|| header_value(&fields, "To").unwrap_or_default().to_string()),
         date,
         body: to_valid_utf8_lossy_per_byte(&fetched.body),
+        text: crate::email::text::readable_text(&fetched.header, &fetched.body),
         // Go builds this with `append([]string(nil), fetched.Flags...)`, so an
         // empty list — and an absent one — both stay a nil slice and marshal as
         // `null`, never `[]`.

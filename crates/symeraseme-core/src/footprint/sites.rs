@@ -66,6 +66,22 @@ impl SiteDefinition {
                 .is_none_or(|marker| !response.body.contains(marker))
     }
 
+    /// What a probe answer says about the account. Only "not found" or the
+    /// site's own marker mean that it does not exist; a redirect, a block or a
+    /// server error says nothing.
+    pub fn verdict(&self, response: &HttpResponse) -> &'static str {
+        let marker = self.missing_marker.as_deref();
+        if matches!(response.status, 404 | 410)
+            || marker.is_some_and(|marker| response.body.contains(marker))
+        {
+            "miss"
+        } else if self.is_hit(response) {
+            "hit"
+        } else {
+            "unknown"
+        }
+    }
+
     fn profile_url(&self, username: &str) -> String {
         self.profile_url.replace("{username}", username)
     }
@@ -355,18 +371,15 @@ pub fn scan_with_transport(
                     let response =
                         transport.get(&site.check_url(username), headers, site.timeout_ms);
                     let result = match response {
-                        Ok(response) => {
-                            let hit = site.is_hit(&response);
-                            ScanResult {
-                                site: site.id.clone(),
-                                platform: site.platform.clone(),
-                                category: site.category.clone(),
-                                username: username.clone(),
-                                url: site.profile_url(username),
-                                status: if hit { "hit" } else { "miss" }.to_owned(),
-                                http_status: Some(response.status),
-                            }
-                        }
+                        Ok(response) => ScanResult {
+                            site: site.id.clone(),
+                            platform: site.platform.clone(),
+                            category: site.category.clone(),
+                            username: username.clone(),
+                            url: site.profile_url(username),
+                            status: site.verdict(&response).to_owned(),
+                            http_status: Some(response.status),
+                        },
                         Err(_) => ScanResult {
                             site: site.id.clone(),
                             platform: site.platform.clone(),

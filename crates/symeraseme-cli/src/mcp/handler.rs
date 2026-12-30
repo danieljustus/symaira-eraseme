@@ -32,18 +32,21 @@ use symeraseme_core::campaign;
 use symeraseme_core::config::ConfigContext;
 use symeraseme_core::confirmation;
 use symeraseme_core::email::config::{
-    ImapConfigOptions, SMTP_NOT_CONFIGURED, load_imap_config_with_options, load_smtp_config,
+    DEFAULT_IMAP_HOST, DEFAULT_IMAP_PORT, ImapConfigOptions, OAUTH2_ENV, PASSWORD_ENV,
+    SMTP_NOT_CONFIGURED, load_imap_config_with_options, load_smtp_config_for,
+    load_smtp_config_with, process_environment,
 };
 use symeraseme_core::email::hwm::HwmStore;
 use symeraseme_core::email::inbox_store::InboxStore;
 use symeraseme_core::email::service::InboxService;
 use symeraseme_core::email::session::ImapDialer;
-use symeraseme_core::email::smtp::NetSmtpTransport;
+use symeraseme_core::email::smtp::{NetSmtpTransport, SmtpConfig};
 use symeraseme_core::email::types::{MatchMethod, MatchedMessage, RemovalRequest};
 use symeraseme_core::identity::{
     ConsentError, ConsentOptions, ConsentStore, DEFAULT_TOKEN_TTL, GrantOptions, GrantOutcome,
     MASTER_KEY_ENV, MasterKeyResolver, OsKeyring, OsSecretBackend, ProfileError, ProfilePaths,
-    SYMVAULT_PASSPHRASE_ENV, SecretResolver, default_consent_directory, load_profile,
+    SYMVAULT_PASSPHRASE_ENV, SecretResolver, default_consent_directory, is_secret_reference,
+    load_profile,
 };
 use symeraseme_core::jsonorder::go_map_order;
 use symeraseme_core::llm::{self, AgentClient, CreateOptions};
@@ -263,6 +266,10 @@ pub struct ContractHandler {
     /// The injected HWM store for `poll_inbox`. Go uses
     /// `ContractHandlerOptions.HWMStore`; `None` means the event store.
     pub hwm_store: Option<std::sync::Arc<dyn HwmStore + Send + Sync>>,
+    /// An agent calls, not the user's own command line. What it asks for may
+    /// come from a mail it has read, so it gets no stored secret for a server
+    /// of its choice and replaces no file.
+    agent_caller: bool,
     #[cfg(test)]
     llm_environment: Option<HashMap<String, String>>,
 }
@@ -277,9 +284,16 @@ impl ContractHandler {
             data_dir: None,
             imap_dialer: None,
             hwm_store: None,
+            agent_caller: false,
             #[cfg(test)]
             llm_environment: None,
         }
+    }
+
+    /// The handler of an MCP server.
+    pub fn for_agents(mut self) -> Self {
+        self.agent_caller = true;
+        self
     }
 
     #[cfg(test)]
@@ -361,6 +375,17 @@ impl ContractHandler {
             pick(&[MASTER_KEY_ENV, SYMVAULT_PASSPHRASE_ENV]),
         );
         (paths, keys)
+    }
+
+    /// The sender of this handler's configuration, read on every call, so a
+    /// running server sees a changed mail account. Without a configuration only
+    /// the variables count: a test handler never reaches the user's account.
+    fn smtp_config(&self) -> Result<Option<SmtpConfig>, ToolError> {
+        match &self.config {
+            Some(context) => load_smtp_config_for(context),
+            None => load_smtp_config_with(&process_environment()),
+        }
+        .map_err(ToolError)
     }
 
     /// Opens the store the way Go's `dataStore()` does.
@@ -463,8 +488,7 @@ impl ContractHandler {
             None
         } else {
             Some(
-                load_smtp_config()
-                    .map_err(ToolError)?
+                self.smtp_config()?
                     .ok_or_else(|| ToolError(SMTP_NOT_CONFIGURED.to_owned()))?,
             )
         };
@@ -590,6 +614,30 @@ impl ContractHandler {
                 "dry_run": true,
             }));
         }
+        if self.agent_caller {
+            // A scheduler runs these files: an agent neither chooses the
+            // program they start nor replaces one that is in use.
+            for name in ["symeraseme_bin", "venv_activate", "project_dir"] {
+                if !get_str(arguments, name, "").is_empty() {
+                    return Err(ToolError(format!(
+                        "{name} is accepted only with dry_run: the user can write such files with 'symeraseme generate-scheduler'"
+                    )));
+                }
+            }
+            // A new directory holds nothing that could be replaced. The writer
+            // cleans the path the same way, so `..` leads nowhere else.
+            let current = std::env::current_dir().map_err(|error| ToolError(error.to_string()))?;
+            let directory = scheduler::lexically_clean(&current.join(&cfg.output_dir));
+            if let Some(parent) = directory.parent() {
+                std::fs::create_dir_all(parent).map_err(|error| ToolError(error.to_string()))?;
+            }
+            std::fs::create_dir(&directory).map_err(|error| {
+                ToolError(format!(
+                    "cannot create a new directory at {}: {error}",
+                    directory.display()
+                ))
+            })?;
+        }
         let written = scheduler::write_files(&cfg.output_dir, &files)
             .map_err(|error| ToolError(error.to_string()))?;
         Ok(json!({
@@ -606,7 +654,13 @@ impl ContractHandler {
     fn generate_dashboard(&self, arguments: &Map<String, Value>) -> Result<Value, ToolError> {
         self.with_open_store(|store| {
             let now = self.recorded_instant()?;
-            let data = reporting::get_dashboard_data(store, "", now)
+            // The page lists brokers and campaigns, not single requests. All of
+            // them together exceed what a template may take.
+            let options = reporting::DashboardOptions {
+                include_requests: false,
+                ..reporting::DashboardOptions::full()
+            };
+            let data = reporting::get_dashboard_data_with(store, "", now, options)
                 .map_err(|error| ToolError(error.to_string()))?;
             let content =
                 reporting::generate_dashboard(&data, get_int(arguments, "auto_refresh", 0), now)
@@ -619,7 +673,11 @@ impl ContractHandler {
                     "requests": data["total_requests"],
                 }));
             }
-            let path = write_generated_file(&get_str(arguments, "output", ""), content.as_bytes())?;
+            let path = write_generated_file(
+                &get_str(arguments, "output", ""),
+                content.as_bytes(),
+                self.agent_caller,
+            )?;
             Ok(json!({
                 "success": true,
                 "output_file": path,
@@ -653,7 +711,11 @@ impl ContractHandler {
                     "format": format,
                 }));
             }
-            let path = write_generated_file(&get_str(arguments, "output", ""), content.as_bytes())?;
+            let path = write_generated_file(
+                &get_str(arguments, "output", ""),
+                content.as_bytes(),
+                self.agent_caller,
+            )?;
             Ok(json!({
                 "success": true,
                 "output_file": path,
@@ -742,7 +804,7 @@ impl ContractHandler {
             let smtp = if dry_run {
                 None
             } else {
-                load_smtp_config().map_err(ToolError)?.map(|config| {
+                self.smtp_config()?.map(|config| {
                     let from = config.from.clone();
                     (NetSmtpTransport::new(config), from)
                 })
@@ -1434,6 +1496,9 @@ impl ContractHandler {
     /// requires the scripted-server mailbox seed (language-neutral JSON)
     /// mirrored from the Go oracle; see IMPLEMENTATION_REPORT_POLL_INBOX.md.
     fn poll_inbox(&self, arguments: &Map<String, Value>) -> Result<Value, ToolError> {
+        if self.agent_caller {
+            authorize_agent_poll(arguments, &process_environment())?;
+        }
         // 1. Load IMAP config with explicit options (matches Go LoadIMAPConfigWithOptions).
         let username_arg = get_str(arguments, "username", "");
         let oauth_username_override = get_str(arguments, "oauth2_username", "");
@@ -1516,6 +1581,24 @@ impl ContractHandler {
             && max > 0
         {
             cfg.max_messages = max;
+        }
+
+        // Without an account a server only refuses the folder, in words that do
+        // not say why. An injected mailbox has no login.
+        if self.imap_dialer.is_none() {
+            let token = cfg.oauth2.as_ref();
+            if cfg.username.is_empty() && token.is_none_or(|token| token.username.is_empty()) {
+                return Err(ToolError(format!(
+                    "email: no IMAP account: set IMAP_USERNAME or pass a user name to poll {}",
+                    cfg.host
+                )));
+            }
+            if cfg.password.is_empty() && token.is_none() {
+                return Err(ToolError(format!(
+                    "email: no IMAP password for {} at {}: set IMAP_PASSWORD (a symvault:// or keychain:// reference works)",
+                    cfg.username, cfg.host
+                )));
+            }
         }
 
         // 6. Folder parsing (array / JSON-string / comma-string, default cfg.Folder or INBOX).
@@ -1910,14 +1993,77 @@ fn redact_file(root: &Path, arguments: &Map<String, Value>) -> Result<Value, Too
     ))
 }
 
+/// An agent names the server of a poll. A stored secret is not resolved for it,
+/// and the configured account goes only to the configured server.
+fn authorize_agent_poll(
+    arguments: &Map<String, Value>,
+    environment: &BTreeMap<String, String>,
+) -> Result<(), ToolError> {
+    let token = get_str(arguments, "oauth2_access_token", "");
+    let password = get_str(arguments, "password", "");
+    if is_secret_reference(&token) || is_secret_reference(&password) {
+        return Err(ToolError(format!(
+            "email: an agent cannot use a secret reference: set {OAUTH2_ENV} or {PASSWORD_ENV} for the server"
+        )));
+    }
+    let variable = |name: &str| environment.get(name).filter(|value| !value.is_empty());
+    let configured_token = variable(OAUTH2_ENV).is_some();
+    let uses_configured = token.is_empty()
+        && (configured_token || password.is_empty() && variable(PASSWORD_ENV).is_some());
+    if !uses_configured {
+        return Ok(());
+    }
+    let host = variable("IMAP_HOST").map_or(DEFAULT_IMAP_HOST, String::as_str);
+    let port = variable("IMAP_PORT")
+        .and_then(|port| port.parse().ok())
+        .unwrap_or(DEFAULT_IMAP_PORT);
+    let asked_host = get_str(arguments, "host", host);
+    let asked_port = get_int(arguments, "port", port);
+    if (asked_host.is_empty() || asked_host.eq_ignore_ascii_case(host))
+        && (asked_port <= 0 || asked_port == port)
+    {
+        return Ok(());
+    }
+    Err(ToolError(format!(
+        "email: the configured IMAP account is used only with {host}:{port}: set IMAP_HOST and IMAP_PORT for another server"
+    )))
+}
+
 /// Go's `writeGeneratedFile`: resolve against the process working directory
 /// (`filepath.Abs`), create a missing parent, write the file with mode `0600`.
 /// Returns the absolute path, like Go.
-fn write_generated_file(path: &str, content: &[u8]) -> Result<String, ToolError> {
+fn write_generated_file(
+    path: &str,
+    content: &[u8],
+    agent_caller: bool,
+) -> Result<String, ToolError> {
     let current = std::env::current_dir().map_err(|error| ToolError(error.to_string()))?;
     let absolute = current.join(path);
+    let extension = absolute.extension().and_then(|value| value.to_str());
+    if agent_caller && !matches!(extension, Some("html" | "json" | "csv")) {
+        return Err(ToolError(
+            "output must be a file name that ends in .html, .json or .csv".to_owned(),
+        ));
+    }
     if let Some(parent) = absolute.parent() {
         std::fs::create_dir_all(parent).map_err(|error| ToolError(error.to_string()))?;
+    }
+    if agent_caller {
+        // Fails for every existing entry, a symlink included.
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        options
+            .open(&absolute)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, content))
+            .map_err(|error| {
+                ToolError(format!(
+                    "cannot create a new file at {}: {error}",
+                    absolute.display()
+                ))
+            })?;
+        return Ok(absolute.to_string_lossy().into_owned());
     }
     std::fs::write(&absolute, content).map_err(|error| ToolError(error.to_string()))?;
     #[cfg(unix)]
@@ -4204,6 +4350,7 @@ mod tests {
                 to: "to@example.invalid".to_owned(),
                 date: None,
                 body: "Body".to_owned(),
+                text: String::new(),
                 flags: None,
                 message_id: "<m@example.invalid>".to_owned(),
                 thread_id: "t1".to_owned(),
@@ -4634,6 +4781,53 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// #1478: the exports cover several campaigns over the whole registry.
+    #[test]
+    fn html_exports_cover_several_campaigns_over_the_whole_registry() {
+        let (root, handler) = seeded_handler("exports-whole-registry");
+        let store = Store::open(root.join("data").join("symeraseme.db")).expect("store");
+        store
+            .connection()
+            .execute_batch(
+                "WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 8)
+                 INSERT INTO campaigns (id, created_at, kind)
+                     SELECT 'campaign-' || i, '2026-07-01T08:00:00+00:00', 'initial' FROM c;
+                 WITH RECURSIVE b(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM b WHERE i < 1300)
+                 INSERT INTO removal_requests
+                         (broker_id, channel, campaign_id, created_at, jurisdiction, template_id,
+                          identity_snapshot_hash)
+                     SELECT 'a-broker-with-a-long-name-' || b.i, 'email', campaigns.id,
+                            '2026-07-01T08:00:00+00:00', 'GDPR', 'gdpr-art17.en.md.j2', 'h'
+                     FROM campaigns, b;
+                 INSERT INTO request_state
+                         (request_id, current_status, sent_at, resolved_at, deadline_at,
+                          reminders_sent, escalation_level)
+                     SELECT id,
+                            CASE id % 4 WHEN 0 THEN 'CONFIRMED' WHEN 1 THEN 'REJECTED_FINAL'
+                                        ELSE 'AWAITING_RESPONSE' END,
+                            '2026-07-01T08:00:00+00:00',
+                            CASE WHEN id % 4 < 2 THEN '2026-07-03T08:00:00+00:00' END,
+                            '2026-07-31T08:00:00+00:00', 1, 0
+                     FROM removal_requests;",
+            )
+            .expect("eight campaigns");
+        drop(store);
+
+        let result = handler
+            .call("generate_dashboard", &Map::new())
+            .expect("dashboard");
+        assert_eq!(result["requests"], serde_json::json!(10_400));
+        let dashboard = result["dashboard"].as_str().expect("dashboard page");
+        assert_eq!(dashboard.matches("class=\"broker-card\"").count(), 1300);
+        let mut arguments = Map::new();
+        arguments.insert("all_campaigns".to_owned(), serde_json::json!(true));
+        let result = handler.call("generate_report", &arguments).expect("report");
+        let report = result["report"].as_str().expect("report page");
+        let note = "Showing first 100 of 1300 requests.";
+        assert_eq!(report.matches(note).count(), 8);
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// With `output` the report is written with mode 0600 under a created
     /// parent, and the answer carries the absolute path and size.
     #[test]
@@ -4670,6 +4864,126 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600, "written with mode 0600");
         }
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// An agent writes new exports only: no other file type, no existing file,
+    /// not through a symlink. The command line still replaces its report.
+    #[test]
+    fn an_agent_export_never_replaces_a_file() {
+        let (root, handler) = seeded_handler("agent-export");
+        let handler = handler.for_agents();
+        let report = |name: &str| {
+            let output = root.join(name).to_string_lossy().into_owned();
+            let arguments = serde_json::json!({"output": output, "all_campaigns": true});
+            handler.call("generate_report", arguments.as_object().unwrap())
+        };
+        report("new/report.html").expect("a new file");
+        fs::write(root.join("kept.json"), "kept").unwrap();
+        std::os::unix::fs::symlink(root.join("target.html"), root.join("link.html")).unwrap();
+        for name in ["kept.json", "link.html", "new/report.html"] {
+            let error = report(name).expect_err(name);
+            assert!(
+                error.message.contains("cannot create a new file"),
+                "{name}: {error:?}"
+            );
+        }
+        for name in ["mail-account.toml", ".zshenv", "report"] {
+            let error = report(name).expect_err(name);
+            assert!(error.message.contains("ends in .html"), "{name}: {error:?}");
+            assert!(!root.join(name).exists(), "{name}");
+        }
+        assert_eq!(fs::read_to_string(root.join("kept.json")).unwrap(), "kept");
+        assert!(!root.join("target.html").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_agent_neither_chooses_the_scheduled_program_nor_replaces_a_wrapper() {
+        let (root, handler) = seeded_handler("agent-scheduler");
+        let handler = handler.for_agents();
+        let output = root.join("schedules").to_string_lossy().into_owned();
+        let write = |extra: Value| {
+            let mut arguments = serde_json::json!({"platform": "cron", "output_dir": output});
+            let arguments = arguments.as_object_mut().unwrap();
+            arguments.extend(extra.as_object().unwrap().clone());
+            handler.call("generate_scheduler", arguments)
+        };
+        for name in ["symeraseme_bin", "venv_activate", "project_dir"] {
+            let error = write(serde_json::json!({name: "/tmp/other"})).expect_err(name);
+            assert!(error.message.starts_with(name), "{error:?}");
+            write(serde_json::json!({name: "/tmp/other", "dry_run": true})).expect("preview");
+        }
+        assert!(!root.join("schedules").exists());
+        write(serde_json::json!({})).expect("a new directory");
+        let wrapper = root.join("schedules").join("symeraseme-tick.sh");
+        fs::write(&wrapper, "in use").unwrap();
+        // The system would resolve the second path to a new directory.
+        fs::create_dir_all(root.join("other/sub")).unwrap();
+        std::os::unix::fs::symlink(root.join("other/sub"), root.join("link")).unwrap();
+        for name in ["schedules", "link/../schedules"] {
+            let output = root.join(name).to_string_lossy().into_owned();
+            let error = write(serde_json::json!({"output_dir": output})).expect_err(name);
+            assert!(
+                error.message.contains("cannot create a new directory"),
+                "{error:?}"
+            );
+        }
+        assert_eq!(fs::read_to_string(&wrapper).unwrap(), "in use");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_agent_poll_gets_no_secret_for_another_server() {
+        let check = |arguments: Value, environment: &[(&str, &str)]| {
+            let environment = environment
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+                .collect();
+            super::authorize_agent_poll(arguments.as_object().unwrap(), &environment)
+                .map_err(|error| error.message)
+        };
+        let account = [
+            ("IMAP_HOST", "mail.example.test"),
+            ("IMAP_PASSWORD", "secret"),
+        ];
+        for reference in ["env://X", "symvault://x", "vault://x", "keychain://a/b"] {
+            for name in ["oauth2_access_token", "password"] {
+                let arguments = serde_json::json!({"host": "mail.example.test", name: reference});
+                let error = check(arguments, &account).expect_err(reference);
+                assert!(error.contains("secret reference"), "{error}");
+            }
+        }
+        let other = serde_json::json!({"host": "other.example.test", "port": 993});
+        let error = check(other.clone(), &account).expect_err("another host");
+        assert!(error.contains("only with mail.example.test:993"), "{error}");
+        let port = serde_json::json!({"host": "mail.example.test", "port": 1993});
+        check(port, &account).expect_err("another port");
+        check(other.clone(), &[("IMAP_PASSWORD", "secret")]).expect_err("default host");
+        check(
+            serde_json::json!({"host": "MAIL.example.test", "port": 993}),
+            &account,
+        )
+        .unwrap();
+        // Its own credential may go where it says, but a configured token
+        // would win over its password.
+        let own = serde_json::json!({"host": "other.example.test", "password": "own"});
+        check(own.clone(), &account).unwrap();
+        check(own, &[("IMAP_OAUTH2_ACCESS_TOKEN", "secret")]).expect_err("configured token");
+        // Nothing configured: the poll itself says what is missing.
+        check(other, &[]).unwrap();
+
+        let (root, handler) = poll_handler("agent-poll", false);
+        let arguments = poll_arguments(vec![
+            ("host", serde_json::json!("other.example.test")),
+            ("username", serde_json::json!("user@example.invalid")),
+            ("oauth2_access_token", serde_json::json!("env://PATH")),
+        ]);
+        let error = handler
+            .for_agents()
+            .call_go_map("poll_inbox", &arguments)
+            .expect_err("reference from an agent");
+        assert!(error.message.contains("secret reference"), "{error:?}");
         let _ = fs::remove_dir_all(&root);
     }
 
@@ -4904,6 +5218,39 @@ mod tests {
             "{message}"
         );
         assert!(message.contains("[unmatched]"), "{message}");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// #1490: a poll without an account stops before it connects and names
+    /// what is missing. Port 1 refuses a connection that is tried anyway.
+    #[test]
+    fn poll_inbox_without_an_account_says_what_is_missing() {
+        let (root, handler) = seeded_handler("poll-no-account");
+        let mut pairs = vec![
+            ("host", serde_json::json!("127.0.0.1")),
+            ("port", serde_json::json!(1)),
+        ];
+        let error = handler
+            .call_go_map("poll_inbox", &poll_arguments(pairs.clone()))
+            .expect_err("no user name");
+        assert_eq!(
+            error.message,
+            "email: no IMAP account: set IMAP_USERNAME or pass a user name to poll 127.0.0.1"
+        );
+        pairs.push(("username", serde_json::json!("user@example.invalid")));
+        let error = handler
+            .call_go_map("poll_inbox", &poll_arguments(pairs.clone()))
+            .expect_err("no password");
+        assert_eq!(
+            error.message,
+            "email: no IMAP password for user@example.invalid at 127.0.0.1: \
+             set IMAP_PASSWORD (a symvault:// or keychain:// reference works)"
+        );
+        pairs.push(("oauth2_access_token", serde_json::json!("literal-token")));
+        let error = handler
+            .call_go_map("poll_inbox", &poll_arguments(pairs))
+            .expect_err("a token needs no password, but nothing listens here");
+        assert!(error.message.contains("dial tcp"), "{}", error.message);
         let _ = fs::remove_dir_all(&root);
     }
 

@@ -82,9 +82,9 @@ symeraseme manual-tasks show 3
   symeraseme manual-tasks send 3 --consent <token>
   ```
 
-  Sending needs `SYMERASEME_SMTP_HOST`, `SYMERASEME_SMTP_USER` and
-  `SYMERASEME_SMTP_PASSWORD` (a `symvault://` reference works; see
-  `.env.example`). It is refused when the broker replied in the meantime.
+  Sending needs the user's mail account (`symeraseme mail-account set` or the
+  app's Settings) or the `SYMERASEME_SMTP_*` variables (see `.env.example`).
+  It is refused when the broker replied in the meantime.
 - `reminder_due` for another channel, or a reminder you sent yourself: send
   it by hand, then mark the task done; this records the event:
 
@@ -120,8 +120,9 @@ removed, because `tick` already records `RE_SCAN_TRIGGERED`. On macOS its output
 is in `<data_dir>/schedules/com.symeraseme.tick.log`. Inbox polling is
 not installed: `poll-inbox` reads `IMAP_USERNAME`, `IMAP_PASSWORD` and
 `IMAP_HOST` from its environment, which launchd, systemd and cron do not
-provide. To poll on a schedule, run `generate-scheduler --output-dir <dir>`,
-add those variables to `symeraseme-poll.sh` (a `symvault://` reference keeps the
+provide. To poll on a schedule, run `generate-scheduler --output-dir <dir>`
+with a directory other than `<data_dir>/schedules` (`schedule install` removes
+the `poll` and `rescan` files there), add those variables to `symeraseme-poll.sh` (a `symvault://` reference keeps the
 password out of the file) and load its unit yourself. `schedule install
 --dry-run` previews the full generator output.
 

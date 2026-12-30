@@ -109,12 +109,57 @@ fn recorded_responses_reproduce_hits_and_misses_for_every_curated_site() {
 }
 
 #[test]
+fn only_not_found_answers_count_as_a_missing_account() {
+    struct Fixed(u16);
+    impl ScanTransport for Fixed {
+        fn get(
+            &self,
+            _url: &str,
+            _headers: &[(&str, &str)],
+            _timeout_ms: u64,
+        ) -> Result<HttpResponse, TransportError> {
+            Ok(HttpResponse::new(self.0, &[], ""))
+        }
+    }
+    for (code, expected) in [
+        (200, "hit"),
+        (404, "miss"),
+        (410, "miss"),
+        (301, "unknown"),
+        (308, "unknown"),
+        (403, "unknown"),
+        (429, "unknown"),
+        (503, "unknown"),
+    ] {
+        let outcome = scan_with_transport(&["blue".to_owned()], &Fixed(code)).unwrap();
+        for result in &outcome.results {
+            assert_eq!(result.status, expected, "{code} from {}", result.site);
+            assert_eq!(result.http_status, Some(code));
+        }
+        assert_eq!(outcome.hits.is_empty(), expected != "hit", "{code}");
+    }
+}
+
+#[test]
 fn missing_marker_rule_and_validation_fail_closed() {
     let source = include_str!("../src/footprint/sites.yaml");
     let (_, mut sites) = footprint::sites::parse_and_validate(source).unwrap();
     sites[0].missing_marker = Some("No such user.".to_owned());
     assert!(!sites[0].is_hit(&HttpResponse::new(200, &[], "No such user.")));
     assert!(sites[0].is_hit(&HttpResponse::new(200, &[], "profile")));
+
+    // "Not found" and the marker count before the accepted statuses.
+    sites[0].statuses.push(404);
+    for (status, body, expected) in [
+        (200, "profile", "hit"),
+        (200, "No such user.", "miss"),
+        (302, "No such user.", "miss"),
+        (404, "profile", "miss"),
+        (302, "profile", "unknown"),
+    ] {
+        let response = HttpResponse::new(status, &[], body);
+        assert_eq!(sites[0].verdict(&response), expected, "{status} {body}");
+    }
 
     let bad = source.replacen("category: technology", "category: unknown", 1);
     assert!(footprint::sites::parse_and_validate(&bad).is_err());
@@ -162,13 +207,13 @@ fn hits_are_recorded_as_unconfirmed_profiles_once() {
         platform: "github".to_owned(),
         category: "technology".to_owned(),
         username: "blue".to_owned(),
-        url: "https://www.github.com/blue".to_owned(),
+        url: "https://github.com/blue".to_owned(),
     };
     let recorded = record_hits(&store, std::slice::from_ref(&hit), 100).unwrap();
     assert_eq!(recorded.len(), 1);
     assert_eq!(recorded[0].state, "likely_account");
     assert_eq!(recorded[0].source, "public_check");
-    assert_eq!(recorded[0].url, "https://www.github.com/blue");
+    assert_eq!(recorded[0].url, "https://github.com/blue");
     let again = record_hits(&store, &[hit], 200).unwrap();
     assert!(again.is_empty(), "existing hit must not be duplicated");
     let listed = footprint::execute(&store, "list", &serde_json::json!({}), &[], 200).unwrap();

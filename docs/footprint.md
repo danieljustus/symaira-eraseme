@@ -45,7 +45,9 @@ reduced, categorised subset adapted from
 recorded hit/miss responses in
 `crates/symeraseme-core/tests/fixtures/footprint/site-responses.json` were
 captured once from the corresponding public HTTPS endpoints with the claimed
-usernames from the source data and a nonexistent control username. Tests replay
+usernames from the source data and a nonexistent control username. A site's
+"not found" answer is a `miss`. Redirects, blocks and server errors are
+`unknown`, because they say nothing about the account. Tests replay
 those responses through a fake transport and make no network requests. The
 original MIT licence is preserved in `SHERLOCK-LICENSE.txt`; attribution and
 source commit are recorded in `sites.yaml` and the fixture.
@@ -221,11 +223,14 @@ thresholds: `low` 0–24, `medium` 25–49, `high` 50–74, `critical` 75–100.
 The summary is a deterministic template by default. With the summary switch
 enabled, only **redacted findings** (score, level, factor labels/counts/points,
 top-risk text, profile count and category counts — no usernames, emails, names
-or URLs) are sent through the existing LLM provider layer, restricted to local
-`ollama` or `agent` providers (`SYMERASEME_FOOTPRINT_SUMMARY_PROVIDER`,
-optional `SYMERASEME_FOOTPRINT_SUMMARY_MODEL`). Remote providers are rejected
-and any local failure falls back to the template; the summary is never
-required. With the switch disabled no generator call is made.
+or URLs) are sent through the existing LLM provider layer to `ollama` or `agent`
+(`SYMERASEME_FOOTPRINT_SUMMARY_PROVIDER`, optional
+`SYMERASEME_FOOTPRINT_SUMMARY_MODEL`). `ollama`, the default, runs the model on
+this machine. `agent` starts a program on this machine, for example Claude Code,
+which sends the redacted findings to its own model provider, for Claude Code
+normally Anthropic. Every other provider is rejected and any failure falls back
+to the template; the summary is never required. With the switch disabled no
+generator call is made.
 
 ## Action Plan Contract (#1462)
 

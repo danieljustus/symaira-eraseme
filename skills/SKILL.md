@@ -80,14 +80,18 @@ Use this skill when the user wants to:
 |---------|-------------|
 | `symeraseme init-profile` | Create encrypted identity profile |
 | `symeraseme show-profile` | Display current identity |
+| `symeraseme mail-account set\|show\|test\|remove` | Manage the mail account that sends requests (the user runs `set` and `remove`) |
 
 Inbox polling uses `IMAP_*` settings or the documented `poll-inbox` overrides.
-`plan execute` and `manual-tasks send` send through the user's own mail account:
-set `SYMERASEME_SMTP_HOST`, `SYMERASEME_SMTP_USER` and `SYMERASEME_SMTP_PASSWORD`
-(a `symvault://` reference works). Without them every email request fails and
-stays planned. There is no account-management command group or separate
-database-init command; store-backed commands open and initialize the configured
-store.
+`plan execute` and `manual-tasks send` send through the user's own mail account.
+The user sets it up once with `symeraseme mail-account set` or in the app under
+Settings. Never ask for the password in the conversation and never run `set` or
+`remove` yourself: the account belongs to the user. `symeraseme mail-account
+show` prints the settings in use without any secret. The `SYMERASEME_SMTP_*`
+variables still work and take precedence while `SYMERASEME_SMTP_HOST` is set.
+Without an account every email request fails and stays planned. There is no
+separate database-init command; store-backed commands open and initialize the
+configured store.
 
 ### Campaign Planning
 
@@ -105,7 +109,7 @@ store.
 
 | Command | Description |
 |---------|-------------|
-| `symeraseme plan execute --campaign <id> [--dry-run]` | Send the planned requests through the user's own mail account (needs `SYMERASEME_SMTP_*` and `--consent`); web forms become manual tasks. `--dry-run` only previews |
+| `symeraseme plan execute --campaign <id> [--dry-run]` | Send the planned requests through the user's own mail account (needs a mail account and `--consent`); web forms become manual tasks. `--dry-run` only previews |
 | `symeraseme grant <command>` | Issue consent token for non-dry execution |
 | `symeraseme render-template <name>` | Preview a template |
 
@@ -126,7 +130,7 @@ store.
 | `symeraseme manual-tasks list` | List manual fallback tasks |
 | `symeraseme manual-tasks show <id>` | Show manual task details |
 | `symeraseme manual-tasks complete <id>` | Mark manual task as done |
-| `symeraseme manual-tasks send <id> [--dry-run] --consent <token>` | Send the reminder of a `reminder_due` task by email (needs `SYMERASEME_SMTP_*`) |
+| `symeraseme manual-tasks send <id> [--dry-run] --consent <token>` | Send the reminder of a `reminder_due` task by email (needs a mail account) |
 
 Browser execution and CAPTCHA solving are not implemented by these CLI
 commands. Complete the broker form manually and record the result through the

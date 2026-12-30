@@ -1,4 +1,6 @@
-use super::{Config, LEGACY_MARKER, WRAPPER_DIR_PLACEHOLDER, wrapper};
+use super::{
+    Config, LEGACY_MARKER, WRAPPER_DIR_PLACEHOLDER, needs_quoting, output_directory, wrapper,
+};
 use std::collections::BTreeMap;
 
 pub(super) fn generate(
@@ -79,7 +81,8 @@ pub(super) fn generate(
             "Quarterly",
         ),
     );
-    files.insert("install.sh".to_string(), install_script().to_string());
+    let quoted = needs_quoting(&output_directory(cfg));
+    files.insert("install.sh".to_string(), install_script(quoted));
     files.insert("uninstall.sh".to_string(), uninstall_script().to_string());
     files
 }
@@ -119,23 +122,46 @@ fn timer(description: &str, service_name: &str, calendar: &str) -> String {
     )
 }
 
-fn install_script() -> &'static str {
-    "#!/usr/bin/env bash\n\
+/// `directory` inside a double-quoted `ExecStart=` argument: `\` and `"` are
+/// escapes there, `%` starts a specifier and `$` a variable.
+pub(super) fn escape(directory: &str) -> String {
+    directory
+        .replace('\\', r"\\")
+        .replace('"', "\\\"")
+        .replace('%', "%%")
+        .replace('$', "$$")
+}
+
+/// Does what [`escape`] does, for the directory the script is in.
+const QUOTE_UNIT_DIR: &str = r#"# Escaped for the unit, then for the sed replacement below.
+UNIT_DIR=$(printf '%s' "$SCRIPT_DIR" | sed 's/[\\"]/\\&/g; s/%/%%/g; s/\$/$$/g' | sed 's/[\\&|]/\\&/g')
+"#;
+
+fn install_script(quoted: bool) -> String {
+    let (prepare, directory) = if quoted {
+        (QUOTE_UNIT_DIR, "$UNIT_DIR")
+    } else {
+        ("", "$SCRIPT_DIR")
+    };
+    format!(
+        "#!/usr/bin/env bash\n\
      set -euo pipefail\n\
      SCRIPT_DIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\n\
-     DEST=\"${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user\"\n\
+     DEST=\"${{XDG_CONFIG_HOME:-$HOME/.config}}/systemd/user\"\n\
      mkdir -p \"$DEST\"\n\
+     {prepare}\
      chmod +x \"$SCRIPT_DIR\"/*.sh\n\
      for unit in \"$SCRIPT_DIR\"/*.service \"$SCRIPT_DIR\"/*.timer; do\n  \
      [ -f \"$unit\" ] || continue\n  \
      name=$(basename \"$unit\")\n  \
-     sed \"s|__WRAPPER_DIR__|$SCRIPT_DIR|g\" \"$unit\" > \"$DEST/$name\"\n\
+     sed \"s|__WRAPPER_DIR__|{directory}|g\" \"$unit\" > \"$DEST/$name\"\n\
      done\n\
      systemctl --user daemon-reload\n\
      for timer in symeraseme-tick symeraseme-poll symeraseme-rescan; do\n  \
      systemctl --user enable --now \"$timer.timer\"\n\
      done\n\
      printf '%s\\n' 'Systemd timers installed and enabled.'\n"
+    )
 }
 
 fn uninstall_script() -> &'static str {

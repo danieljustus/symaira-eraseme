@@ -14,20 +14,22 @@
         {
           "case": "hit",
           "username": "blue",
-          "url": "https://www.github.com/blue",
+          "url": "https://github.com/blue",
           "status": 200,
-          "body_bytes": 142950,
-          "body_sha256": "65ffbc0b42d03a7e7176dfca00bfefd21460e4c23410a5025617ee69198a55bf",
-          "content_type": "text/html; charset=utf-8"
+          "body_bytes": 142987,
+          "body_sha256": "fbb971ef4e2f0c27d104a591e0c8f53f47abc59c77a301126b82664f34e160bc",
+          "content_type": "text/html; charset=utf-8",
+          "recorded_at": "2026-12-30"
         },
         {
           "case": "miss",
           "username": "zzzz-symaira-9f3a8b7c",
-          "url": "https://www.github.com/zzzz-symaira-9f3a8b7c",
+          "url": "https://github.com/zzzz-symaira-9f3a8b7c",
           "status": 404,
-          "body_bytes": 224217,
-          "body_sha256": "01abec1eb93fb93ad975662f8ccdeb9eef332df00d74c327279fae31eacf0fd8",
-          "content_type": "text/html; charset=utf-8"
+          "body_bytes": 224584,
+          "body_sha256": "4d0ddd3afc4be84b0296318b6b70d5e2133af497965960b277b2e06aa43c2492",
+          "content_type": "text/html; charset=utf-8",
+          "recorded_at": "2026-12-30"
         }
       ]
     },

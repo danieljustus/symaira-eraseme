@@ -43,6 +43,48 @@ const NOTIFICATION: &[u8] = include_bytes!(
     "../../../tests/fixtures/mcp-contract/mcp-002/tools-list.notification.request.jsonl"
 );
 
+/// Replaces exactly the recorded descriptions of the limited properties.
+fn agent_limits(recorded: &[u8]) -> Vec<u8> {
+    let mut text = String::from_utf8(recorded.to_vec()).expect("recorded UTF-8");
+    for (count, old, new) in [
+        (
+            1,
+            "OAuth2 access token or secret reference; resolved server-side and never returned",
+            "OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST and IMAP_PORT",
+        ),
+        (
+            2,
+            "Output file path",
+            "Path of a new file that ends in .html, .json or .csv",
+        ),
+        (
+            1,
+            "Output directory for config files",
+            "New directory for config files",
+        ),
+        (
+            1,
+            "Project directory path",
+            "Project directory path (only with dry_run)",
+        ),
+        (
+            1,
+            "Path to symeraseme binary",
+            "Path to symeraseme binary (only with dry_run)",
+        ),
+        (
+            1,
+            "Virtualenv activate script path",
+            "Virtualenv activate script path (only with dry_run)",
+        ),
+    ] {
+        let old = format!("\"{old}\"");
+        assert_eq!(text.matches(&old).count(), count, "{old}");
+        text = text.replace(&old, &format!("\"{new}\""));
+    }
+    text.into_bytes()
+}
+
 #[test]
 fn tools_list_matches_source_bound_response_shape() {
     let ToolsListOutcome::Response(response) = tools_list(LIST_REQUEST) else {
@@ -50,8 +92,10 @@ fn tools_list_matches_source_bound_response_shape() {
     };
     // Recorded bytes, except the compact `get_dashboard_data` and paged
     // `list_brokers` entries (#1296, #1342), the added `manual_tasks_send`
-    // (#1375) and `plan_create`'s `broker_ids` (#1392).
+    // (#1375), `plan_create`'s `broker_ids` (#1392) and the descriptions that
+    // name the limits of an agent.
     let expected = post_cutover_1392::plan_create_broker_selection(LIST_RESPONSE);
+    let expected = agent_limits(&expected);
     let historical =
         manual_tasks_send::with_manual_tasks_send_tool(&brokers_paging::with_paged_brokers_tool(
             &dashboard_monitoring::with_monitoring_dashboard_tool(

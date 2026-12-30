@@ -107,11 +107,25 @@ The same table is the single source for every check:
 chrono-free snapshot, inserts the matching check into the predecessor capture
 workflow (later snapshots inherit it); the workflow's identity check reads the
 table from the candidate commit; `scripts/import_capture_refresh.py` accepts an
-`archived_generators` digest change for these three files only from the
-`22615ae` entry to the ported entry; and
+`archived_generators` digest change for the files of the table only from the
+`22615ae` entry, or the entry with the edits of the predecessor's candidate, to
+the ported entry; and
 `go_source_pin::assert_retired_generator_matches_archive` accepts exactly the
 `22615ae` bytes or those bytes with the table applied. No other assertion is
 relaxed.
+
+Since 2026-12-30 the table also carries two contract changes that came after Go
+and that the frozen readers already expected. Without them a snapshot stops at
+its first comparator (run `52725150990`, candidate `17b5910b`):
+
+- #1484: `plan_execute_live_process.rs` expects the product's own text where Go
+  said that `email_sender` is required.
+- #1477: `triage_native_process.rs` expects the letter where Go printed only
+  `success`. The frozen reader still compares the whole letter.
+
+A later change of a text that a retired comparator checks needs an entry here in
+the same commit. Running the comparators once on a Mac before the tag is pushed
+shows a missing entry without hosted runners.
 
 ## Lock-binding decision (#1263)
 
@@ -366,6 +380,22 @@ for Windows after #1281.
   `sha256:c638b8d86446d43ca686add537ac8415fde5d1be9d91d1e23bbee783aa8e4d59`)
   match their GitHub API digests. The import report accepted only the
   documented volatile categories for all 48 records.
+- `refresh-b712c8fb` captures candidate `b712c8fbfe0cbc54904dfd64b4e3d3912e2d41c4`
+  (zbus 5.19.2 and zvariant 5.15.2 for RUSTSEC-2026-0740/0741, and Dependabot
+  #1496: hyper-util 0.1.23, flate2 1.2.0, signal-hook 0.4.7) at snapshot
+  `890150305a623a952473243782b2fdc41b816e70` (tag
+  `frozen-go-captures/dependency-refresh-b712c8fb`), run `52731935187`;
+  artifacts `18233825428` (macOS arm64,
+  `sha256:2f2d7583905bca7b4c9130f0d25edc33bd9e19854ea0d70daa10849afa6bc293`),
+  `18232573304` (Linux amd64,
+  `sha256:8f0a0dbdb33fe77a2116e94632d3bfc79a3cde2ee7c5e28789a04af1fce5e63c`)
+  and `18231479946` (Linux arm64,
+  `sha256:59ae3f49290351f72d98c745b71a2ecbf70e2afb5f9495ea51ccd30e0386adce`)
+  match their GitHub API digests. It is the first refresh with the #1477 and
+  #1484 comparator edits and with a changed support file in use:
+  `interrupted_read.rs` (#1489). The import report accepted 15 such generator
+  digests (six plan, six triage and three HTTP wire records) and otherwise only
+  the documented volatile categories for all 48 records.
 
 ## Capture toolchain generation (#1423)
 
@@ -414,7 +444,9 @@ merge, publish a release or change an assertion.
    inventory, and compares each record against its predecessor with typed
    JSON-path rules. Only source revision (including the Go pseudo-version and
    `vcs.revision`/`vcs.time`), temporary build paths, the `Cargo.lock` digest
-   and bytes with both checked against the candidate commit, HTTP `Date`
+   and bytes with both checked against the candidate commit, the digest of a
+   test support file in use with both sides checked against the two candidate
+   commits, the entries of `scripts/capture_overrides.json`, HTTP `Date`
    headers and their re-digested raw-response bytes, ephemeral SMTP ports and
    their re-digested stdin bytes, elapsed times, and the one provider-list map
    order may differ. Every other path, added key, missing case or digest

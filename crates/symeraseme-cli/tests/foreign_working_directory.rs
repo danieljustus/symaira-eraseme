@@ -96,34 +96,38 @@ fn a_relative_path_entry_starts_nothing_from_the_working_directory() {
         .expect("run sh");
     assert!(written.success());
 
-    let mut calls = vec![("schedule_status", json!({}))];
-    for password in ["keychain://a/b", "symvault://a/b"] {
-        let arguments = json!({
-            "host": "127.0.0.1", "port": 1, "ssl": false,
-            "username": "u", "password": password, "since_days": 1,
-        });
-        calls.push(("poll_inbox", arguments));
-    }
-    let requests = calls.iter().enumerate().map(|(id, (name, arguments))| {
-        let params = json!({"name": name, "arguments": arguments});
-        json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": params}).to_string()
-    });
-    let requests = requests.collect::<Vec<_>>().join("\n") + "\n";
-    fs::write(root.path().join("requests"), requests).expect("requests");
+    let params = json!({"name": "schedule_status", "arguments": {}});
+    let request = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params});
+    fs::write(root.path().join("request"), format!("{request}\n")).expect("request");
+    let data = root.path().join("data");
+    fs::create_dir(&data).expect("data directory");
 
     let started = |path: &str| {
-        let output = Command::new(env!("CARGO_BIN_EXE_symeraseme-rust"))
-            .args(["mcp", "--stdio"])
-            .current_dir(root.path())
-            .env_clear()
-            .env("HOME", root.path())
-            .env("PATH", path)
-            // The fallback for the vault keeps this test away from the keychain.
-            .env("IMAP_PASSWORD", "unused")
-            .stdin(fs::File::open(root.path().join("requests")).expect("requests"))
-            .output()
-            .expect("run symeraseme");
+        let run = |arguments: &[&str]| {
+            Command::new(env!("CARGO_BIN_EXE_symeraseme-rust"))
+                .args(arguments)
+                .current_dir(root.path())
+                .env_clear()
+                .env("HOME", root.path())
+                .env("SYMERASEME_DATA_DIR", &data)
+                .env("PATH", path)
+                .stdin(fs::File::open(root.path().join("request")).expect("request"))
+                .output()
+                .expect("run symeraseme")
+        };
+        let output = run(&["mcp", "--stdio"]);
         assert!(output.status.success(), "{output:?}");
+        // A reference in the account file is looked up by its program only, so
+        // this test stays away from the keychain.
+        for reference in ["keychain://a/b", "symvault://a/b"] {
+            let account = format!(
+                "host = \"127.0.0.1\"\nport = 1\nusername = \"u@example.test\"\nfrom = \"u@example.test\"\npassword = \"{reference}\"\n"
+            );
+            fs::write(data.join("mail-account.toml"), account).expect("mail account");
+            let output = run(&["mail-account", "test"]);
+            let error = String::from_utf8_lossy(&output.stderr);
+            assert!(error.contains("cannot resolve SMTP password"), "{error}");
+        }
         let log = root.path().join("started");
         let names = fs::read_to_string(&log).unwrap_or_default();
         let _ = fs::remove_file(log);

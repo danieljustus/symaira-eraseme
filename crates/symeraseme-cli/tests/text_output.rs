@@ -274,6 +274,39 @@ fn mutating_commands_print_their_result() {
     assert_eq!(text(&["grant", "--list"]), "Consent tokens: 0\n");
 }
 
+/// #1494: `mail-account` says what it did. A secret reference keeps the
+/// keychain out of it.
+#[test]
+fn mail_account_commands_print_their_result() {
+    let dir = tempfile::tempdir().unwrap();
+    let text = |args: &[&str]| stdout(dir.path(), args);
+    assert_eq!(
+        text(&["mail-account", "show"]),
+        "no mail account: run 'symeraseme mail-account set' or set SYMERASEME_SMTP_HOST\n"
+    );
+    assert_eq!(
+        text(&[
+            "mail-account",
+            "set",
+            "--host",
+            "smtp.example.test",
+            "--username",
+            "me@example.test",
+            "--password-ref",
+            "env://MAIL_SECRET",
+        ]),
+        format!(
+            "mail account saved at {}\n",
+            dir.path().join("mail-account.toml").display()
+        )
+    );
+    assert_eq!(text(&["mail-account", "remove"]), "mail account removed\n");
+    assert_eq!(
+        text(&["mail-account", "remove"]),
+        "no mail account stored\n"
+    );
+}
+
 /// The `Available Commands:` rows of one `--help` output as (name, description).
 fn command_rows(help: &str) -> Vec<(String, String)> {
     help.split("Available Commands:\n")

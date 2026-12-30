@@ -1,5 +1,17 @@
 # Go → Rust executable contract matrix
 
+## Post-cutover addition: a stored mail account (2026-12-30, #1494)
+
+Go read the SMTP sender from variables only, which an app started from Finder
+never sees. `email::config::load_smtp_config` now reads `mail-account.toml` in
+the data directory when `SYMERASEME_SMTP_HOST` is unset, and the CLI gains
+`mail-account set|show|test|remove` without an MCP counterpart. Port 465 uses
+TLS from the first byte. The frozen Go records stay untouched:
+`tests/support/post_cutover_1494.rs` inserts exactly the root help row and the
+bash completion functions, `SMTP_NOT_CONFIGURED` and the description of
+`manual_tasks_send` name the new way, and the zsh, fish and PowerShell scripts
+list no command names and stay as recorded.
+
 ## Post-cutover contract changes: planning named brokers, recording a hand-sent request and linking web-form tasks (2026-12-03, #1392)
 
 **Naming brokers in a plan.** Go's `plan create` and the MCP tool `plan_create`
@@ -177,6 +189,32 @@ replies and the stored high-water mark. All of them are restored. Beyond Go:
 The frozen transcripts stay untouched: `imap_transport_parity` undoes exactly the
 two changed arguments. Pinned by `crates/symeraseme-core/tests/imap_real_servers.rs`
 and `poll_inbox_stores_replies_and_continues_after_them`.
+
+## Post-cutover contract change: readable replies and a named missing account (2026-12-30)
+
+- `inbox_replies.snippet` holds the readable text of a reply (#1480), at most
+  10,000 bytes: transfer encoding, charset and multipart structure are resolved,
+  HTML is reduced to text and links, attachments are left out. Go stored the
+  first 200 bytes of the raw body, which cut off confirmation links. The `Body`
+  in the answer of `poll_inbox` stays the raw one. Pinned by the tests in
+  `crates/symeraseme-core/src/email/text.rs`.
+- `poll_inbox` without a user name or without any credential stops before it
+  connects (#1490). Go went on without a login until the server refused the
+  folder. The recorded refused connection is replayed with a password. Pinned by
+  `poll_inbox_without_an_account_says_what_is_missing`.
+- `generate_dashboard` and the HTML report cover several campaigns over the
+  whole registry (#1478). The report template gets the first 100 requests of a
+  campaign, which is all it lists, and the full number.
+
+## Post-cutover contract change: limits for an agent (2026-12-30)
+
+The MCP servers run with `ContractHandler::for_agents`, the command line does
+not. For an agent, `poll_inbox` refuses secret references and uses the
+configured account only with the configured server. `generate_report` and
+`generate_dashboard` create new `.html`, `.json` or `.csv` files only.
+`generate_scheduler` writes only into a new directory and takes `symeraseme_bin`,
+`venv_activate` and `project_dir` only with `dry_run`. Go gave an agent the same
+rights as the user. The descriptions in `tools/list` name the limits.
 
 ## Post-cutover contract change: the scheduler logs next to its wrapper (2026-12-28)
 

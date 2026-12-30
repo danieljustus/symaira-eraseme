@@ -14,55 +14,55 @@ const RECORDS: &[(&str, &str, &str, &str, &[u8])] = &[
     (
         "darwin/arm64",
         "cli",
-        "36aad37729890573e780b82590e78ced5855b9d3",
-        "e739efb1f480add3117d968aeb87bf33c07bb340a226fe2a9d9f1b6f24f829fc",
+        "890150305a623a952473243782b2fdc41b816e70",
+        "3fc7ed77b46a2b5d7f4035778fbea4fb0d844a379583b0ece768a66562bc902e",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/darwin-arm64/cli.json"
+            "../../../../tests/fixtures/go-frozen/refresh-b712c8fb/native-triage/darwin-arm64/cli.json"
         ),
     ),
     (
         "darwin/arm64",
         "mcp",
-        "36aad37729890573e780b82590e78ced5855b9d3",
-        "b248efe0760fc22c4abe519e533a506b36be5b37f6339c6aa4eef45f837e542a",
+        "890150305a623a952473243782b2fdc41b816e70",
+        "2439b13e6937679a7c34d769ce223d407b1da21ddc1bacf1bb4e1086200013a4",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/darwin-arm64/mcp.json"
+            "../../../../tests/fixtures/go-frozen/refresh-b712c8fb/native-triage/darwin-arm64/mcp.json"
         ),
     ),
     (
         "linux/amd64",
         "cli",
-        "36aad37729890573e780b82590e78ced5855b9d3",
-        "5a3735dff83fca9c6f4c65d2e0849d825f6d021e502294b3a5990642a03781f4",
+        "890150305a623a952473243782b2fdc41b816e70",
+        "967fbb353a978aa2324697e10fc6a5182f2bb1267f2e228c85b645bb690d3023",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-amd64/cli.json"
+            "../../../../tests/fixtures/go-frozen/refresh-b712c8fb/native-triage/linux-amd64/cli.json"
         ),
     ),
     (
         "linux/amd64",
         "mcp",
-        "36aad37729890573e780b82590e78ced5855b9d3",
-        "ffb7c1cb4c2dca8a5d2bf924856f4e3431380c940cf33625f9787ece71c6fdf8",
+        "890150305a623a952473243782b2fdc41b816e70",
+        "c2c0702aef1551c59b43efcbbebb6317261dc9f124d71132d76ead27dc0a8468",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-amd64/mcp.json"
+            "../../../../tests/fixtures/go-frozen/refresh-b712c8fb/native-triage/linux-amd64/mcp.json"
         ),
     ),
     (
         "linux/arm64",
         "cli",
-        "36aad37729890573e780b82590e78ced5855b9d3",
-        "f30a2bfaa8bf495103a42060c0f9c1621f24edf90f90752655ee3ecc8468103e",
+        "890150305a623a952473243782b2fdc41b816e70",
+        "16b53cb023d7aa811b91b3c96eb60feddb6386e762f9612a235ebf7372d64779",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-arm64/cli.json"
+            "../../../../tests/fixtures/go-frozen/refresh-b712c8fb/native-triage/linux-arm64/cli.json"
         ),
     ),
     (
         "linux/arm64",
         "mcp",
-        "36aad37729890573e780b82590e78ced5855b9d3",
-        "b6cda5b9829941dba6abb0312929dba51ccc21e3a974f07adac1f0819674728e",
+        "890150305a623a952473243782b2fdc41b816e70",
+        "d6f28a36cea4932a149516971dc38f495cd045677a8a80a52e5a683cdc10f82a",
         include_bytes!(
-            "../../../../tests/fixtures/go-frozen/refresh-29110de6/native-triage/linux-arm64/mcp.json"
+            "../../../../tests/fixtures/go-frozen/refresh-b712c8fb/native-triage/linux-arm64/mcp.json"
         ),
     ),
 ];
@@ -141,8 +141,10 @@ fn verify(raw: &[u8], pin: &str, revision: &str, target: &str, family: &str) -> 
                     pinned.status.success(),
                     "retired triage producer unavailable"
                 );
-                assert_eq!(
-                    archive.stdout, pinned.stdout,
+                assert!(
+                    archive.stdout == pinned.stdout
+                        || go_source_pin::capture_comparator_override(ROOT, name, &pinned.stdout)
+                            .is_some_and(|ported| ported == archive.stdout),
                     "retired triage producer: {name}"
                 );
             } else if go_source_pin::current_tree_bound(name) {

@@ -27,10 +27,12 @@ const MAX_COLLECTION_ENTRIES: usize = 4096;
 const MAX_TOTAL_COLLECTION_ENTRIES: usize = 65_536;
 const MAX_JSON_NODES: usize = 65_536;
 const MAX_JSON_DEPTH: usize = 32;
-const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
-// The fixed templates render within this budget; context, collection and
-// output limits independently bound data-driven work.
-const MAX_RENDER_FUEL: u64 = 100_000;
+const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
+const MAX_COLLECTION_TEXT_BYTES: usize = 1024 * 1024;
+// Enough for a dashboard with MAX_COLLECTION_ENTRIES brokers and as many
+// campaigns; context, collection and output limits independently bound
+// data-driven work.
+const MAX_RENDER_FUEL: u64 = 1_000_000;
 const MAX_RECURSION_LIMIT: usize = 64;
 const TEMPLATE_COUNT: usize = 11;
 
@@ -366,7 +368,7 @@ fn legacy_round(value: Value, precision: Option<i32>) -> Result<Value, Error> {
 }
 
 fn legacy_collection(value: &Value) -> Result<Value, Error> {
-    let mut rendered = BoundedWriter::new(MAX_OUTPUT_BYTES);
+    let mut rendered = BoundedWriter::new(MAX_COLLECTION_TEXT_BYTES);
     fmt::write(&mut rendered, format_args!("{:?}", LegacyDebug(value)))
         .map_err(|_| Error::from(ErrorKind::InvalidOperation))?;
     rendered

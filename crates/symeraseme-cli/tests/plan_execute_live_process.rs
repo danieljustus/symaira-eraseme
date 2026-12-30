@@ -265,7 +265,7 @@ fn consented_live_plan_execute_matches_source_bound_go_process() {
 }
 
 const GO_NO_SENDER: &str = "campaign: email_sender is required for email-based requests";
-const NO_SMTP: &str = "SMTP is not configured: set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
+const NO_SMTP: &str = "SMTP is not configured: run 'symeraseme mail-account set' or enter the mail account in the app's Settings, or set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
 
 #[test]
 fn consented_live_plan_execute_without_email_sender_matches_go_process() {

@@ -2,6 +2,70 @@
 
 All notable changes to this project are documented in this file.
 
+## [v0.29.0] - 2026-12-30
+
+You can now set up the account that sends your requests in the app. If the daily
+job runs on Linux from a directory with a space, `%` or `$`, run `symeraseme
+schedule install` once after the update.
+
+### Security
+
+- zbus 5.19.2 and zvariant 5.15.2 fix RUSTSEC-2026-0740 and RUSTSEC-2026-0741.
+  On Linux another program on the same D-Bus could end the connection to the
+  keyring or use up memory.
+- Over MCP, `poll_inbox` no longer looks up a secret reference from the caller,
+  and it uses the configured IMAP account only with the configured server. An
+  agent misled by a mail could have sent a stored secret to any server. If you
+  poll another server than Gmail over MCP, set `IMAP_HOST` for the MCP server.
+- Over MCP, `generate_report` and `generate_dashboard` only create new `.html`,
+  `.json` or `.csv` files, and `generate_scheduler` writes only into a new
+  directory and no script for another program. An agent could have overwritten any file of
+  yours, also the script of the daily job. The commands are unchanged.
+
+### Added
+
+- You can set up the mail account that sends your requests without a terminal.
+  The macOS app has a "Mail Account" section in Settings with common providers,
+  a test mail and removal, and asks for the account before the first campaign
+  is executed. The new command `symeraseme mail-account set|show|test|remove`
+  does the same. The settings are kept in `mail-account.toml` in the data
+  directory. The password goes into the OS keyring, or the file holds a secret
+  reference. While `SYMERASEME_SMTP_HOST` is set, the `SYMERASEME_SMTP_*`
+  variables still decide alone (#1494).
+
+### Fixed
+
+- `generate-dashboard` and the MCP tool failed as soon as a campaign covered all
+  brokers. The dashboard and the HTML report now cover several campaigns over
+  the whole registry (#1478).
+- Replies of brokers were stored as the first 200 bytes of the raw mail, so the
+  classifier hardly saw a sentence and confirmation links were cut off. The
+  readable text is now stored with up to 10,000 bytes. Replies that are already
+  stored stay as they are (#1480).
+- `footprint scan` never found a GitHub account. Blocks, redirects and server
+  errors no longer count as "no account" but as `unknown` (#1481).
+- `poll-inbox` without a user name or password now says which setting is missing
+  instead of passing on an unclear answer of the server (#1490).
+- Every release now updates the Homebrew cask of the macOS app. That was done by
+  hand before, and the cask stayed at 0.23.0 for several releases (#1491).
+- The documentation called the footprint summary local with the `agent`
+  provider too. Claude Code sends the redacted figures to its model provider
+  (#1493).
+- `schedule install` and `migrate` wrote cron and systemd entries that never ran
+  for a directory with a space, `%`, `$`, quotes or another character with a
+  meaning of its own; the generated `install.sh` had the same problem. A
+  directory name with a line break is now refused (#1482).
+- `schedule install` left the `poll` and `rescan` templates and wrappers of
+  earlier releases in `<data_dir>/schedules`, so running `install.sh` set all
+  three jobs up again. It now removes them, and the systemd `install.sh` enables
+  only the daily timer (#1495).
+- `migrate` wrote native units without the wrapper scripts they call when the
+  source had no `schedules` directory, and turned one installed job into three.
+  It now writes the wrappers and only the jobs that were installed, also when an
+  interrupted run resumes (#1483).
+- A mail server on port 465 no longer hangs until the timeout. This port now
+  uses TLS from the first byte (#1494).
+
 ## [v0.28.0] - 2026-12-28
 
 After the update, run `symeraseme schedule install` once if you use the daily

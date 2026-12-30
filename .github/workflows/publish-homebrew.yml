@@ -12,7 +12,7 @@ on:
         required: true
         type: string
       dry_run:
-        description: "Render and install-test the formula without pushing it to the tap"
+        description: "Render and install-test the formula and the cask without pushing them to the tap"
         required: false
         default: false
         type: boolean
@@ -38,10 +38,11 @@ jobs:
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         run: &verify_release |
           set -euo pipefail
-          case "$RELEASE_TAG" in
-            v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "::error::Invalid release tag: $RELEASE_TAG"; exit 1 ;;
-          esac
+          # The tag ends up in generated Ruby files, so nothing may follow the version.
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid release tag"
+            exit 1
+          fi
           if [ "${DRY_RUN:-false}" != true ]; then
             if [ -z "${GH_TOKEN:-}" ]; then
               echo "::error::GITHUB_TOKEN is required to verify the release state."
@@ -145,6 +146,35 @@ jobs:
           ruby -c "$FORMULA"
           git -C tap diff --check
 
+      - name: Update and validate the app Cask
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG#v}"
+          BASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}"
+          ASSET_DIR="$RUNNER_TEMP/symeraseme-assets"
+          IMAGE="Symaira-EraseMe-${VERSION}-macos.dmg"
+          for asset in "$IMAGE" checksums.txt; do
+            curl --fail --silent --show-error --location "$BASE_URL/$asset" --output "$ASSET_DIR/$asset"
+          done
+          SHA=$(sha256sum "$ASSET_DIR/$IMAGE" | cut -d' ' -f1)
+          grep -Fx "$SHA  $IMAGE" "$ASSET_DIR/checksums.txt"
+          CASK="tap/Casks/symeraseme-app.rb"
+          sed -E -e "s/^  version \"[^\"]*\"\$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \"[^\"]*\"\$/  sha256 \"$SHA\"/" "$CASK" > "$ASSET_DIR/cask.rb"
+          test "$(grep -cFx "  version \"$VERSION\"" "$ASSET_DIR/cask.rb")" = 1
+          test "$(grep -cFx "  sha256 \"$SHA\"" "$ASSET_DIR/cask.rb")" = 1
+          mv "$ASSET_DIR/cask.rb" "$CASK"
+          ruby -c "$CASK"
+          git -C tap diff --check
+
+      - name: Retain the updated Cask
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: homebrew-cask
+          path: tap/Casks/symeraseme-app.rb
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Retain the rendered Formula
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -163,7 +193,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # main
+        uses: Homebrew/actions/setup-homebrew@8cb84bb24421587dec8b6428eaff69339e71b29c # main
       - name: Download the rendered Formula
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -186,11 +216,30 @@ jobs:
           prefix="$(brew --prefix)"
           test "$("$prefix/bin/symeraseme" --version)" = "symeraseme version $version"
           test ! -e "$prefix/bin/symeraseme-go"
+      - name: Download the updated Cask
+        if: runner.os == 'macOS'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: homebrew-cask
+          path: ${{ runner.temp }}/cask
+      - name: Install the app from the disposable local tap
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          set -euo pipefail
+          casks="$(brew --repository local/symeraseme-check)/Casks"
+          mkdir -p "$casks"
+          cp "$RUNNER_TEMP/cask/symeraseme-app.rb" "$casks/"
+          brew install --cask local/symeraseme-check/symeraseme-app
+          app="/Applications/Symaira EraseMe.app"
+          codesign --verify --deep --strict "$app"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "${RELEASE_TAG#v}"
     env:
       RELEASE_TAG: ${{ inputs.version || github.event.release.tag_name }}
 
   publish-tap:
-    name: Publish verified Formula pull request
+    name: Publish verified Formula and Cask pull request
     needs: install-check
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
@@ -216,27 +265,33 @@ jobs:
         with:
           name: homebrew-formula
           path: ${{ runner.temp }}/formula
-      - name: Publish updated Formula
+      - name: Download verified Cask
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: homebrew-cask
+          path: ${{ runner.temp }}/cask
+      - name: Publish updated Formula and Cask
         if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           cp "$RUNNER_TEMP/formula/symeraseme.rb" tap/Formula/symeraseme.rb
+          cp "$RUNNER_TEMP/cask/symeraseme-app.rb" tap/Casks/symeraseme-app.rb
           git -C tap diff --check
-          if git -C tap diff --quiet -- Formula/symeraseme.rb; then
-            echo "Formula already matches release $RELEASE_TAG."
+          if git -C tap diff --quiet -- Formula/symeraseme.rb Casks/symeraseme-app.rb; then
+            echo "Formula and Cask already match release $RELEASE_TAG."
             exit 0
           fi
           BRANCH="homebrew/symeraseme-${RELEASE_TAG}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git -C tap checkout -b "$BRANCH"
           git -C tap config user.name "github-actions[bot]"
           git -C tap config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C tap add Formula/symeraseme.rb
+          git -C tap add Formula/symeraseme.rb Casks/symeraseme-app.rb
           git -C tap commit -m "Update symeraseme to $RELEASE_TAG"
           git -C tap push origin "$BRANCH"
           HEAD_SHA="$(git -C tap rev-parse HEAD)"
           PR_URL="$(gh pr create --repo "$TAP_REPOSITORY" --base main --head "$BRANCH" \
             --title "Update symeraseme to $RELEASE_TAG" \
-            --body "Update the CLI Formula to the stable immutable release $RELEASE_TAG. All three native Homebrew install and runtime checks passed for these exact URLs and SHA-256 values.")"
+            --body "Update the CLI Formula and the app Cask to the stable immutable release $RELEASE_TAG. All three native Homebrew install and runtime checks and the installation of the app passed for these exact URLs and SHA-256 values.")"
           gh pr merge "$PR_URL" --repo "$TAP_REPOSITORY" --squash --auto --match-head-commit "$HEAD_SHA"

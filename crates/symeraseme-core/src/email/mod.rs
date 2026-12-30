@@ -10,7 +10,9 @@
 //! the recorded cases. The real network dialer is not part of this module —
 //! `docs/rust-port-contract-matrix.md` tracks that remaining Go fallback.
 
+pub mod account;
 pub mod config;
+pub mod hidden_input;
 pub mod hwm;
 pub mod imap;
 pub mod inbox_store;
@@ -20,6 +22,7 @@ pub mod policy;
 pub mod service;
 pub mod session;
 pub mod smtp;
+pub mod text;
 mod tls;
 pub mod types;
 pub mod wire;

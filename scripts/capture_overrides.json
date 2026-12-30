@@ -1,6 +1,6 @@
 {
   "schema": "symeraseme.capture-overrides.v1",
-  "decision": "#1335 (maintainer decision 2026-11-27): chrono left Cargo.lock. A capture snapshot ports only the chrono calls of these retired live comparators to time. Each edit replaces exactly `count` occurrences of `old` in the file at the retirement revision 22615ae; nothing else in those files may differ. Go observations are unchanged.",
+  "decision": "#1335 (maintainer decision 2026-11-27): chrono left Cargo.lock. A capture snapshot ports only the chrono calls of these retired live comparators to time. #1477 and #1484: the product deliberately says more than Go did in two places; the frozen readers already expect that, and the edits marked with these numbers tell the retired live comparators the same. Each edit replaces exactly `count` occurrences of `old` in the file at the retirement revision 22615ae; nothing else in those files may differ. Go observations are unchanged.",
   "retirement_revision": "22615ae67325c581fbe60cb0f2d3d2b2139cf900",
   "applies_when": "the candidate Cargo.lock has no chrono package",
   "comparators": {
@@ -8,6 +8,16 @@
       {
         "old": "chrono::DateTime::from_timestamp(1_800_000_000, 0).unwrap(),",
         "new": "time::OffsetDateTime::from_unix_timestamp(1_800_000_000).unwrap(),",
+        "count": 1
+      },
+      {
+        "old": "    assert_eq!(go_output.stdout, rust_output.stdout, \"stdout bytes\");\n    assert_eq!(go_output.stderr, rust_output.stderr, \"stderr bytes\");\n",
+        "new": "    // Post-cutover contract change #1484: only the text that says what to set.\n    let go_stdout = std::str::from_utf8(&go_output.stdout).expect(\"Go UTF-8 stdout\");\n    let go_text = \"campaign: email_sender is required for email-based requests\";\n    assert_eq!(go_stdout.matches(go_text).count(), 1);\n    assert_eq!(\n        go_stdout.replace(go_text, symeraseme_core::email::config::SMTP_NOT_CONFIGURED),\n        String::from_utf8_lossy(&rust_output.stdout),\n        \"stdout bytes\"\n    );\n    assert_eq!(go_output.stderr, rust_output.stderr, \"stderr bytes\");\n",
+        "count": 1
+      },
+      {
+        "old": "    assert_eq!(go_json, rust_json, \"CLI JSON result\");\n    assert_eq!(go_json[\"results\"][0][\"success\"], false);\n",
+        "new": "    assert_eq!(rust_json[\"results\"][0][\"success\"], false);\n    assert_eq!(go_json[\"results\"][0][\"success\"], false);\n",
         "count": 1
       }
     ],
@@ -42,6 +52,13 @@
       {
         "old": "FixedOffset::east_opt(0).unwrap(),",
         "new": "UtcOffset::UTC,",
+        "count": 1
+      }
+    ],
+    "crates/symeraseme-cli/tests/triage_native_process.rs": [
+      {
+        "old": "    assert_eq!(rust.stdout, decode(\"stdout\"), \"{case} stdout\");\n",
+        "new": "    let go_stdout = decode(\"stdout\");\n    if go_stdout == b\"success\\n\" {\n        // Post-cutover contract change #1477: text mode prints the letter. The\n        // frozen reader compares it in full.\n        assert!(rust.stdout.starts_with(b\"Subject: RE: \"), \"{case} stdout\");\n    } else {\n        assert_eq!(rust.stdout, go_stdout, \"{case} stdout\");\n    }\n",
         "count": 1
       }
     ]

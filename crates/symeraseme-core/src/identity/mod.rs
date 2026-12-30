@@ -7,6 +7,8 @@ mod profile;
 mod resolve;
 mod secrets;
 
+pub(crate) use profile::write_private_file;
+
 pub use consent::{
     CONSENT_DIR_MODE, CONSENT_FILE_MODE, ConsentError, ConsentRecord, ConsentStore, ConsentToken,
     DEFAULT_TOKEN_TTL, GrantOptions, GrantOutcome, default_consent_directory,
@@ -20,7 +22,7 @@ pub use profile::{
 };
 pub use resolve::{
     ENV_PREFIX, KEYCHAIN_PREFIX, OsSecretBackend, SYMVAULT_PREFIX, SecretBackend,
-    SecretBackendError, SecretResolutionError, SecretResolver, VAULT_PREFIX,
+    SecretBackendError, SecretResolutionError, SecretResolver, VAULT_PREFIX, is_secret_reference,
 };
 pub use secrets::{
     KEY_LENGTH, MASTER_KEY_ENV, MasterKey, MasterKeyError, MasterKeyResolver, PASSPHRASE_SALT,

@@ -1,6 +1,7 @@
 //! Clap-compatible command surface, Cobra-compatible help, and handlers.
 
 mod footprint;
+mod mail_account;
 mod monitor;
 
 use crate::command_surface::{self, CommandSpec, FlagSpec};
@@ -16,6 +17,7 @@ use std::path::Path;
 use symeraseme_core::campaign;
 use symeraseme_core::config::{Config, ConfigContext, skipped_project_file};
 use symeraseme_core::deadlines::{self, RunOpts, TickAction, TickOutcome};
+use symeraseme_core::email::account::is_plain_address;
 use symeraseme_core::identity::{
     ConsentOptions, ConsentStore, MasterKeyResolver, Profile, ProfileError, ProfilePaths,
     init_profile, load_profile, profile_exists,
@@ -71,7 +73,7 @@ impl<E: std::fmt::Display> From<E> for Outcome {
 /// and Cobra format help and parse errors differently.
 pub fn clap_surface() -> clap::Command {
     let specs = command_surface::all();
-    debug_assert_eq!(crate::commands::all_groups().len(), 33);
+    debug_assert_eq!(crate::commands::all_groups().len(), 34);
     build_command(&specs, &[])
 }
 
@@ -569,6 +571,10 @@ fn dispatch(parsed: &Parsed) -> Answer {
         "render-template" => render_template(parsed),
         "init-profile" => init_profile_command(parsed),
         "show-profile" => show_profile_command(parsed),
+        "mail-account set" => mail_account::set(parsed),
+        "mail-account show" => mail_account::show(parsed),
+        "mail-account test" => mail_account::test(parsed),
+        "mail-account remove" => mail_account::remove(parsed),
         "serve" | "mcp" => {
             // Go prints the banner of the deprecated name and then serves.
             let notice = (path == "serve").then(|| {
@@ -1234,7 +1240,7 @@ pub(crate) fn serve_stdio(notice: Option<Vec<u8>>) -> Answer {
     if let Some(bytes) = &notice {
         let _ = std::io::stderr().write_all(bytes);
     }
-    let handler = contract_handler()?;
+    let handler = contract_handler()?.for_agents();
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     crate::mcp::stream::serve_stdio(&mut input, &mut output, &handler)?;
@@ -1255,7 +1261,8 @@ pub(crate) fn serve_http(
         let _ = std::io::stderr().write_all(&bytes);
     }
     crate::mcp::http::serve(host, port, allow_remote, || {
-        contract_handler().map(|handler| std::sync::Arc::new(handler) as std::sync::Arc<_>)
+        contract_handler()
+            .map(|handler| std::sync::Arc::new(handler.for_agents()) as std::sync::Arc<_>)
     })?;
     Ok(Outcome::Stdout(Vec::new()))
 }
@@ -2244,35 +2251,6 @@ fn show_profile_command(parsed: &Parsed) -> Answer {
     })
 }
 
-/// Go accepts the address only when `mail.ParseAddress` round-trips it
-/// unchanged: a bare dot-atom local part, `@`, and a dot-atom or bracketed
-/// domain literal. Display names and quoted local parts never round-trip.
-fn is_plain_address(email: &str) -> bool {
-    let Some((local, domain)) = email.rsplit_once('@') else {
-        return false;
-    };
-    if !is_dot_atom(local) {
-        return false;
-    }
-    if let Some(literal) = domain.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
-        return !literal.is_empty()
-            && literal
-                .chars()
-                .all(|c| c > ' ' && c != '[' && c != ']' && c != '\\' && c != '\u{7f}');
-    }
-    is_dot_atom(domain)
-}
-
-fn is_dot_atom(value: &str) -> bool {
-    !value.is_empty()
-        && value.split('.').all(|atom| {
-            !atom.is_empty()
-                && atom.chars().all(|c| {
-                    c.is_ascii_alphanumeric() || "!#$%&'*+-/=?^_`{|}~".contains(c) || !c.is_ascii()
-                })
-        })
-}
-
 fn normalize_template_name(input: &str) -> &str {
     let name = input.strip_prefix("laws/").unwrap_or(input);
     name.strip_prefix("templates/").unwrap_or(name)
@@ -2565,10 +2543,11 @@ mod tests {
     fn actual_clap_tree_matches_frozen_inventory() {
         let command = clap_surface();
         // 51 frozen Go nodes plus the post-cutover `plan delete` (#1297),
-        // `manual-tasks send` (#1375), `requests record-sent` (#1392) and the
-        // opt-in `footprint scan` (#1460).
-        assert_eq!(count_commands(&command), 51 + 4 + 29);
-        assert_eq!(command.get_subcommands().count(), 33);
+        // `manual-tasks send` (#1375), `requests record-sent` (#1392), the
+        // opt-in `footprint scan` (#1460) and `mail-account` with its four
+        // subcommands (#1494).
+        assert_eq!(count_commands(&command), 51 + 4 + 29 + 5);
+        assert_eq!(command.get_subcommands().count(), 34);
         let serve = command
             .get_subcommands()
             .find(|child| child.get_name() == "serve")

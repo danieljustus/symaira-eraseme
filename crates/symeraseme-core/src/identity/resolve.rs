@@ -387,7 +387,9 @@ fn vault_reference(value: &str) -> Option<(&'static str, &str)> {
         .map(|path| (VAULT_PREFIX, path))
 }
 
-fn is_secret_reference(value: &str) -> bool {
+/// Whether [`SecretResolver::resolve`] looks this value up instead of taking it
+/// as it is.
+pub fn is_secret_reference(value: &str) -> bool {
     value.starts_with(SYMVAULT_PREFIX)
         || value.starts_with(VAULT_PREFIX)
         || value.starts_with(ENV_PREFIX)

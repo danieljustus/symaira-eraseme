@@ -32,6 +32,9 @@ mod post_cutover_1391;
 // #1392: the added `requests record-sent` row and `plan create --broker` row.
 #[path = "support/post_cutover_1392.rs"]
 mod post_cutover_1392;
+// #1494: the added `mail-account` root row and bash completion.
+#[path = "support/post_cutover_1494.rs"]
+mod post_cutover_1494;
 // Post-cutover addition: the `footprint` and `monitor` root help rows.
 #[path = "support/post_cutover_monitoring.rs"]
 mod post_cutover_monitoring;
@@ -926,6 +929,20 @@ fn frozen_command_surface_matches_phase_two_contract() {
                     "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
                 )],
             )
+        } else if id == "operate-poll-inbox" {
+            // Post-cutover contract change #1490: without a password the poll
+            // stops before it connects. The recorded refusal needs one.
+            let data_dir = root.join(format!("data-{id}"));
+            fs::create_dir_all(&data_dir).expect("isolated data directory");
+            run_with_data_dir(
+                &argv,
+                &home,
+                &case_cwd,
+                &capture,
+                index,
+                &data_dir,
+                &[("IMAP_PASSWORD", "unused")],
+            )
         } else if store_backed {
             let data_dir = root.join(format!("data-{id}"));
             fs::create_dir_all(&data_dir).expect("isolated data directory");
@@ -1007,7 +1024,10 @@ fn frozen_command_surface_matches_phase_two_contract() {
             expected_stdout
         };
         let expected_stdout = if matches!(id, "help-root" | "operate-help") {
-            post_cutover_monitoring::root_help(&expected_stdout)
+            post_cutover_1494::root_help(&post_cutover_monitoring::root_help(&expected_stdout))
+        } else if matches!(id, "completion-bash" | "operate-completion") {
+            // Post-cutover addition #1494: the `mail-account` functions.
+            post_cutover_1494::bash_completion(&expected_stdout)
         } else {
             expected_stdout
         };

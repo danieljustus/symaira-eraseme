@@ -18,7 +18,7 @@ Symaira EraseMe helps you exercise your GDPR/CCPA right to erasure against
 data brokers. It is a local-first Rust CLI with a native SwiftUI macOS app and
 an authenticated MCP JSON-RPC interface.
 
-**Current source tree:** Rust-only CLI and native SwiftUI macOS app, version 0.28.0.
+**Current source tree:** Rust-only CLI and native SwiftUI macOS app, version 0.29.0.
 The 0.15 line is the first without Go sources and supports macOS on Apple Silicon
 and Linux (amd64/arm64) only; 0.15.1 patched the bundled SQLite
 (RUSTSEC-2026-0459), 0.16.0 added `plan delete` and a compact
@@ -123,12 +123,16 @@ release gates pass.
 
 ### macOS GUI
 
-For a published Rust-only version, download its versioned macOS DMG from
+```bash
+brew install --cask danieljustus/tap/symeraseme-app
+```
+
+Or download the versioned macOS DMG of a published Rust-only version from
 [GitHub releases](https://github.com/danieljustus/symaira-eraseme/releases).
 It bundles only the Rust CLI/MCP server. The release workflow requires Developer
 ID signing, notarization, stapling and attestation before publication. Local builds may be ad-hoc signed
 and are not equivalent to that published artifact. Historical `v0.13.0` assets
-remain unchanged. No GUI Homebrew cask is configured.
+remain unchanged.
 
 ### Migration from the pre-cutover installation
 
@@ -163,10 +167,9 @@ symeraseme plan create --campaign named --broker acxiom-us --broker redfin-us
 symeraseme plan show --campaign initial
 symeraseme plan execute --campaign initial --dry-run
 
-# Send it from your own mail account, five requests per run
-export SYMERASEME_SMTP_HOST=smtp.example.com
-export SYMERASEME_SMTP_USER=you@example.com
-export SYMERASEME_SMTP_PASSWORD=symvault://email/smtp-password
+# Set up your own mail account once, then send, five requests per run
+symeraseme mail-account set --host smtp.example.com --username you@example.com --password-stdin
+symeraseme mail-account test
 symeraseme plan execute --campaign initial --consent "$(symeraseme grant execute)"
 
 # Sent a request by hand from your mail client? Record it so its deadline runs
@@ -190,6 +193,33 @@ symeraseme footprint scan --registrations --confirm
 
 Destructive execution requires explicit consent. Review the plan first and use
 `symeraseme grant execute --ttl 3600` for a short-lived automation token.
+
+### Mail account
+
+Requests leave from your own mail account. Set it up in the macOS app
+(Settings, Mail Account) or with `symeraseme mail-account set`. The settings are
+kept in `mail-account.toml` in the data directory, readable only by you. The
+file never holds the password:
+
+- `--password-stdin` reads one line and puts it into the OS keyring. A terminal
+  does not show the typed password. The keyring entry belongs to the server and
+  the user name, so a file changed to another server finds no password.
+- `--password-ref` stores a secret reference (`symvault://`, `vault://`,
+  `env://`, `keychain://`).
+
+Port 465 uses TLS from the first byte, every other port STARTTLS. Many
+providers require an app password. `mail-account show` prints the settings in
+use, `test` sends a mail to your own address and `remove` deletes the account
+and the stored password. No MCP tool can read or change the account.
+
+For servers and scripts the variables still work. While
+`SYMERASEME_SMTP_HOST` is set, they decide alone and the file is ignored:
+
+```bash
+export SYMERASEME_SMTP_HOST=smtp.example.com
+export SYMERASEME_SMTP_USER=you@example.com
+export SYMERASEME_SMTP_PASSWORD=symvault://email/smtp-password
+```
 
 Breach monitoring is off by default. `symeraseme monitor settings --enabled true`
 first prints the complete privacy notice and requires a second call with
@@ -254,10 +284,12 @@ Monitoring settings (`enabled`, `email_notifications`, `mac_notifications`,
 `symeraseme monitor settings --enabled true|false --email-notifications true|false
 --mac-notifications true|false --monthly true|false --confirm`. The optional
 HIBP key reference comes from `SYMERASEME_HIBP_KEY_REF` (a secret reference, never
-a literal key). Monitoring email delivery uses the existing `SYMERASEME_SMTP_*`
-settings and outgoing-mail consent rules. `SYMERASEME_FOOTPRINT_SUMMARY=1`
-enables a local-provider footprint summary; it is off by default, rejects remote
-providers and falls back to the deterministic template.
+a literal key). Monitoring email delivery uses the same mail account and
+outgoing-mail consent rules. `SYMERASEME_FOOTPRINT_SUMMARY=1` lets a model word
+the footprint summary from redacted figures. It is off by default and falls back
+to the deterministic template. `ollama`, the default, runs on this machine;
+`agent` starts a program on this machine that sends the redacted figures to its
+own model provider. Other providers are rejected.
 
 ## Development
 
@@ -283,7 +315,7 @@ make app-test
 ./app/SymairaEraseMe/build.sh
 
 # Local development packaging example only; not a release-version claim
-VERSION=0.28.0 ./scripts/package-dmg.sh
+VERSION=0.29.0 ./scripts/package-dmg.sh
 ```
 
 Use a full-history clone. Even then, squash merges and deleted feature branches
@@ -348,9 +380,9 @@ Tags matching `v*` trigger [.github/workflows/release.yml](.github/workflows/rel
    pushing a new tag. Published releases can no longer accept asset changes.
 6. When an immutable canary is promoted to stable after its acceptance checks,
    the Homebrew publisher downloads the exact release archives, verifies their
-   checksums, and updates `danieljustus/homebrew-tap/Formula/symeraseme.rb`.
+   checksums, and updates `Formula/symeraseme.rb` and `Casks/symeraseme-app.rb`
+   in `danieljustus/homebrew-tap` with one pull request.
 
-No GUI Homebrew cask is configured; the macOS GUI is distributed as a DMG.
 Previously published `v0.13.0` dual-backend prerelease assets remain unchanged;
 `v0.12.1` is the last Go-only stable release. The `v0.14.0` canary introduced
 the Rust-only package layout; version 0.14.1 added identity/consent safety fixes
