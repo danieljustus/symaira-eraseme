@@ -16,6 +16,7 @@ use std::path::Path;
 use symeraseme_core::campaign;
 use symeraseme_core::config::{Config, ConfigContext, skipped_project_file};
 use symeraseme_core::deadlines::{self, RunOpts, TickAction, TickOutcome};
+use symeraseme_core::email::account::is_plain_address;
 use symeraseme_core::identity::{
     ConsentOptions, ConsentStore, MasterKeyResolver, Profile, ProfileError, ProfilePaths,
     init_profile, load_profile, profile_exists,
@@ -2242,35 +2243,6 @@ fn show_profile_command(parsed: &Parsed) -> Answer {
         }
         output
     })
-}
-
-/// Go accepts the address only when `mail.ParseAddress` round-trips it
-/// unchanged: a bare dot-atom local part, `@`, and a dot-atom or bracketed
-/// domain literal. Display names and quoted local parts never round-trip.
-fn is_plain_address(email: &str) -> bool {
-    let Some((local, domain)) = email.rsplit_once('@') else {
-        return false;
-    };
-    if !is_dot_atom(local) {
-        return false;
-    }
-    if let Some(literal) = domain.strip_prefix('[').and_then(|v| v.strip_suffix(']')) {
-        return !literal.is_empty()
-            && literal
-                .chars()
-                .all(|c| c > ' ' && c != '[' && c != ']' && c != '\\' && c != '\u{7f}');
-    }
-    is_dot_atom(domain)
-}
-
-fn is_dot_atom(value: &str) -> bool {
-    !value.is_empty()
-        && value.split('.').all(|atom| {
-            !atom.is_empty()
-                && atom.chars().all(|c| {
-                    c.is_ascii_alphanumeric() || "!#$%&'*+-/=?^_`{|}~".contains(c) || !c.is_ascii()
-                })
-        })
 }
 
 fn normalize_template_name(input: &str) -> &str {

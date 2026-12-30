@@ -55,6 +55,20 @@ impl fmt::Debug for SmtpConfig {
 pub struct NetSmtpTransport {
     config: SmtpConfig,
     tls_config: Option<Arc<ClientConfig>>,
+    implicit_tls_port: i64,
+}
+
+/// How far a transaction got, so that a caller can explain a failure.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SmtpStage {
+    Connect,
+    Greeting,
+    /// Setting up encryption, up to the first answer through it.
+    Tls,
+    Auth,
+    Sender,
+    /// Recipients and message data.
+    Message,
 }
 
 impl NetSmtpTransport {
@@ -62,7 +76,15 @@ impl NetSmtpTransport {
         Self {
             config,
             tls_config: None,
+            implicit_tls_port: 465,
         }
+    }
+
+    /// The port that speaks TLS from the first byte, 465 unless a test serves
+    /// it elsewhere. Every other port upgrades with STARTTLS.
+    pub fn with_implicit_tls_port(mut self, port: i64) -> Self {
+        self.implicit_tls_port = port;
+        self
     }
 
     /// Explicit roots/configuration for applications with a private CA.
@@ -71,7 +93,42 @@ impl NetSmtpTransport {
         self
     }
 
-    fn send_inner(&self, recipients: Option<&[String]>, raw: &[u8]) -> Result<(), String> {
+    /// TLS over a connected socket; the handshake runs with the first read.
+    fn encrypt(&self, socket: TcpStream) -> Result<Connection, String> {
+        let tls = match &self.tls_config {
+            Some(config) => config.clone(),
+            None => {
+                let roots: RootCertStore = crate::email::imap::client::platform_root_store()
+                    .map_err(|e| e.replace("email: imap error: ", ""))?;
+                Arc::new(
+                    ClientConfig::builder_with_provider(Arc::new(
+                        rustls::crypto::aws_lc_rs::default_provider(),
+                    ))
+                    .with_safe_default_protocol_versions()
+                    .map_err(|e| e.to_string())?
+                    .with_root_certificates(roots)
+                    .with_no_client_auth(),
+                )
+            }
+        };
+        let name = self
+            .config
+            .host
+            .clone()
+            .try_into()
+            .map_err(|_| "invalid SMTP TLS server name")?;
+        let connection = ClientConnection::new(tls, name).map_err(|e| e.to_string())?;
+        Ok(Connection::Tls(Box::new(StreamOwned::new(
+            connection, socket,
+        ))))
+    }
+
+    fn send_inner(
+        &self,
+        recipients: Option<&[String]>,
+        raw: &[u8],
+        stage: &mut SmtpStage,
+    ) -> Result<(), String> {
         let recipients = recipients
             .filter(|items| !items.is_empty())
             .ok_or("no recipients")?;
@@ -111,13 +168,25 @@ impl NetSmtpTransport {
         socket
             .set_write_timeout(Some(timeout))
             .map_err(|e| e.to_string())?;
+        let implicit_tls = cfg.use_tls && cfg.port == self.implicit_tls_port;
+        *stage = if implicit_tls {
+            SmtpStage::Tls
+        } else {
+            SmtpStage::Greeting
+        };
+        let connection = if implicit_tls {
+            self.encrypt(socket)?
+        } else {
+            Connection::Plain(socket)
+        };
         let mut session = Session {
-            io: BufReader::new(Connection::Plain(socket)),
+            io: BufReader::new(connection),
             extensions: BTreeSet::new(),
         };
         session.expect(220)?;
         session.hello()?;
-        if cfg.use_tls {
+        if cfg.use_tls && !implicit_tls {
+            *stage = SmtpStage::Tls;
             if !session.extensions.contains("STARTTLS") {
                 return Err("SMTP server does not support STARTTLS".into());
             }
@@ -128,36 +197,13 @@ impl NetSmtpTransport {
             let Connection::Plain(socket) = session.io.into_inner() else {
                 unreachable!()
             };
-            let tls = match &self.tls_config {
-                Some(config) => config.clone(),
-                None => {
-                    let roots: RootCertStore = crate::email::imap::client::platform_root_store()
-                        .map_err(|e| e.replace("email: imap error: ", ""))?;
-                    Arc::new(
-                        ClientConfig::builder_with_provider(Arc::new(
-                            rustls::crypto::aws_lc_rs::default_provider(),
-                        ))
-                        .with_safe_default_protocol_versions()
-                        .map_err(|e| e.to_string())?
-                        .with_root_certificates(roots)
-                        .with_no_client_auth(),
-                    )
-                }
-            };
-            let name = cfg
-                .host
-                .clone()
-                .try_into()
-                .map_err(|_| "invalid SMTP TLS server name")?;
-            let connection = ClientConnection::new(tls, name).map_err(|e| e.to_string())?;
             session = Session {
-                io: BufReader::new(Connection::Tls(Box::new(StreamOwned::new(
-                    connection, socket,
-                )))),
+                io: BufReader::new(self.encrypt(socket)?),
                 extensions: BTreeSet::new(),
             };
             session.hello()?;
         }
+        *stage = SmtpStage::Auth;
         if let Some(token) = &cfg.oauth2 {
             if token.username.is_empty() || token.access_token.is_empty() {
                 return Err("oauth2 username/token is empty".into());
@@ -179,6 +225,7 @@ impl NetSmtpTransport {
             let payload = format!("\0{}\0{}", cfg.username, cfg.password);
             session.authenticate("PLAIN", payload.as_bytes(), "unexpected server challenge")?;
         }
+        *stage = SmtpStage::Sender;
         let mut mail = format!("MAIL FROM:<{}>", cfg.from);
         validate_line(&cfg.from)?;
         if session.extensions.contains("8BITMIME") {
@@ -188,6 +235,7 @@ impl NetSmtpTransport {
             mail.push_str(" SMTPUTF8");
         }
         session.command(&mail, 250)?;
+        *stage = SmtpStage::Message;
         for recipient in recipients {
             validate_line(recipient)?;
             session.command(&format!("RCPT TO:<{recipient}>"), 25)?;
@@ -225,6 +273,19 @@ impl NetSmtpTransport {
 
 impl SmtpTransport for NetSmtpTransport {
     fn send(&self, recipients: Option<&[String]>, raw: &[u8]) -> Result<(), String> {
+        self.send_reporting_stage(recipients, raw)
+            .map_err(|(_, error)| error)
+    }
+}
+
+impl NetSmtpTransport {
+    /// [`SmtpTransport::send`], naming the stage of a failure. The error text
+    /// is redacted the same way.
+    pub fn send_reporting_stage(
+        &self,
+        recipients: Option<&[String]>,
+        raw: &[u8],
+    ) -> Result<(), (SmtpStage, String)> {
         let cfg = &self.config;
         let plain = format!("\0{}\0{}", cfg.username, cfg.password);
         let escaped_password = smtp_quoted_error(&cfg.password);
@@ -246,8 +307,9 @@ impl SmtpTransport for NetSmtpTransport {
             let escaped = smtp_quoted_error(&token.access_token);
             secrets.push(escaped[1..escaped.len() - 1].to_owned());
         }
-        self.send_inner(recipients, raw)
-            .map_err(|error| redact_error(&error, &secrets))
+        let mut stage = SmtpStage::Connect;
+        self.send_inner(recipients, raw, &mut stage)
+            .map_err(|error| (stage, redact_error(&error, &secrets)))
     }
 }
 

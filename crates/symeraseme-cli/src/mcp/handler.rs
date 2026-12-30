@@ -32,13 +32,14 @@ use symeraseme_core::campaign;
 use symeraseme_core::config::ConfigContext;
 use symeraseme_core::confirmation;
 use symeraseme_core::email::config::{
-    ImapConfigOptions, SMTP_NOT_CONFIGURED, load_imap_config_with_options, load_smtp_config,
+    ImapConfigOptions, SMTP_NOT_CONFIGURED, load_imap_config_with_options, load_smtp_config_for,
+    load_smtp_config_with, process_environment,
 };
 use symeraseme_core::email::hwm::HwmStore;
 use symeraseme_core::email::inbox_store::InboxStore;
 use symeraseme_core::email::service::InboxService;
 use symeraseme_core::email::session::ImapDialer;
-use symeraseme_core::email::smtp::NetSmtpTransport;
+use symeraseme_core::email::smtp::{NetSmtpTransport, SmtpConfig};
 use symeraseme_core::email::types::{MatchMethod, MatchedMessage, RemovalRequest};
 use symeraseme_core::identity::{
     ConsentError, ConsentOptions, ConsentStore, DEFAULT_TOKEN_TTL, GrantOptions, GrantOutcome,
@@ -363,6 +364,17 @@ impl ContractHandler {
         (paths, keys)
     }
 
+    /// The sender of this handler's configuration, read on every call, so a
+    /// running server sees a changed mail account. Without a configuration only
+    /// the variables count: a test handler never reaches the user's account.
+    fn smtp_config(&self) -> Result<Option<SmtpConfig>, ToolError> {
+        match &self.config {
+            Some(context) => load_smtp_config_for(context),
+            None => load_smtp_config_with(&process_environment()),
+        }
+        .map_err(ToolError)
+    }
+
     /// Opens the store the way Go's `dataStore()` does.
     fn open_store(&self) -> Result<Store, ToolError> {
         let config = self
@@ -463,8 +475,7 @@ impl ContractHandler {
             None
         } else {
             Some(
-                load_smtp_config()
-                    .map_err(ToolError)?
+                self.smtp_config()?
                     .ok_or_else(|| ToolError(SMTP_NOT_CONFIGURED.to_owned()))?,
             )
         };
@@ -742,7 +753,7 @@ impl ContractHandler {
             let smtp = if dry_run {
                 None
             } else {
-                load_smtp_config().map_err(ToolError)?.map(|config| {
+                self.smtp_config()?.map(|config| {
                     let from = config.from.clone();
                     (NetSmtpTransport::new(config), from)
                 })
