@@ -23,6 +23,18 @@ const WINDOWS_1252: [char; 32] = [
     '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
 ];
 
+/// Where ISO-8859-15 differs from ISO-8859-1.
+const LATIN_9: [(u8, char); 8] = [
+    (0xa4, '€'),
+    (0xa6, 'Š'),
+    (0xa8, 'š'),
+    (0xb4, 'Ž'),
+    (0xb8, 'ž'),
+    (0xbc, 'Œ'),
+    (0xbd, 'œ'),
+    (0xbe, 'Ÿ'),
+];
+
 const ENTITIES: [(&str, &str); 30] = [
     ("amp", "&"),
     ("lt", "<"),
@@ -283,9 +295,15 @@ fn decode_charset(charset: &str, bytes: &[u8]) -> String {
         }
         Err(_) if single_byte || matches!(charset, "" | "us-ascii") => bytes
             .iter()
-            .map(|byte| match byte {
-                0x80..=0x9f => WINDOWS_1252[usize::from(byte - 0x80)],
-                _ => char::from(*byte),
+            .map(|byte| {
+                let latin_9 = LATIN_9
+                    .iter()
+                    .find(|(code, _)| charset == "iso-8859-15" && code == byte);
+                match (latin_9, byte) {
+                    (Some((_, character)), _) => *character,
+                    (_, 0x80..=0x9f) => WINDOWS_1252[usize::from(byte - 0x80)],
+                    _ => char::from(*byte),
+                }
             })
             .collect(),
         Err(_) => String::from_utf8_lossy(bytes).into_owned(),
@@ -568,6 +586,9 @@ epilogue
     fn a_declared_single_byte_text_keeps_its_last_character() {
         let latin = b"Content-Type: text/plain; charset=ISO-8859-1\r\n";
         assert_eq!(readable_text(latin, b"caf\xe9"), "café");
+        assert_eq!(readable_text(latin, b"5 \xa4"), "5 ¤");
+        let latin_9 = b"Content-Type: text/plain; charset=ISO-8859-15\r\n";
+        assert_eq!(readable_text(latin_9, b"5 \xa4, \xbduvre"), "5 €, œuvre");
         // Mislabelled UTF-8 that the fetch limit cut off.
         assert_eq!(readable_text(latin, b"Gr\xc3\xbc\xc3"), "Grü");
     }
