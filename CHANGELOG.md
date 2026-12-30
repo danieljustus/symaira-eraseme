@@ -4,8 +4,30 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Security
+
+- zbus 5.19.2 and zvariant 5.15.2 fix RUSTSEC-2026-0740 and RUSTSEC-2026-0741.
+  On Linux another program on the same D-Bus could end the connection to the
+  keyring or use up memory.
+
 ### Fixed
 
+- `generate-dashboard` and the MCP tool failed as soon as a campaign covered all
+  brokers. The dashboard and the HTML report now cover several campaigns over
+  the whole registry (#1478).
+- Replies of brokers were stored as the first 200 bytes of the raw mail, so the
+  classifier hardly saw a sentence and confirmation links were cut off. The
+  readable text is now stored with up to 10,000 bytes. Replies that are already
+  stored stay as they are (#1480).
+- `footprint scan` never found a GitHub account. Blocks, redirects and server
+  errors no longer count as "no account" but as `unknown` (#1481).
+- `poll-inbox` without a user name or password now says which setting is missing
+  instead of passing on an unclear answer of the server (#1490).
+- The Homebrew cask of the macOS app follows every release again. It had stayed
+  at 0.23.0 (#1491).
+- The documentation called the footprint summary local with the `agent`
+  provider too. Claude Code sends the redacted figures to its model provider
+  (#1493).
 - `schedule install` and `migrate` wrote cron and systemd entries that never ran
   for a directory with a space, `%`, `$`, quotes or another character with a
   meaning of its own; the generated `install.sh` had the same problem. A
