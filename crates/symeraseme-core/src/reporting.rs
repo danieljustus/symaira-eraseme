@@ -303,6 +303,32 @@ pub fn get_campaign_status(
     })))
 }
 
+/// End of the calendar horizon, `weeks` weeks after `now`. A `weeks` value so
+/// large that the date would leave the supported range is clamped to the last
+/// (or, when negative, the first) representable instant instead of panicking.
+fn calendar_horizon(now: OffsetDateTime, weeks: i64) -> OffsetDateTime {
+    weeks
+        .checked_mul(7)
+        .and_then(|days| days.checked_mul(86_400))
+        .map(Duration::seconds)
+        .and_then(|duration| now.checked_add(duration))
+        .unwrap_or_else(|| {
+            if weeks >= 0 {
+                OffsetDateTime::new_in_offset(
+                    time::Date::MAX,
+                    time::Time::MAX,
+                    time::UtcOffset::UTC,
+                )
+            } else {
+                OffsetDateTime::new_in_offset(
+                    time::Date::MIN,
+                    time::Time::MIDNIGHT,
+                    time::UtcOffset::UTC,
+                )
+            }
+        })
+}
+
 /// Mirrors Go's `GetCalendar`: unresolved markers grouped by ISO week.
 pub fn get_calendar(
     store: &Store,
@@ -310,7 +336,7 @@ pub fn get_calendar(
     weeks: i64,
     now: OffsetDateTime,
 ) -> rusqlite::Result<Value> {
-    let horizon = now + Duration::days(weeks * 7);
+    let horizon = calendar_horizon(now, weeks);
     let (_, requests) = load_scope(store, campaign_id)?;
     let mut buckets: BTreeMap<String, Vec<Value>> = BTreeMap::new();
     let (mut entries, mut overdue) = (0i64, 0i64);
