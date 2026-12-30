@@ -13,6 +13,14 @@ schedule install` once after the update.
 - zbus 5.19.2 and zvariant 5.15.2 fix RUSTSEC-2026-0740 and RUSTSEC-2026-0741.
   On Linux another program on the same D-Bus could end the connection to the
   keyring or use up memory.
+- Over MCP, `poll_inbox` no longer looks up a secret reference from the caller,
+  and it uses the configured IMAP account only with the configured server. An
+  agent misled by a mail could have sent a stored secret to any server. If you
+  poll another server than Gmail over MCP, set `IMAP_HOST` for the MCP server.
+- Over MCP, `generate_report` and `generate_dashboard` only create new `.html`,
+  `.json` or `.csv` files, and `generate_scheduler` replaces no file and writes
+  no script for another program. An agent could have overwritten any file of
+  yours, also the script of the daily job. The commands are unchanged.
 
 ### Added
 

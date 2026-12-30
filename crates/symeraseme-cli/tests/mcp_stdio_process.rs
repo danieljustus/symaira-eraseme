@@ -121,6 +121,9 @@ fn stdio_poll_inbox_default_dialer_reaches_local_starttls() {
         .env("SYMERASEME_DATA_DIR", &data)
         // Without one the poll stops before it connects.
         .env("IMAP_PASSWORD", "unused")
+        // An agent reaches only the server that is configured.
+        .env("IMAP_HOST", "127.0.0.1")
+        .env("IMAP_PORT", server.port.to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

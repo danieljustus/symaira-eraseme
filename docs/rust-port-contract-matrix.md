@@ -206,6 +206,16 @@ and `poll_inbox_stores_replies_and_continues_after_them`.
   whole registry (#1478). The report template gets the first 100 requests of a
   campaign, which is all it lists, and the full number.
 
+## Post-cutover contract change: limits for an agent (2026-12-30)
+
+The MCP servers run with `ContractHandler::for_agents`, the command line does
+not. For an agent, `poll_inbox` refuses secret references and uses the
+configured account only with the configured server. `generate_report` and
+`generate_dashboard` create new `.html`, `.json` or `.csv` files only.
+`generate_scheduler` replaces no file and takes `symeraseme_bin`,
+`venv_activate` and `project_dir` only with `dry_run`. Go gave an agent the same
+rights as the user. The descriptions in `tools/list` name the limits.
+
 ## Post-cutover contract change: the scheduler logs next to its wrapper (2026-12-28)
 
 Go's launchd units sent the output of every job to `/tmp/<label>.log` and

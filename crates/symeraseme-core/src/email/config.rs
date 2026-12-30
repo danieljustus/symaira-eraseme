@@ -26,8 +26,10 @@ pub struct ImapConfigOptions {
 /// Why nothing can be sent when [`load_smtp_config`] finds no host.
 pub const SMTP_NOT_CONFIGURED: &str = "SMTP is not configured: run 'symeraseme mail-account set' or enter the mail account in the app's Settings, or set SYMERASEME_SMTP_HOST, SYMERASEME_SMTP_USER and SYMERASEME_SMTP_PASSWORD (a symvault:// reference works)";
 
-const PASSWORD_ENV: &str = "IMAP_PASSWORD";
-const OAUTH2_ENV: &str = "IMAP_OAUTH2_ACCESS_TOKEN";
+pub const PASSWORD_ENV: &str = "IMAP_PASSWORD";
+pub const OAUTH2_ENV: &str = "IMAP_OAUTH2_ACCESS_TOKEN";
+pub const DEFAULT_IMAP_HOST: &str = "imap.gmail.com";
+pub const DEFAULT_IMAP_PORT: i64 = 993;
 
 /// Reads the process environment. Prefer [`load_imap_config_with`] where the
 /// environment is already known.
@@ -43,7 +45,7 @@ pub fn load_imap_config_with(
     options: ImapConfigOptions,
     environment: &BTreeMap<String, String>,
 ) -> Result<ImapConfig, String> {
-    let port = env_port("IMAP_PORT", 993, environment)?;
+    let port = env_port("IMAP_PORT", DEFAULT_IMAP_PORT, environment)?;
     let username = env_value("IMAP_USERNAME", environment).unwrap_or_default();
     let mut oauth_username = env_value("IMAP_OAUTH2_USERNAME", environment).unwrap_or_default();
     if oauth_username.is_empty() {
@@ -82,7 +84,7 @@ pub fn load_imap_config_with(
     }
 
     Ok(ImapConfig {
-        host: env_default("IMAP_HOST", "imap.gmail.com", environment),
+        host: env_default("IMAP_HOST", DEFAULT_IMAP_HOST, environment),
         port,
         username,
         password,

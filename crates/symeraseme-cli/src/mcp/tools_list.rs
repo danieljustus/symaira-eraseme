@@ -82,6 +82,38 @@ pub(crate) fn tools_list(raw: &[u8]) -> ToolsListOutcome {
 /// The tools the server lists and validates calls against: the embedded
 /// catalogue with the post-cutover contract changes applied on top of it.
 ///
+/// What an agent may pass since 2026-12-30: tool, property and its description.
+const AGENT_LIMITS: [(&str, &str, &str); 7] = [
+    (
+        "poll_inbox",
+        "oauth2_access_token",
+        "OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST",
+    ),
+    ("generate_dashboard", "output", NEW_EXPORT),
+    ("generate_report", "output", NEW_EXPORT),
+    (
+        "generate_scheduler",
+        "output_dir",
+        "Output directory for config files; existing files are not replaced",
+    ),
+    (
+        "generate_scheduler",
+        "project_dir",
+        "Project directory path (only with dry_run)",
+    ),
+    (
+        "generate_scheduler",
+        "symeraseme_bin",
+        "Path to symeraseme binary (only with dry_run)",
+    ),
+    (
+        "generate_scheduler",
+        "venv_activate",
+        "Virtualenv activate script path (only with dry_run)",
+    ),
+];
+const NEW_EXPORT: &str = "Path of a new file that ends in .html, .json or .csv";
+
 /// The recorded catalogue (`internal/mcp/tools.json`) and the frozen
 /// `tools/list` records stay untouched history; each post-cutover change is an
 /// explicit, narrow override here (#1296: the compact `get_dashboard_data`;
@@ -98,6 +130,12 @@ pub(crate) fn catalogue_tools() -> Vec<Value> {
             // #1392: plan exactly the brokers named in `broker_ids`.
             Some("plan_create") => tool = with_broker_ids(tool),
             _ => {}
+        }
+        for (_, property, description) in AGENT_LIMITS
+            .iter()
+            .filter(|(tool, ..)| Some(*tool) == name.as_deref())
+        {
+            tool["inputSchema"]["properties"][property]["description"] = Value::from(*description);
         }
         tools.push(tool);
         // #1375: the one tool added after the Go catalogue was frozen.

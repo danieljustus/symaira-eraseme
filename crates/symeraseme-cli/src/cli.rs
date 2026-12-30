@@ -1240,7 +1240,7 @@ pub(crate) fn serve_stdio(notice: Option<Vec<u8>>) -> Answer {
     if let Some(bytes) = &notice {
         let _ = std::io::stderr().write_all(bytes);
     }
-    let handler = contract_handler()?;
+    let handler = contract_handler()?.for_agents();
     let mut input = std::io::stdin().lock();
     let mut output = std::io::stdout().lock();
     crate::mcp::stream::serve_stdio(&mut input, &mut output, &handler)?;
@@ -1261,7 +1261,8 @@ pub(crate) fn serve_http(
         let _ = std::io::stderr().write_all(&bytes);
     }
     crate::mcp::http::serve(host, port, allow_remote, || {
-        contract_handler().map(|handler| std::sync::Arc::new(handler) as std::sync::Arc<_>)
+        contract_handler()
+            .map(|handler| std::sync::Arc::new(handler.for_agents()) as std::sync::Arc<_>)
     })?;
     Ok(Outcome::Stdout(Vec::new()))
 }

@@ -22,7 +22,7 @@ pub use profile::{
 };
 pub use resolve::{
     ENV_PREFIX, KEYCHAIN_PREFIX, OsSecretBackend, SYMVAULT_PREFIX, SecretBackend,
-    SecretBackendError, SecretResolutionError, SecretResolver, VAULT_PREFIX,
+    SecretBackendError, SecretResolutionError, SecretResolver, VAULT_PREFIX, is_secret_reference,
 };
 pub use secrets::{
     KEY_LENGTH, MASTER_KEY_ENV, MasterKey, MasterKeyError, MasterKeyResolver, PASSPHRASE_SALT,

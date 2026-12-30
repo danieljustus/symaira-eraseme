@@ -136,7 +136,7 @@ Parameters:
     - * `host` (string): IMAP server hostname
     - * `port` (integer): IMAP server port
     - * `username` (string): IMAP username (email address)
-    -   `oauth2_access_token` (string): OAuth2 access token or secret reference; resolved server-side and never returned
+    -   `oauth2_access_token` (string): OAuth2 access token. A secret reference is refused; stored credentials come from the IMAP_* variables of the server and are used only with IMAP_HOST
     -   `oauth2_username` (string): OAuth2 username (defaults to the IMAP username)
     - * `since_days` (integer): Fetch messages from the last N days
     - * `ssl` (boolean): Use SSL/TLS connection
@@ -146,6 +146,7 @@ Parameters:
 Implementation details:
 - **Adapter**: Production adapter is the Rust IMAP client in `email/imap` over TLS 1.2+. It reads at most the first 64 KiB of a mail's headers and of its text.
 - **Authentication**: Supports standard IMAP LOGIN as well as SASL XOAUTH2. Passwords and access tokens are resolved safely and never emitted in logs or error strings. Without a user name, or without a password and token, the poll stops before it connects and names what is missing.
+- **Agent limits**: Over MCP the caller names the server, and a mail it read may have told it which one. A secret reference in an argument is therefore refused, and the configured `IMAP_PASSWORD` or `IMAP_OAUTH2_ACCESS_TOKEN` is used only when host and port match `IMAP_HOST` (default `imap.gmail.com`) and `IMAP_PORT` (default 993) of the server. The `poll-inbox` command has no such limit.
 - **Persistent HWM**: High-water marks and `UIDVALIDITY` state are persisted per login name, host and folder in the `imap_state` SQLite table in `symeraseme.db`. UIDVALIDITY changes trigger a cold re-scan. One poll reads the oldest 50 mails after the mark (`IMAP_MAX_MESSAGES`), the next poll continues there. `since_days` bounds only the first poll of a folder, which has no mark yet. A mark of the Go version, which knew only the host, is continued by the first login that polls there.
 - **Config Precedence**: Command flags > MCP tool arguments > Environment variables (`IMAP_HOST`, `IMAP_PORT`, `IMAP_USERNAME`, `IMAP_PASSWORD`, `IMAP_OAUTH2_USERNAME`, `IMAP_OAUTH2_ACCESS_TOKEN`, `IMAP_SSL`, `IMAP_FOLDER`, `IMAP_SINCE_DAYS`) > Built-in defaults. The `poll-inbox` CLI exposes `--oauth2-access-token` and `--oauth2-username`; when both credentials are present, XOAUTH2 takes precedence over IMAP LOGIN.
 - **Deduplication**: When polling multiple folders, replies are deduplicated across folders by RFC 5322 `Message-ID`.
@@ -182,7 +183,7 @@ Generate an HTML dashboard with campaign analytics.
 Required: `—`
 
 Parameters:
-    -   `output` (string): Output file path
+    -   `output` (string): Path of a new file that ends in .html, .json or .csv
     -   `auto_open` (boolean): Open dashboard in browser after generation
     -   `auto_refresh` (integer): Auto-refresh interval in seconds (0 = disabled)
 
@@ -195,7 +196,7 @@ Required: `—`
 Parameters:
     -   `campaign_id` (string): Campaign identifier
     -   `format` (enum=['html', 'json', 'csv']): Report format
-    -   `output` (string): Output file path
+    -   `output` (string): Path of a new file that ends in .html, .json or .csv
     -   `all_campaigns` (boolean): Include all campaigns
 
 ### `manual_tasks_list`
@@ -280,13 +281,13 @@ Required: `—`
 
 Parameters:
     -   `platform` (enum=['cron', 'launchd', 'systemd']): Target platform (auto-detected if omitted)
-    -   `output_dir` (string): Output directory for config files
+    -   `output_dir` (string): Output directory for config files; existing files are not replaced
     -   `tick_hour` (integer): Hour to run tick engine
     -   `tick_minute` (integer): Minute to run tick engine
     -   `poll_hours` (string): Comma-separated hours for inbox polling
-    -   `project_dir` (string): Project directory path
-    -   `symeraseme_bin` (string): Path to symeraseme binary
-    -   `venv_activate` (string): Virtualenv activate script path
+    -   `project_dir` (string): Project directory path (only with dry_run)
+    -   `symeraseme_bin` (string): Path to symeraseme binary (only with dry_run)
+    -   `venv_activate` (string): Virtualenv activate script path (only with dry_run)
     -   `dry_run` (boolean): Preview without writing files
 
 ### `schedule_install`
