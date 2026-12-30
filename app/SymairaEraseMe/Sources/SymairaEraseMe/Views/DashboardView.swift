@@ -31,7 +31,7 @@ struct DashboardView: View {
         } content: {
             SymairaPageState(state: vm.state.pageState, loading: L("Loading dashboard…"), retry: { Task { await vm.refresh() } }) { data in
                 if data.totalRequests == 0 {
-                    SetupSteps(identity: serverManager.identity)
+                    SetupSteps(identity: serverManager.identity, mail: serverManager.mailAccount)
                     monitoringCard
                 } else {
                     monitoringCard

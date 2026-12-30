@@ -74,6 +74,66 @@ final class RustBackendIntegrationTests: XCTestCase {
         XCTAssertEqual(manager.identity.state, .ready(details))
     }
 
+    /// The JSON and the refusals the app relies on come from this command. Only
+    /// a secret reference is stored, so no keychain is involved.
+    @MainActor
+    func testMailAccountThroughTheRealCommand() async throws {
+        guard let binary = ProcessInfo.processInfo.environment["SYMERASEME_RUST_TEST_BINARY"],
+              FileManager.default.isExecutableFile(atPath: binary) else {
+            throw XCTSkip("Set SYMERASEME_RUST_TEST_BINARY to an executable Rust shadow binary")
+        }
+        let suite = TestDefaultsSuite("com.symaira.eraseme.mail-test")
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("symeraseme-mail-\(UUID().uuidString)", isDirectory: true)
+        isolateIdentity(in: dataDir)
+        // A developer's own variables would take precedence over the account
+        // under test, and "test" would then connect to their real server.
+        let inherited = ProcessInfo.processInfo.environment.filter { $0.key.hasPrefix("SYMERASEME_SMTP_") }
+        for name in inherited.keys { unsetenv(name) }
+        setenv("SYMERASEME_TEST_MAIL_SECRET", "dummy-mail-password", 1)
+        defer {
+            for (name, value) in inherited { setenv(name, value, 1) }
+            unsetenv("SYMERASEME_TEST_MAIL_SECRET")
+            suite.remove()
+            try? FileManager.default.removeItem(at: dataDir)
+        }
+        let manager = ServerManager(
+            resourceURL: nil, executableURL: nil, apiKeyStore: InMemoryAPIKeyStore(), defaults: suite.defaults,
+            probe: { .unreachable })
+        manager.binaryPath = binary
+        manager.dataDir = dataDir.path
+        let mail = manager.mailAccount
+
+        await mail.load()
+        XCTAssertEqual(mail.state, .missing)
+        let port = try Self.freePort()
+        let set = try await manager.runCommand([
+            "mail-account", "set", "--host=127.0.0.1", "--port=\(port)", "--username=jane@example.invalid",
+            "--password-ref=env://SYMERASEME_TEST_MAIL_SECRET",
+        ])
+        XCTAssertEqual(set.exitCode, 0, set.stderrText)
+        await mail.load()
+        XCTAssertEqual(mail.account?.password, "reference")
+        XCTAssertEqual(mail.account?.encryption, "starttls")
+
+        // Nobody listens there.
+        let test = await mail.sendTest()
+        XCTAssertFalse(test.sent)
+        XCTAssertEqual(test.message, MailAccountStore.message(forReason: "unreachable"), test.detail ?? "")
+
+        let refused = await mail.save(
+            host: "smtp.example.invalid", port: "587", username: "jane@example.invalid", from: "", password: "")
+        XCTAssertEqual(refused, L("Enter the password. The stored one is kept only for the same server and user name."))
+        let changed = await mail.save(
+            host: "127.0.0.1", port: "465", username: "jane@example.invalid", from: "", password: "")
+        XCTAssertNil(changed)
+        XCTAssertEqual(mail.account?.encryption, "tls")
+
+        let removed = await mail.remove()
+        XCTAssertNil(removed)
+        XCTAssertEqual(mail.state, .missing)
+    }
+
     @MainActor
     func testDefaultBundledRustLaunchAuthToolsAndShutdown() async throws {
         guard let bundle = ProcessInfo.processInfo.environment["SYMERASEME_RUST_TEST_APP_BUNDLE"] else {

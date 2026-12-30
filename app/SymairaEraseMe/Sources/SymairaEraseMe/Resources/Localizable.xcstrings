@@ -4410,6 +4410,426 @@
           }
         }
       }
+    },
+    "Mail Account": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Konto"
+          }
+        }
+      }
+    },
+    "Loading mail account…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Konto wird geladen…"
+          }
+        }
+      }
+    },
+    "Not set up yet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch nicht eingerichtet"
+          }
+        }
+      }
+    },
+    "The mail account cannot be read": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das E-Mail-Konto kann nicht gelesen werden"
+          }
+        }
+      }
+    },
+    "Set Up Mail Account…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Konto einrichten…"
+          }
+        }
+      }
+    },
+    "Edit Mail Account…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Konto ändern…"
+          }
+        }
+      }
+    },
+    "Set up your mail account": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Konto einrichten"
+          }
+        }
+      }
+    },
+    "Requests go out by email from your own address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Anfragen gehen per E-Mail von deiner eigenen Adresse aus."
+          }
+        }
+      }
+    },
+    "Requests go out from this account. The password is stored in the keychain of this Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von diesem Konto gehen die Anfragen aus. Das Passwort liegt im Schlüsselbund dieses Macs."
+          }
+        }
+      }
+    },
+    "The password is stored in the keychain of this Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Passwort liegt im Schlüsselbund dieses Macs."
+          }
+        }
+      }
+    },
+    "Provider": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anbieter"
+          }
+        }
+      }
+    },
+    "Other Provider": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anderer Anbieter"
+          }
+        }
+      }
+    },
+    "Server": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
+    "User Name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benutzername"
+          }
+        }
+      }
+    },
+    "Sender Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absenderadresse"
+          }
+        }
+      }
+    },
+    "Same as the user name": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie der Benutzername"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passwort"
+          }
+        }
+      }
+    },
+    "Leave empty to keep it": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leer lassen, um es zu behalten"
+          }
+        }
+      }
+    },
+    "Encryption": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselung"
+          }
+        }
+      }
+    },
+    "None": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine"
+          }
+        }
+      }
+    },
+    "Stored in the keychain": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Schlüsselbund gespeichert"
+          }
+        }
+      }
+    },
+    "Read from a secret reference": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus einer Secret-Referenz gelesen"
+          }
+        }
+      }
+    },
+    "Read from an environment variable": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus einer Umgebungsvariablen gelesen"
+          }
+        }
+      }
+    },
+    "The SYMERASEME_SMTP environment variables are set and take precedence over a stored account.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Umgebungsvariablen SYMERASEME_SMTP sind gesetzt und haben Vorrang vor einem gespeicherten Konto."
+          }
+        }
+      }
+    },
+    "Send Test Mail to Myself": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testmail an mich senden"
+          }
+        }
+      }
+    },
+    "Sending test mail…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testmail wird gesendet…"
+          }
+        }
+      }
+    },
+    "Remove…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernen…"
+          }
+        }
+      }
+    },
+    "Remove Mail Account?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail-Konto entfernen?"
+          }
+        }
+      }
+    },
+    "The settings and the stored password are deleted. No request can be sent until an account is set up again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einstellungen und das gespeicherte Passwort werden gelöscht. Bis wieder ein Konto eingerichtet ist, kann keine Anfrage versendet werden."
+          }
+        }
+      }
+    },
+    "This provider needs an app password, not the account password.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Anbieter verlangt ein App-Passwort, nicht das Kontopasswort."
+          }
+        }
+      }
+    },
+    "First turn on POP3/IMAP access in the webmail settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuerst in den Webmail-Einstellungen den POP3/IMAP-Zugriff einschalten."
+          }
+        }
+      }
+    },
+    "Telekom needs the separate password for email programs.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Telekom verlangt das eigene Passwort für E-Mail-Programme."
+          }
+        }
+      }
+    },
+    "Test mail sent to %@. Check the inbox.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testmail an %@ gesendet. Bitte im Posteingang nachsehen."
+          }
+        }
+      }
+    },
+    "The server did not accept the test mail.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat die Testmail nicht angenommen."
+          }
+        }
+      }
+    },
+    "The server rejected the user name or password. Several providers need an app password instead of the account password.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat Benutzername oder Passwort abgelehnt. Mehrere Anbieter verlangen ein App-Passwort statt des Kontopassworts."
+          }
+        }
+      }
+    },
+    "The server cannot be reached. Check the server name, the port and the internet connection.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server ist nicht erreichbar. Bitte Servername, Port und Internetverbindung prüfen."
+          }
+        }
+      }
+    },
+    "No secure connection could be set up. Check the port.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es konnte keine sichere Verbindung aufgebaut werden. Bitte den Port prüfen."
+          }
+        }
+      }
+    },
+    "The server does not accept this sender address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server akzeptiert diese Absenderadresse nicht."
+          }
+        }
+      }
+    },
+    "The server did not answer in time.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server hat nicht rechtzeitig geantwortet."
+          }
+        }
+      }
+    },
+    "Enter a valid sender address. It is required when the user name is not an email address.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte eine gültige Absenderadresse eingeben. Sie ist erforderlich, wenn der Benutzername keine E-Mail-Adresse ist."
+          }
+        }
+      }
+    },
+    "Enter the password. The stored one is kept only for the same server and user name.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte das Passwort eingeben. Das gespeicherte bleibt nur bei gleichem Server und Benutzernamen erhalten."
+          }
+        }
+      }
+    },
+    "Enter a port between 1 and 65535.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitte einen Port zwischen 1 und 65535 eingeben."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

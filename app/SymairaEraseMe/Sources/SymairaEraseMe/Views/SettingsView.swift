@@ -26,6 +26,7 @@ struct SettingsView: View {
             // settings window adds no second scroll view (LAYOUT-5).
             Form {
                 IdentitySection(identity: serverManager.identity)
+                MailAccountSection(mail: serverManager.mailAccount)
                 appearanceSection
                 monitoringSection
                 serverSection
