@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `schedule install` and `migrate` wrote cron and systemd entries that never ran
+  for a directory with a space, `%`, `$`, quotes or another character with a
+  meaning of its own; the generated `install.sh` had the same problem. A
+  directory name with a line break is now refused (#1482).
+
 ## [v0.28.0] - 2026-12-28
 
 After the update, run `symeraseme schedule install` once if you use the daily

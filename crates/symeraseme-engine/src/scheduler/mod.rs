@@ -30,11 +30,44 @@ const WRAPPER_DIR_PLACEHOLDER: &str = "__WRAPPER_DIR__";
 /// Names the wrapper directory in the generated file `name`. Launchd units are
 /// XML.
 pub(crate) fn set_wrapper_dir(name: &str, content: &str, directory: &str) -> String {
-    if name.ends_with(".plist") {
-        content.replace(WRAPPER_DIR_PLACEHOLDER, &launchd::plist_escape(directory))
+    let directory = if name.ends_with(".plist") {
+        launchd::plist_escape(directory)
+    } else if name.ends_with(".service") {
+        systemd::escape(directory)
+    } else if name.ends_with(".sh") && needs_quoting(directory) {
+        // `install.sh` finds and escapes its directory itself.
+        return content.to_owned();
     } else {
-        content.replace(WRAPPER_DIR_PLACEHOLDER, directory)
+        directory.to_owned()
+    };
+    content.replace(WRAPPER_DIR_PLACEHOLDER, &directory)
+}
+
+/// Whether a shell, cron, systemd or `sed` could read `directory` as anything
+/// but that name. Every other directory is written as it is.
+fn needs_quoting(directory: &str) -> bool {
+    directory
+        .chars()
+        .any(|ch| ch.is_ascii() && !ch.is_ascii_alphanumeric() && !"/._-+,:@=~".contains(ch))
+}
+
+/// `directory` at the start of a crontab command. Cron ends the command at a
+/// `%` even inside quotes, so each one stands outside them as `\%`.
+fn cron_word(directory: &str) -> String {
+    if needs_quoting(directory) {
+        shell_quote(directory).replace('%', r"'\%'")
+    } else {
+        directory.to_owned()
     }
+}
+
+/// The directory the generated files are written to.
+fn output_directory(cfg: &Config) -> String {
+    working_directory()
+        .unwrap_or_default()
+        .join(&cfg.output_dir)
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// A supported scheduler backend.
@@ -381,6 +414,13 @@ pub fn generate(cfg: &Config) -> Result<BTreeMap<String, String>, SchedulerError
         if !(0..=23).contains(&hour) {
             return Err(SchedulerError::InvalidPollHour(hour));
         }
+    }
+    // No crontab line or unit file can carry these.
+    let directory = output_directory(cfg);
+    if directory.contains(['\n', '\r', '\0']) {
+        return Err(SchedulerError::ResolveOutputDirectory(io::Error::other(
+            format!("the directory name must not contain a line break or NUL, got {directory:?}"),
+        )));
     }
     let binary_path = resolve_binary_path(&cfg.binary_path)?;
     let project_dir = if cfg.project_dir.is_empty() {

@@ -408,7 +408,7 @@ fn install_cron(
     let content = generated.get("crontab.txt").cloned().unwrap_or_default();
     // Go's `contentWithWrapperDir` replaces the literal "{wrapper_dir}" for the
     // crontab render, which is a different token from the unit placeholder.
-    updated.push_str(&content.replace(CRON_WRAPPER_TOKEN, output_dir));
+    updated.push_str(&content.replace(CRON_WRAPPER_TOKEN, &super::cron_word(output_dir)));
 
     let staging = staging_path(output_dir, ".crontab-")?;
     fs::write(&staging, updated).map_err(|source| SchedulerError::WriteCronStaging {
