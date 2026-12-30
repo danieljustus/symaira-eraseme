@@ -69,11 +69,14 @@ impl SiteDefinition {
     /// What a probe answer says about the account. Only "not found" or the
     /// site's own marker mean that it does not exist; a redirect, a block or a
     /// server error says nothing.
-    fn verdict(&self, response: &HttpResponse) -> &'static str {
-        if self.is_hit(response) {
-            "hit"
-        } else if self.statuses.contains(&response.status) || matches!(response.status, 404 | 410) {
+    pub fn verdict(&self, response: &HttpResponse) -> &'static str {
+        let marker = self.missing_marker.as_deref();
+        if matches!(response.status, 404 | 410)
+            || marker.is_some_and(|marker| response.body.contains(marker))
+        {
             "miss"
+        } else if self.is_hit(response) {
+            "hit"
         } else {
             "unknown"
         }

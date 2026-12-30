@@ -148,6 +148,19 @@ fn missing_marker_rule_and_validation_fail_closed() {
     assert!(!sites[0].is_hit(&HttpResponse::new(200, &[], "No such user.")));
     assert!(sites[0].is_hit(&HttpResponse::new(200, &[], "profile")));
 
+    // "Not found" and the marker count before the accepted statuses.
+    sites[0].statuses.push(404);
+    for (status, body, expected) in [
+        (200, "profile", "hit"),
+        (200, "No such user.", "miss"),
+        (302, "No such user.", "miss"),
+        (404, "profile", "miss"),
+        (302, "profile", "unknown"),
+    ] {
+        let response = HttpResponse::new(status, &[], body);
+        assert_eq!(sites[0].verdict(&response), expected, "{status} {body}");
+    }
+
     let bad = source.replacen("category: technology", "category: unknown", 1);
     assert!(footprint::sites::parse_and_validate(&bad).is_err());
     assert!(validate_username("bad/name").is_err());
