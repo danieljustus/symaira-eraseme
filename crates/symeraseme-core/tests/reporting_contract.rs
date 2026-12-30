@@ -445,3 +445,26 @@ fn tied_totals_order_by_broker_id() {
         "equal totals must order by broker_id ascending"
     );
 }
+
+#[test]
+fn calendar_with_extreme_weeks_does_not_panic() {
+    let (_tree, store) = fixture_store();
+    let now = pinned_now();
+    let baseline = get_calendar(&store, "", 4, now).expect("calendar");
+    let baseline_entries = baseline["totals"]["entries"].as_i64().expect("entries");
+
+    for weeks in [i64::MAX, 9_999_999_999, 420_000, i64::MAX / 7] {
+        let calendar = get_calendar(&store, "", weeks, now).expect("calendar");
+        assert_eq!(calendar["horizon_weeks"].as_i64(), Some(weeks));
+        assert!(
+            calendar["totals"]["entries"].as_i64().expect("entries") >= baseline_entries,
+            "a far horizon keeps every entry of the default horizon"
+        );
+    }
+
+    for weeks in [i64::MIN, -9_999_999_999] {
+        let calendar = get_calendar(&store, "", weeks, now).expect("calendar");
+        assert_eq!(calendar["horizon_weeks"].as_i64(), Some(weeks));
+        assert_eq!(calendar["totals"]["entries"].as_i64(), Some(0));
+    }
+}
