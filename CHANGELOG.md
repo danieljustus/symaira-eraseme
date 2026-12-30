@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file.
   for a directory with a space, `%`, `$`, quotes or another character with a
   meaning of its own; the generated `install.sh` had the same problem. A
   directory name with a line break is now refused (#1482).
+- `schedule install` left the `poll` and `rescan` templates and wrappers of
+  earlier releases in `<data_dir>/schedules`, so running `install.sh` set all
+  three jobs up again. It now removes them, and the systemd `install.sh` enables
+  only the daily timer (#1495).
 
 ## [v0.28.0] - 2026-12-28
 

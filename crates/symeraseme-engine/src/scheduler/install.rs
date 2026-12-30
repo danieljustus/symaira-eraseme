@@ -264,6 +264,35 @@ pub fn retain_tick_only(files: &mut BTreeMap<String, String>) {
             .collect::<Vec<_>>()
             .join("\n\n");
     }
+    // systemd's `install.sh` names the timers it enables.
+    if let Some(script) = files.get_mut("install.sh") {
+        *script = script.replace(
+            "for timer in symeraseme-tick symeraseme-poll symeraseme-rescan; do",
+            "for timer in symeraseme-tick; do",
+        );
+    }
+}
+
+/// Removes the wrappers and templates an earlier run left in `output_dir` for
+/// the units a tick-only install leaves out; `install.sh` would set them up
+/// again (#1495).
+fn remove_non_tick_files(output_dir: &Path) -> Result<(), SchedulerError> {
+    for unit in NON_TICK_UNITS {
+        for name in [
+            format!("{unit}.sh"),
+            format!("{unit}.service"),
+            format!("{unit}.timer"),
+            format!("{}.plist", launchd_label(unit)),
+        ] {
+            let path = output_dir.join(name);
+            match fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(source) => return Err(SchedulerError::RemoveLegacyUnit { path, source }),
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Go's `ErrLegacyUnits` text.
@@ -328,6 +357,7 @@ pub fn install(options: &InstallOptions<'_>) -> Result<InstallResult, SchedulerE
         // launchd creates the log files here, readable for everyone.
         super::tighten_permissions(Path::new(&config.output_dir), 0o700)
             .map_err(SchedulerError::CreateOutputDirectory)?;
+        remove_non_tick_files(Path::new(&config.output_dir))?;
     }
     result.files = written
         .iter()
