@@ -10,6 +10,9 @@ use crate::email::session::ImapDialer;
 use crate::email::types::{ImapConfig, ImapError, MatchedMessage, RemovalRequest};
 use std::collections::HashMap;
 
+/// Room for a letter with its links. The classifier takes less than this.
+const REPLY_TEXT_BYTES: usize = 10_000;
+
 /// Persistence boundary for inbox replies. Implementations store bounded
 /// snippets and parsed metadata — never credentials or raw authentication
 /// responses.
@@ -43,7 +46,10 @@ impl<'a> InboxService<'a> {
         if let Some(store) = store {
             for reply in &matched {
                 store
-                    .insert(reply, &parse_email_body(&reply.message.body, 200))
+                    .insert(
+                        reply,
+                        &parse_email_body(&reply.message.text, REPLY_TEXT_BYTES),
+                    )
                     .map_err(|cause| {
                         ImapError::new(format!("email: persist inbox reply: {cause}"))
                     })?;

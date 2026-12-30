@@ -4,7 +4,7 @@ use std::fmt;
 use time::OffsetDateTime;
 
 /// One parsed mailbox message. Field order mirrors Go's `email.Message` because
-/// the wire form of this struct is part of the contract.
+/// the wire form of this struct is part of the contract. `text` is not in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     pub id: String,
@@ -13,6 +13,8 @@ pub struct Message {
     pub to: String,
     pub date: Option<OffsetDateTime>,
     pub body: String,
+    /// The decoded, readable text of `body`.
+    pub text: String,
     /// `None` reproduces Go's nil slice, which marshals as JSON `null`.
     pub flags: Option<Vec<String>>,
     pub message_id: String,

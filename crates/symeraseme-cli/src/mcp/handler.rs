@@ -4228,6 +4228,7 @@ mod tests {
                 to: "to@example.invalid".to_owned(),
                 date: None,
                 body: "Body".to_owned(),
+                text: String::new(),
                 flags: None,
                 message_id: "<m@example.invalid>".to_owned(),
                 thread_id: "t1".to_owned(),

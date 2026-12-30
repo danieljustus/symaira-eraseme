@@ -332,6 +332,7 @@ fn recorded_reply_matches_agree() {
                 to: String::new(),
                 date: None,
                 body: String::new(),
+                text: String::new(),
                 flags: None,
                 message_id: message["MessageID"]
                     .as_str()

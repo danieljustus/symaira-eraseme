@@ -178,6 +178,22 @@ The frozen transcripts stay untouched: `imap_transport_parity` undoes exactly th
 two changed arguments. Pinned by `crates/symeraseme-core/tests/imap_real_servers.rs`
 and `poll_inbox_stores_replies_and_continues_after_them`.
 
+## Post-cutover contract change: readable replies and a named missing account (2026-12-30)
+
+- `inbox_replies.snippet` holds the readable text of a reply (#1480), at most
+  10,000 bytes: transfer encoding, charset and multipart structure are resolved,
+  HTML is reduced to text and links, attachments are left out. Go stored the
+  first 200 bytes of the raw body, which cut off confirmation links. The `Body`
+  in the answer of `poll_inbox` stays the raw one. Pinned by the tests in
+  `crates/symeraseme-core/src/email/text.rs`.
+- `poll_inbox` without a user name or without any credential stops before it
+  connects (#1490). Go went on without a login until the server refused the
+  folder. The recorded refused connection is replayed with a password. Pinned by
+  `poll_inbox_without_an_account_says_what_is_missing`.
+- `generate_dashboard` and the HTML report cover several campaigns over the
+  whole registry (#1478). The report template gets the first 100 requests of a
+  campaign, which is all it lists, and the full number.
+
 ## Post-cutover contract change: the scheduler logs next to its wrapper (2026-12-28)
 
 Go's launchd units sent the output of every job to `/tmp/<label>.log` and
