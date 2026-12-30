@@ -2,8 +2,9 @@
 //! so that a program started without a shell, such as the app, can send too.
 //!
 //! The file never holds a password. Either the password is in the OS keyring
-//! (service [`KEYRING_SERVICE`], account = user name), or the field `password`
-//! is a secret reference. `SYMERASEME_SMTP_HOST` still decides alone when it
+//! (service [`KEYRING_SERVICE`], account = `<user name>@<server>`), or the field
+//! `password` is a secret reference. The server is part of the keyring account,
+//! so a file edited to name another server finds no password to send there. `SYMERASEME_SMTP_HOST` still decides alone when it
 //! is set (see [`crate::email::config::load_smtp_config_from`]).
 
 use std::collections::BTreeMap;
@@ -27,8 +28,18 @@ use crate::identity::{
 
 /// The settings file in the data directory.
 pub const ACCOUNT_FILE: &str = "mail-account.toml";
-/// Keyring service of a stored password; the keyring account is the user name.
+/// Keyring service of a stored password; see [`keyring_account`].
 pub const KEYRING_SERVICE: &str = "symeraseme-smtp";
+
+/// The keyring account of a password, bound to the server it belongs to.
+fn keyring_account(username: &str, host: &str) -> String {
+    format!("{username}@{}", host.to_ascii_lowercase())
+}
+
+/// An `@` would let one keyring account stand for two servers.
+fn valid_host(host: &str) -> bool {
+    valid_line(host) && !host.contains('@')
+}
 
 /// The stored settings. `password_ref` is a secret reference, never a password.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -92,6 +103,9 @@ pub fn read_account(path: &Path) -> Result<Option<MailAccount>, String> {
             .ok_or_else(|| fail(&format!("field `{name}` must be a line of text")))
     };
     let host = string("host")?;
+    if !valid_host(&host) {
+        return Err(fail("field `host` must be a server name"));
+    }
     let username = string("username")?;
     let from = string("from")?;
     if !is_plain_address(&from) {
@@ -137,14 +151,16 @@ pub fn read_account(path: &Path) -> Result<Option<MailAccount>, String> {
     }))
 }
 
-/// The user name whose password the file keeps in the keyring. Read leniently,
-/// so that a file with one broken field still lets the entry be removed.
-fn keyring_user(path: &Path) -> Option<String> {
+/// The keyring account that the file uses, if its password is in the keyring.
+/// Read leniently, so that a file with one broken field still lets the entry be
+/// removed.
+fn stored_keyring_account(path: &Path) -> Option<String> {
     let table: toml::Table = toml::from_str(&read_text(path).ok()??).ok()?;
     if table.contains_key("password") {
         return None;
     }
-    table.get("username")?.as_str().map(str::to_owned)
+    let text = |name: &str| table.get(name).and_then(toml::Value::as_str);
+    Some(keyring_account(text("username")?, text("host")?))
 }
 
 /// Validates and stores an account. The keyring is written before the file and
@@ -161,8 +177,8 @@ pub fn save_account(
 ) -> Result<MailAccount, String> {
     let host = host.trim();
     let username = username.trim();
-    if host.is_empty() || !valid_line(host) {
-        return Err("--host is required and must be one line".to_owned());
+    if !valid_host(host) {
+        return Err("--host is required and must be a server name".to_owned());
     }
     if username.is_empty() || !valid_line(username) {
         return Err("--username is required and must be one line".to_owned());
@@ -177,7 +193,8 @@ pub fn save_account(
             "--from must be an email address (required when the user name is not one)".to_owned(),
         );
     }
-    let old_user = keyring_user(path);
+    let old_entry = stored_keyring_account(path);
+    let entry = keyring_account(username, host);
     let mut account = MailAccount {
         host: host.to_owned(),
         port,
@@ -214,10 +231,10 @@ pub fn save_account(
                 return Err("the password must be one non-empty line".to_owned());
             }
             let previous = keyring
-                .get(KEYRING_SERVICE, username)
+                .get(KEYRING_SERVICE, &entry)
                 .map_err(|_| "cannot read the keychain; nothing was changed")?;
             keyring
-                .set(KEYRING_SERVICE, username, secret)
+                .set(KEYRING_SERVICE, &entry, secret)
                 .map_err(|_| "cannot store the password in the keychain; nothing was changed")?;
             previous_entry = Some(previous);
         }
@@ -225,8 +242,8 @@ pub fn save_account(
     if let Err(error) = write_account(path, &account) {
         if let Some(previous) = previous_entry {
             let restored = match previous {
-                Some(value) => keyring.set(KEYRING_SERVICE, username, &value),
-                None => keyring.delete(KEYRING_SERVICE, username),
+                Some(value) => keyring.set(KEYRING_SERVICE, &entry, &value),
+                None => keyring.delete(KEYRING_SERVICE, &entry),
             };
             if restored.is_err() {
                 return Err(format!(
@@ -236,8 +253,8 @@ pub fn save_account(
         }
         return Err(error);
     }
-    if let Some(old) = old_user
-        && (account.password_ref.is_some() || old != account.username)
+    if let Some(old) = old_entry
+        && (account.password_ref.is_some() || old != entry)
     {
         // The new account is complete; a leftover entry is unused and harmless.
         let _ = keyring.delete(KEYRING_SERVICE, &old);
@@ -279,9 +296,9 @@ pub fn remove_account(path: &Path, keyring: &dyn KeyringBackend) -> Result<bool,
         return Ok(false);
     }
     // Keyring first: a failure leaves the file, so the removal can be repeated.
-    if let Some(user) = keyring_user(path) {
+    if let Some(entry) = stored_keyring_account(path) {
         keyring
-            .delete(KEYRING_SERVICE, &user)
+            .delete(KEYRING_SERVICE, &entry)
             .map_err(|_| "cannot remove the password from the keychain; nothing was changed")?;
     }
     std::fs::remove_file(path)
@@ -300,7 +317,10 @@ pub(crate) fn smtp_config(
             .resolve(reference)
             .map_err(|error| format!("email: cannot resolve SMTP password: {error}"))?,
         None => keyring
-            .get(KEYRING_SERVICE, &account.username)
+            .get(
+                KEYRING_SERVICE,
+                &keyring_account(&account.username, &account.host),
+            )
             .map_err(|_| "email: cannot read the SMTP password from the keychain".to_owned())?
             .ok_or_else(|| {
                 "email: the keychain holds no password for the mail account; run 'symeraseme mail-account set --password-stdin' or enter it in the app's Settings"
@@ -353,9 +373,6 @@ pub fn view(environment: &BTreeMap<String, String>, path: &Path) -> Result<Accou
         // Without the password variable nothing is resolved.
         let mut unresolved = environment.clone();
         unresolved.remove(SMTP_PASSWORD_ENV);
-        if set(SMTP_FROM_ENV).is_none() && set(SMTP_USER_ENV).is_none() {
-            unresolved.insert(SMTP_FROM_ENV.to_owned(), "unset".to_owned());
-        }
         let config = load_smtp_config_with(&unresolved)?.ok_or("SMTP is not configured")?;
         let from = set(SMTP_FROM_ENV).or_else(|| set(SMTP_USER_ENV)).cloned();
         return Ok(AccountView {

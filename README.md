@@ -198,7 +198,9 @@ kept in `mail-account.toml` in the data directory, readable only by you. The
 file never holds the password:
 
 - `--password-stdin` reads one line and puts it into the OS keyring. On a
-  terminal the typed password is visible.
+  terminal the typed password is visible. The keyring entry belongs to the
+  server and the user name, so a file changed to another server finds no
+  password.
 - `--password-ref` stores a secret reference (`symvault://`, `vault://`,
   `env://`, `keychain://`).
 

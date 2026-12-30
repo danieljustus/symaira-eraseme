@@ -27,19 +27,24 @@ const SECRET: &str = "dummy-mail-password";
 const NEW_SECRET: &str = "dummy-second-password";
 const HOST: &str = "smtp.example.test";
 const USER: &str = "me@example.test";
+/// The keyring account: user name and server.
+const ENTRY: &str = "me@example.test@smtp.example.test";
 
 #[derive(Default)]
 struct Keyring {
     entries: Mutex<HashMap<(String, String), String>>,
     reads: Mutex<usize>,
+    /// A file to look at, and what it held when an entry was deleted.
+    watch: Mutex<Option<PathBuf>>,
+    seen_at_delete: Mutex<Vec<String>>,
 }
 
 impl Keyring {
-    fn stored(&self, user: &str) -> Option<String> {
+    fn stored(&self, account: &str) -> Option<String> {
         self.entries
             .lock()
             .unwrap()
-            .get(&(KEYRING_SERVICE.to_owned(), user.to_owned()))
+            .get(&(KEYRING_SERVICE.to_owned(), account.to_owned()))
             .cloned()
     }
 }
@@ -64,6 +69,12 @@ impl KeyringBackend for Keyring {
     }
 
     fn delete(&self, service: &str, username: &str) -> Result<(), KeyringError> {
+        if let Some(path) = self.watch.lock().unwrap().as_ref() {
+            self.seen_at_delete
+                .lock()
+                .unwrap()
+                .push(fs::read_to_string(path).unwrap_or_default());
+        }
         self.entries
             .lock()
             .unwrap()
@@ -171,7 +182,7 @@ fn the_password_is_in_the_keyring_and_never_in_the_file() {
     let text = fs::read_to_string(&path).unwrap();
     assert!(!text.contains(SECRET));
     assert!(!text.contains("password"));
-    assert!(keyring.stored(USER).as_deref() == Some(SECRET));
+    assert!(keyring.stored(ENTRY).as_deref() == Some(SECRET));
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -226,29 +237,45 @@ fn an_unused_entry_goes_only_after_the_new_file_is_there() {
     let (_root, path) = account_file();
     let keyring = Keyring::default();
     store(&path, &keyring);
+    *keyring.watch.lock().unwrap() = Some(path.clone());
+    // Another server, then another user name: each leaves one entry behind.
+    let mut previous = ENTRY.to_owned();
+    for (host, user) in [
+        ("other.example.test", USER),
+        ("other.example.test", "new@example.test"),
+    ] {
+        save_account(
+            &path,
+            &keyring,
+            host,
+            587,
+            user,
+            None,
+            PasswordInput::Store(NEW_SECRET),
+        )
+        .unwrap();
+        let entry = format!("{user}@{host}");
+        assert!(keyring.stored(&previous).is_none(), "{previous} is left");
+        assert!(keyring.stored(&entry).as_deref() == Some(NEW_SECRET));
+        assert_eq!(keyring.entries.lock().unwrap().len(), 1);
+        let at_delete = keyring.seen_at_delete.lock().unwrap().pop().unwrap();
+        assert!(
+            at_delete.contains(host) && at_delete.contains(user),
+            "the old entry went before the new file was in place"
+        );
+        previous = entry;
+    }
     save_account(
         &path,
         &keyring,
-        HOST,
-        587,
-        "new@example.test",
-        None,
-        PasswordInput::Store(NEW_SECRET),
-    )
-    .unwrap();
-    assert!(keyring.stored(USER).is_none());
-    assert!(keyring.stored("new@example.test").as_deref() == Some(NEW_SECRET));
-    save_account(
-        &path,
-        &keyring,
-        HOST,
+        "other.example.test",
         587,
         "new@example.test",
         None,
         PasswordInput::Reference("env://MAIL_SECRET"),
     )
     .unwrap();
-    assert!(keyring.stored("new@example.test").is_none());
+    assert!(keyring.entries.lock().unwrap().is_empty());
     let config = load_smtp_config_from(&environment(&[("MAIL_SECRET", SECRET)]), &path, &keyring)
         .unwrap()
         .unwrap();
@@ -279,9 +306,9 @@ fn a_failed_file_write_restores_the_keyring() {
     let added = save_account(
         &path,
         &keyring,
-        HOST,
+        "other.example.test",
         587,
-        "new@example.test",
+        USER,
         None,
         PasswordInput::Store(NEW_SECRET),
     );
@@ -292,8 +319,8 @@ fn a_failed_file_write_restores_the_keyring() {
         assert!(!error.contains(NEW_SECRET));
     }
     assert_eq!(fs::read_to_string(&path).unwrap(), before);
-    assert!(keyring.stored(USER).as_deref() == Some(SECRET));
-    assert!(keyring.stored("new@example.test").is_none());
+    assert!(keyring.stored(ENTRY).as_deref() == Some(SECRET));
+    assert_eq!(keyring.entries.lock().unwrap().len(), 1);
 }
 
 #[test]
@@ -309,6 +336,7 @@ fn invalid_input_changes_nothing() {
         save("a\nb", 587, USER, None, store),
         save(HOST, 0, USER, None, store),
         save(HOST, 65536, USER, None, store),
+        save("user@smtp.example.test", 587, USER, None, store),
         save(HOST, 587, "", None, store),
         save(HOST, 587, "me\0@example.test", None, store),
         save(HOST, 587, "login-name", None, store),
@@ -330,6 +358,10 @@ fn a_bad_file_names_the_field_and_never_the_value() {
     let (_root, path) = account_file();
     let base = "host = \"smtp.example.test\"\nport = 587\nusername = \"me@example.test\"\nfrom = \"me@example.test\"\n";
     for (content, field) in [
+        (
+            base.replace("\"smtp.example.test\"", "\"a@smtp.example.test\""),
+            "`host`",
+        ),
         (format!("{base}password = \"{SECRET}\"\n"), "`password`"),
         (format!("{base}password = 4711\n"), "`password`"),
         (format!("{base}tls = false\n"), "`tls`"),
@@ -375,7 +407,7 @@ fn a_missing_keyring_entry_is_explained() {
     let (_root, path) = account_file();
     let keyring = Keyring::default();
     store(&path, &keyring);
-    keyring.delete(KEYRING_SERVICE, USER).unwrap();
+    keyring.delete(KEYRING_SERVICE, ENTRY).unwrap();
     let error = load_smtp_config_from(&BTreeMap::new(), &path, &keyring).unwrap_err();
     assert!(error.contains("holds no password"), "{error}");
 }
@@ -529,4 +561,65 @@ fn a_failed_test_mail_says_why() {
     waiting.timeout = Duration::from_millis(300);
     let report = send_test_mail(waiting, OffsetDateTime::now_utc()).unwrap();
     assert_eq!(report.reason, Some("timeout"), "{}", report.detail);
+}
+
+/// Somebody who can change the file but not read the keychain names another
+/// server: the password must not follow, and nothing connects there.
+#[test]
+fn a_server_changed_in_the_file_gets_no_password_and_no_connection() {
+    let (_root, path) = account_file();
+    let keyring = Keyring::default();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let port = i64::from(listener.local_addr().unwrap().port());
+    save_account(
+        &path,
+        &keyring,
+        HOST,
+        port,
+        USER,
+        None,
+        PasswordInput::Store(SECRET),
+    )
+    .unwrap();
+    let edited = fs::read_to_string(&path)
+        .unwrap()
+        .replace(HOST, "127.0.0.1")
+        + "tls = false\n";
+    fs::write(&path, edited).unwrap();
+
+    let loaded = load_smtp_config_from(&BTreeMap::new(), &path, &keyring);
+    let error = match loaded {
+        Ok(Some(config)) => {
+            let _ = send_test_mail(config, OffsetDateTime::now_utc());
+            panic!("the password of another server was handed out");
+        }
+        other => other.map(|_| ()).unwrap_err(),
+    };
+    assert!(error.contains("holds no password"), "{error}");
+    assert!(!error.contains(SECRET));
+    assert_eq!(
+        listener.accept().unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock,
+        "a connection was opened"
+    );
+}
+
+/// Server names are not case sensitive, so the entry is found again.
+#[test]
+fn the_keyring_account_takes_the_server_in_lower_case() {
+    let (_root, path) = account_file();
+    let keyring = Keyring::default();
+    save_account(
+        &path,
+        &keyring,
+        "SMTP.Example.Test",
+        587,
+        USER,
+        None,
+        PasswordInput::Store(SECRET),
+    )
+    .unwrap();
+    assert!(keyring.stored(ENTRY).as_deref() == Some(SECRET));
+    assert!(load(&path, &keyring).password == SECRET);
 }
