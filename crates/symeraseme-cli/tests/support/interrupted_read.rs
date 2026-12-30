@@ -47,18 +47,24 @@ mod tests {
         client
             .write_all(b"request bytes the server never reads")
             .unwrap();
-        std::thread::sleep(Duration::from_millis(100));
+        // Closing with unread input makes the kernel send RST, so wait for the input.
+        server.peek(&mut [0]).unwrap();
         server.write_all(b"HTTP/1.1 200 OK\r\n\r\n").unwrap();
-        // Closing with unread input makes the kernel send RST.
         drop(server);
-        std::thread::sleep(Duration::from_millis(200));
+        if cfg!(target_os = "macos") {
+            // Once the reset arrives, the socket rejects SO_RCVTIMEO; rearm must not.
+            let deadline = Instant::now() + Duration::from_secs(30);
+            let raw = loop {
+                match client.set_read_timeout(Some(Duration::from_secs(2))) {
+                    Ok(()) => assert!(Instant::now() < deadline, "no reset arrived"),
+                    Err(error) => break error,
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            };
+            assert_eq!(raw.raw_os_error(), Some(22));
+        }
         rearm(&client, Duration::from_secs(2)).unwrap();
         if cfg!(target_os = "macos") {
-            // The reset socket rejects SO_RCVTIMEO directly; rearm must not.
-            let raw = client
-                .set_read_timeout(Some(Duration::from_secs(2)))
-                .unwrap_err();
-            assert_eq!(raw.raw_os_error(), Some(22));
             let mut chunk = [0; 64];
             let count = client.read(&mut chunk).unwrap();
             assert_eq!(&chunk[..count], b"HTTP/1.1 200 OK\r\n\r\n");
