@@ -24,7 +24,7 @@ struct MailProvider: Identifiable, Equatable {
         MailProvider(
             id: "Telekom", host: "securesmtp.t-online.de", port: 465,
             note: L("Telekom needs the separate password for email programs.")),
-        MailProvider(id: "Posteo", host: "posteo.de", port: 587),
+        MailProvider(id: "Posteo", host: "posteo.de", port: 587, note: appPasswordNote),
         MailProvider(id: "mailbox.org", host: "smtp.mailbox.org", port: 587),
         MailProvider(id: "Yahoo", host: "smtp.mail.yahoo.com", port: 465, note: appPasswordNote),
         MailProvider(id: "Fastmail", host: "smtp.fastmail.com", port: 465, note: appPasswordNote),
