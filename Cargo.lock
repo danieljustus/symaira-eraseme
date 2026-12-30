@@ -1723,7 +1723,7 @@ dependencies = [
 
 [[package]]
 name = "parity"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "rusqlite",
  "serde_json",
@@ -2555,7 +2555,7 @@ dependencies = [
 
 [[package]]
 name = "symeraseme-cli"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -2580,7 +2580,7 @@ dependencies = [
 
 [[package]]
 name = "symeraseme-core"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "symeraseme-engine"
-version = "0.28.0"
+version = "0.29.0"
 dependencies = [
  "hex",
  "serde",

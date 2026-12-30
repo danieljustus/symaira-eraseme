@@ -2,7 +2,11 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [v0.29.0] - 2026-12-30
+
+You can now set up the account that sends your requests in the app. If the daily
+job runs on Linux from a directory with a space, `%` or `$`, run `symeraseme
+schedule install` once after the update.
 
 ### Security
 
