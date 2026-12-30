@@ -9,6 +9,7 @@ struct CampaignsView: View {
     @State private var selection: DashboardCampaign.ID?
     @State private var showExecuteAlert = false
     @State private var showIdentitySheet = false
+    @State private var showMailSheet = false
     @State private var pendingExecuteId: String?
 
     var body: some View {
@@ -59,9 +60,19 @@ struct CampaignsView: View {
         }
         // Without a name no broker can find the user, and every request fails.
         .sheet(isPresented: $showIdentitySheet) {
-            if case .ready = serverManager.identity.state { showExecuteAlert = true }
+            if case .ready = serverManager.identity.state { Task { await askToExecute() } }
         } content: {
             IdentitySheet(identity: serverManager.identity)
+        }
+        // Without an account every email request fails.
+        .sheet(isPresented: $showMailSheet) {
+            if serverManager.mailAccount.account != nil {
+                showExecuteAlert = true
+            } else {
+                pendingExecuteId = nil
+            }
+        } content: {
+            MailAccountSheet(mail: serverManager.mailAccount)
         }
         .alert(L("Execute Campaign?"), isPresented: $showExecuteAlert) {
             Button(L("Cancel"), role: .cancel) { pendingExecuteId = nil }
@@ -87,6 +98,15 @@ struct CampaignsView: View {
         await serverManager.identity.load()
         if serverManager.identity.state == .missing {
             showIdentitySheet = true
+        } else {
+            await askToExecute()
+        }
+    }
+
+    private func askToExecute() async {
+        if serverManager.pid != nil { await serverManager.mailAccount.load() }
+        if MailAccountStore.blocksExecution(serverPID: serverManager.pid, state: serverManager.mailAccount.state) {
+            showMailSheet = true
         } else {
             showExecuteAlert = true
         }

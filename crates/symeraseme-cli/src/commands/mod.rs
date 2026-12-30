@@ -16,6 +16,7 @@ pub mod generate_scheduler;
 pub mod grant;
 pub mod help;
 pub mod init_profile;
+pub mod mail_account;
 pub mod manual_tasks;
 pub mod mcp;
 pub mod migrate;
@@ -52,6 +53,7 @@ pub fn all_groups() -> &'static [&'static str] {
         grant::COMMAND_GROUP,
         help::COMMAND_GROUP,
         init_profile::COMMAND_GROUP,
+        mail_account::COMMAND_GROUP,
         manual_tasks::COMMAND_GROUP,
         mcp::COMMAND_GROUP,
         migrate::COMMAND_GROUP,

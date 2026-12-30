@@ -1,5 +1,17 @@
 # Go → Rust executable contract matrix
 
+## Post-cutover addition: a stored mail account (2026-12-30, #1494)
+
+Go read the SMTP sender from variables only, which an app started from Finder
+never sees. `email::config::load_smtp_config` now reads `mail-account.toml` in
+the data directory when `SYMERASEME_SMTP_HOST` is unset, and the CLI gains
+`mail-account set|show|test|remove` without an MCP counterpart. Port 465 uses
+TLS from the first byte. The frozen Go records stay untouched:
+`tests/support/post_cutover_1494.rs` inserts exactly the root help row and the
+bash completion functions, `SMTP_NOT_CONFIGURED` and the description of
+`manual_tasks_send` name the new way, and the zsh, fish and PowerShell scripts
+list no command names and stay as recorded.
+
 ## Post-cutover contract changes: planning named brokers, recording a hand-sent request and linking web-form tasks (2026-12-03, #1392)
 
 **Naming brokers in a plan.** Go's `plan create` and the MCP tool `plan_create`

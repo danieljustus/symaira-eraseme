@@ -7,7 +7,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -187,6 +187,9 @@ fn smtp_server() -> (u16, thread::JoinHandle<Vec<String>>) {
             match line.trim_end() {
                 command if command.starts_with("EHLO") => {
                     reply(&mut io, b"250-localhost\r\n250 8BITMIME\r\n")
+                }
+                command if command.starts_with("AUTH PLAIN ") => {
+                    reply(&mut io, b"235 authenticated\r\n")
                 }
                 command if command.starts_with("MAIL FROM") => reply(&mut io, b"250 ok\r\n"),
                 command if command.starts_with("RCPT TO") => reply(&mut io, b"250 ok\r\n"),
@@ -451,4 +454,81 @@ fn plan_execute_renders_and_sends_the_request_letter() {
         .expect("SENT");
     assert_eq!(sent_event.payload["message_id"], message_id);
     assert_eq!(sent_event.payload["to"], BROKER_ADDRESS);
+}
+
+/// #1494: a server started before `mail-account set` sends afterwards, with the
+/// stored account and without a restart.
+#[test]
+fn a_running_server_sends_with_an_account_stored_after_its_start() {
+    let sandbox = sandbox();
+    let token = symeraseme_core::identity::ConsentStore::new(&sandbox.data)
+        .issue_token("execute", 600)
+        .expect("consent token");
+    let mut server = Command::new(program())
+        .args(["mcp", "--stdio"])
+        .current_dir(&sandbox.cwd)
+        .env_clear()
+        .env("HOME", &sandbox.home)
+        .env("USERPROFILE", &sandbox.home)
+        .env("LC_ALL", "C")
+        .env("TZ", "UTC")
+        .env("SYMERASEME_DATA_DIR", &sandbox.data)
+        .env("SYMERASEME_IDENTITY_MASTER_KEY", MASTER_KEY)
+        .env("TEST_MAIL_SECRET", "dummy-mail-password")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("server process");
+    let mut input = server.stdin.take().expect("stdin");
+    let mut answers = BufReader::new(server.stdout.take().expect("stdout"));
+    let mut send = |id: u64| {
+        let call = json!({"jsonrpc": "2.0", "id": id, "method": "tools/call", "params": {
+            "name": "manual_tasks_send",
+            "arguments": {"task_id": 1, "consent_token": token}
+        }});
+        writeln!(input, "{call}").expect("request");
+        let mut answer = String::new();
+        answers.read_line(&mut answer).expect("answer");
+        answer
+    };
+
+    let before = send(1);
+    assert!(before.contains("SMTP is not configured"), "{before}");
+
+    let (port, smtp) = smtp_server();
+    ok(&run(
+        &sandbox,
+        &[
+            "mail-account",
+            "set",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            &port.to_string(),
+            "--username",
+            "erika@example.test",
+            "--password-ref",
+            "env://TEST_MAIL_SECRET",
+        ],
+        None,
+    ));
+    let account = sandbox.data.join("mail-account.toml");
+    let mut stored = fs::read_to_string(&account).expect("account file");
+    stored.push_str("tls = false\n");
+    fs::write(&account, stored).expect("local server without TLS");
+
+    let after = send(2);
+    assert!(after.contains("message_id"), "{after}");
+    assert!(!after.contains("dummy-mail-password"));
+    let transcript = smtp.join().expect("SMTP server");
+    assert!(
+        transcript
+            .iter()
+            .any(|line| line.starts_with("AUTH PLAIN ")),
+        "the account signs in"
+    );
+    assert!(transcript.contains(&"RCPT TO:<privacy@broker.test>\r\n".to_owned()));
+    assert_eq!(task_status(&sandbox.data), "completed");
+    drop(input);
+    server.wait().expect("server exit");
 }

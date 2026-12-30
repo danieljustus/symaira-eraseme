@@ -249,9 +249,12 @@ The reminder goes to the recipient of the request's first `SENT` event, with
 `In-Reply-To` and `References` set to its Message-ID, rendered from
 `registry/laws/gdpr-reminder.{de,en}.md.j2` by the request's locale. A dry run
 returns `to`, `subject`, `body`, `in_reply_to` and `reminder_number` without
-writing. A live run needs an SMTP sender (`SYMERASEME_SMTP_HOST`, `_PORT`,
-`_USER`, `_PASSWORD` as literal or secret reference, `_FROM`, `_TLS`) and the
-same consent as `execute`; the single-use token is checked only after the
+writing. A live run needs an SMTP sender and the same consent as `execute`.
+The sender is read on every call: while `SYMERASEME_SMTP_HOST` is set, the
+variables (`_HOST`, `_PORT`, `_USER`, `_PASSWORD` as literal or secret
+reference, `_FROM`, `_TLS`) decide alone, otherwise `mail-account.toml` in the
+data directory does (`symeraseme mail-account set`). The two are never mixed,
+and no MCP tool reads or changes the account. `execute` uses the same sender; the single-use token is checked only after the
 sender, the identity profile and the task proved usable. On success the task is
 completed with `REMINDER_SENT` (`count`, `days_since_sent`, `message_id`,
 `to`, source `user`) and the result adds `sent: true` and `message_id`. The

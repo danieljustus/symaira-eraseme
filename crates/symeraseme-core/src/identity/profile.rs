@@ -1309,6 +1309,46 @@ fn profile_plaintext(profile: &Profile) -> Result<Vec<u8>, ProfileError> {
     serde_json::to_vec_pretty(&payload).map_err(|_| ProfileError::Write)
 }
 
+/// Writes `bytes` to a same-directory temporary file with mode 0600, fsyncs it,
+/// renames it over `target` and fsyncs the directory. A failure leaves `target`
+/// as it was.
+pub(crate) fn write_private_file(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let directory = target.parent().unwrap_or(Path::new("."));
+    let name = target
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or(std::io::ErrorKind::InvalidInput)?;
+    let temporary = directory.join(format!(
+        ".{name}.tmp-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|value| value.as_nanos())
+            .unwrap_or_default()
+    ));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let write = (|| -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = options.open(&temporary)?;
+        file.write_all(bytes)?;
+        file.sync_all()
+    })();
+    if let Err(error) = write.and_then(|()| std::fs::rename(&temporary, target)) {
+        let _ = std::fs::remove_file(&temporary);
+        return Err(error);
+    }
+    if let Ok(handle) = std::fs::File::open(directory) {
+        let _ = handle.sync_all();
+    }
+    Ok(())
+}
+
 /// Encrypt and durably write a profile with an already-initialized key.
 ///
 /// The write is a same-directory temporary file with mode 0600, fsync, atomic
@@ -1331,42 +1371,7 @@ pub fn save_profile<K: KeyringBackend>(
     let plaintext = Zeroizing::new(profile_plaintext(profile)?);
     let encrypted = encrypt_profile(&plaintext, key.as_bytes())?;
 
-    let name = target
-        .file_name()
-        .and_then(|value| value.to_str())
-        .ok_or(ProfileError::Write)?;
-    let temporary = directory.join(format!(
-        ".{name}.tmp-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|value| value.as_nanos())
-            .unwrap_or_default()
-    ));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let write = (|| -> std::io::Result<()> {
-        use std::io::Write;
-        let mut file = options.open(&temporary)?;
-        file.write_all(&encrypted)?;
-        file.sync_all()
-    })();
-    if write.is_err() {
-        let _ = std::fs::remove_file(&temporary);
-        return Err(ProfileError::Write);
-    }
-    if std::fs::rename(&temporary, &target).is_err() {
-        let _ = std::fs::remove_file(&temporary);
-        return Err(ProfileError::Write);
-    }
-    if let Ok(handle) = std::fs::File::open(directory) {
-        let _ = handle.sync_all();
-    }
+    write_private_file(&target, &encrypted).map_err(|_| ProfileError::Write)?;
     Ok(target)
 }
 

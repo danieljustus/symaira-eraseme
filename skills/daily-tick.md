@@ -82,9 +82,9 @@ symeraseme manual-tasks show 3
   symeraseme manual-tasks send 3 --consent <token>
   ```
 
-  Sending needs `SYMERASEME_SMTP_HOST`, `SYMERASEME_SMTP_USER` and
-  `SYMERASEME_SMTP_PASSWORD` (a `symvault://` reference works; see
-  `.env.example`). It is refused when the broker replied in the meantime.
+  Sending needs the user's mail account (`symeraseme mail-account set` or the
+  app's Settings) or the `SYMERASEME_SMTP_*` variables (see `.env.example`).
+  It is refused when the broker replied in the meantime.
 - `reminder_due` for another channel, or a reminder you sent yourself: send
   it by hand, then mark the task done; this records the event:
 

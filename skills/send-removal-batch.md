@@ -5,7 +5,7 @@ Guide an AI agent or user through executing a planned removal campaign.
 ## Prerequisites
 
 - [Campaign planned](plan-removal-campaign.md) (`symeraseme plan create`)
-- [SMTP settings configured](SKILL.md#setup--identity) for the outgoing mail provider
+- [Mail account set up](SKILL.md#setup--identity) by the user (`symeraseme mail-account set` or the app's Settings)
 - Consent token issued for destructive operations
 
 ## Step 1: Dry-run first
@@ -122,5 +122,6 @@ symeraseme grant --list --output json
 |---------|-------|-----|
 | Consent required | No valid consent token supplied | Issue a token via `grant execute`, then supply `--consent` or `--consent-file` |
 | `Campaign 'X' not found` | Campaign not planned | Run `plan create` first |
-| `Error sending email` | SMTP configuration or credentials unavailable | Check the provider's `SYMERASEME_SMTP_*` settings |
+| `SMTP is not configured` | No mail account | Ask the user to run `symeraseme mail-account set` or to use the app's Settings |
+| `Error sending email` | Wrong settings or password | Check `symeraseme mail-account show`; `symeraseme mail-account test` names the reason |
 | `No removal requests planned` | No matching requests | Check `plan show` for the campaign |

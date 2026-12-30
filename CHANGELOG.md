@@ -10,6 +10,17 @@ All notable changes to this project are documented in this file.
   On Linux another program on the same D-Bus could end the connection to the
   keyring or use up memory.
 
+### Added
+
+- You can set up the mail account that sends your requests without a terminal.
+  The macOS app has a "Mail Account" section in Settings with common providers,
+  a test mail and removal, and asks for the account before the first campaign
+  is executed. The new command `symeraseme mail-account set|show|test|remove`
+  does the same. The settings are kept in `mail-account.toml` in the data
+  directory. The password goes into the OS keyring, or the file holds a secret
+  reference. While `SYMERASEME_SMTP_HOST` is set, the `SYMERASEME_SMTP_*`
+  variables still decide alone (#1494).
+
 ### Fixed
 
 - `generate-dashboard` and the MCP tool failed as soon as a campaign covered all
@@ -40,6 +51,8 @@ All notable changes to this project are documented in this file.
   source had no `schedules` directory, and turned one installed job into three.
   It now writes the wrappers and only the jobs that were installed, also when an
   interrupted run resumes (#1483).
+- A mail server on port 465 no longer hangs until the timeout. This port now
+  uses TLS from the first byte (#1494).
 
 ## [v0.28.0] - 2026-12-28
 

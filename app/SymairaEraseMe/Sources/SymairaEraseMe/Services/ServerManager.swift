@@ -69,6 +69,11 @@ final class ServerManager: ObservableObject {
     /// Name and address of the user, kept by the same binary and data directory.
     private(set) lazy var identity = IdentityStore { [unowned self] in try await runCommand($0) }
 
+    /// The account that sends the requests, kept the same way.
+    private(set) lazy var mailAccount = MailAccountStore { [unowned self] in
+        try await runCommand($0, stdin: $1, timeout: $2)
+    }
+
     typealias Probe = @MainActor () async -> ConnectionStatus
     private let probe: Probe
     private let startTimeout: Duration
@@ -295,14 +300,16 @@ final class ServerManager: ObservableObject {
     }
 
     /// Runs one command of the server's binary on the server's data directory.
-    func runCommand(_ arguments: [String]) async throws -> CLIResult {
+    /// A secret goes into `stdin`, never into `arguments`.
+    func runCommand(_ arguments: [String], stdin: Data? = nil, timeout: Double? = nil) async throws -> CLIResult {
         let plan = resolveLaunchPlan()
         guard let executable = plan.executable else {
             throw CLIRunnerError.binaryNotFound(tool: "symeraseme")
         }
         let environment = dataDir.isEmpty
             ? [:] : ["SYMERASEME_DATA_DIR": (dataDir as NSString).expandingTildeInPath]
-        return try await CLIRunner().run(executable, arguments: arguments, environment: environment)
+        return try await CLIRunner().run(
+            executable, arguments: arguments, stdin: stdin, timeout: timeout, environment: environment)
     }
 
     // MARK: - Launch-plan resolution

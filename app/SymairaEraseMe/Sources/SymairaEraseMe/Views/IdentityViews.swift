@@ -116,7 +116,13 @@ private struct UnreadableDetails: View {
 /// dashboard. The next open step carries the primary button.
 struct SetupSteps: View {
     @ObservedObject var identity: IdentityStore
-    @State private var editing = false
+    @ObservedObject var mail: MailAccountStore
+    @State private var editing: Editing?
+
+    private enum Editing: String, Identifiable {
+        case details, mailAccount
+        var id: String { rawValue }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SymairaSpacing.large) {
@@ -130,20 +136,36 @@ struct SetupSteps: View {
                 1, title: L("Enter your details"), detail: L("Brokers need your name and email address to find your data."),
                 isDone: identity.hasDetails, isNext: !identity.hasDetails,
                 button: identity.hasDetails ? L("Edit Details…") : L("Enter Details…")
-            ) { editing = true }
+            ) { editing = .details }
             if case .unreadable(let reason) = identity.state {
                 UnreadableDetails(identity: identity, reason: reason)
             }
             step(
-                2, title: L("Create your first campaign"), detail: L("Choose which brokers get a request. Nothing is sent until you execute it."),
-                isDone: false, isNext: identity.hasDetails, button: L("New Campaign")
+                2, title: L("Set up your mail account"), detail: L("Requests go out by email from your own address."),
+                isDone: mail.account != nil, isNext: identity.hasDetails && mail.account == nil,
+                button: mail.account != nil ? L("Edit Mail Account…") : L("Set Up Mail Account…")
+            ) { editing = .mailAccount }
+            if case .unreadable(let reason) = mail.state {
+                SymairaNotice(title: L("The mail account cannot be read"), message: reason, tone: .critical)
+            }
+            step(
+                3, title: L("Create your first campaign"), detail: L("Choose which brokers get a request. Nothing is sent until you execute it."),
+                isDone: false, isNext: identity.hasDetails && mail.account != nil, button: L("New Campaign")
             ) { AppCommandCenter.shared.newCampaign() }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .symairaCard()
         .symairaControlTier(.page)
-        .sheet(isPresented: $editing) { IdentitySheet(identity: identity) }
-        .task { await identity.load() }
+        .sheet(item: $editing) { sheet in
+            switch sheet {
+            case .details: IdentitySheet(identity: identity)
+            case .mailAccount: MailAccountSheet(mail: mail)
+            }
+        }
+        .task {
+            await identity.load()
+            await mail.load()
+        }
     }
 
     private func step(

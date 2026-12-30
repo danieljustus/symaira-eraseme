@@ -10,7 +10,7 @@ use std::fmt;
 use time::{OffsetDateTime, UtcOffset};
 
 mod network;
-pub use network::{NetSmtpTransport, SmtpConfig};
+pub use network::{NetSmtpTransport, SmtpConfig, SmtpStage};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EmailMessage {
