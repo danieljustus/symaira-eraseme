@@ -79,8 +79,22 @@ pub fn readable_text(header: &[u8], body: &[u8]) -> String {
     out
 }
 
+/// The header fields. A line that is none does not hide the others: they may
+/// say that the part is an attachment.
+fn header_fields(header: &[u8]) -> Vec<(String, String)> {
+    read_header(header).unwrap_or_else(|_| {
+        let folded = |line: &&[u8]| line.starts_with(b" ") || line.starts_with(b"\t");
+        let kept: Vec<&[u8]> = header
+            .split_inclusive(|byte| *byte == b'\n')
+            .skip_while(folded)
+            .filter(|line| folded(line) || line.contains(&b':'))
+            .collect();
+        read_header(&kept.concat()).unwrap_or_default()
+    })
+}
+
 fn entity_text(header: &[u8], body: &[u8], depth: usize) -> Option<Found> {
-    let fields = read_header(header).unwrap_or_default();
+    let fields = header_fields(header);
     let field = |name| header_value(&fields, name).unwrap_or_default();
     let lowered = |value: &str| value.trim().to_ascii_lowercase();
     if lowered(field("Content-Disposition")).starts_with("attachment") {
@@ -253,22 +267,28 @@ fn decode_quoted_printable(body: &[u8]) -> Vec<u8> {
 // ponytail: covers UTF-8 and the Western European single-byte charsets. Take
 // encoding_rs if brokers that write in another charset get into the registry.
 fn decode_charset(charset: &str, bytes: &[u8]) -> String {
+    let single_byte = matches!(
+        charset,
+        "iso-8859-1" | "iso-8859-15" | "latin1" | "windows-1252"
+    );
     match std::str::from_utf8(bytes) {
         Ok(text) => text.to_owned(),
-        // Only the last character is cut off.
-        Err(error) if error.error_len().is_none() => {
+        // Only the last character is cut off. In a text declared as single-byte
+        // that holds no other UTF-8, it is a character of its own.
+        Err(error)
+            if error.error_len().is_none()
+                && !(single_byte && bytes[..error.valid_up_to()].is_ascii()) =>
+        {
             String::from_utf8_lossy(&bytes[..error.valid_up_to()]).into_owned()
         }
-        Err(_) => match charset {
-            "" | "us-ascii" | "iso-8859-1" | "iso-8859-15" | "latin1" | "windows-1252" => bytes
-                .iter()
-                .map(|byte| match byte {
-                    0x80..=0x9f => WINDOWS_1252[usize::from(byte - 0x80)],
-                    _ => char::from(*byte),
-                })
-                .collect(),
-            _ => String::from_utf8_lossy(bytes).into_owned(),
-        },
+        Err(_) if single_byte || matches!(charset, "" | "us-ascii") => bytes
+            .iter()
+            .map(|byte| match byte {
+                0x80..=0x9f => WINDOWS_1252[usize::from(byte - 0x80)],
+                _ => char::from(*byte),
+            })
+            .collect(),
+        Err(_) => String::from_utf8_lossy(bytes).into_owned(),
     }
 }
 
@@ -532,6 +552,24 @@ epilogue
             read(&((0..depth).map(part).collect::<String>() + "\ninner"))
         };
         assert_eq!((nested(8), nested(40)), ("inner".to_owned(), String::new()));
+    }
+
+    #[test]
+    fn a_broken_header_line_does_not_turn_an_attachment_into_text() {
+        let text = read(
+            "Content-Type: multipart/mixed; boundary=x\n\n--x\n\nLetter\n--x\n\
+             Content-Disposition: attachment;\n filename=a.txt\nbroken line\n\nsecret\n--x\n\
+             broken line\nContent-Type: text/plain\n\nPostscript\n--x--\n",
+        );
+        assert_eq!(text, "Letter\n\nPostscript");
+    }
+
+    #[test]
+    fn a_declared_single_byte_text_keeps_its_last_character() {
+        let latin = b"Content-Type: text/plain; charset=ISO-8859-1\r\n";
+        assert_eq!(readable_text(latin, b"caf\xe9"), "café");
+        // Mislabelled UTF-8 that the fetch limit cut off.
+        assert_eq!(readable_text(latin, b"Gr\xc3\xbc\xc3"), "Grü");
     }
 
     #[test]

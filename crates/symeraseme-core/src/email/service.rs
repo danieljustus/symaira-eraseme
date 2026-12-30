@@ -5,13 +5,19 @@
 //! Ported from `internal/email/service.go`.
 
 use crate::email::hwm::{HwmStore, MemoryHwmStore, StagingHwmStore};
-use crate::email::policy::{match_reply_to_request, parse_email_body, poll_folders};
+use crate::email::policy::{match_reply_to_request, poll_folders};
 use crate::email::session::ImapDialer;
 use crate::email::types::{ImapConfig, ImapError, MatchedMessage, RemovalRequest};
 use std::collections::HashMap;
 
 /// Room for a letter with its links. The classifier takes less than this.
 const REPLY_TEXT_BYTES: usize = 10_000;
+
+/// The start of a reply that is stored, cut between two characters.
+fn stored_text(text: &str) -> &str {
+    let text = text.trim();
+    &text[..text.floor_char_boundary(REPLY_TEXT_BYTES)]
+}
 
 /// Persistence boundary for inbox replies. Implementations store bounded
 /// snippets and parsed metadata — never credentials or raw authentication
@@ -46,10 +52,7 @@ impl<'a> InboxService<'a> {
         if let Some(store) = store {
             for reply in &matched {
                 store
-                    .insert(
-                        reply,
-                        &parse_email_body(&reply.message.text, REPLY_TEXT_BYTES),
-                    )
+                    .insert(reply, stored_text(&reply.message.text))
                     .map_err(|cause| {
                         ImapError::new(format!("email: persist inbox reply: {cause}"))
                     })?;
@@ -59,5 +62,21 @@ impl<'a> InboxService<'a> {
             ImapError::new(format!("email: commit inbox high-water mark: {cause}"))
         })?;
         Ok(matched)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stored_reply_keeps_its_limit_and_whole_characters() {
+        let ascii = "a".repeat(REPLY_TEXT_BYTES + 1);
+        assert_eq!(stored_text(&ascii).len(), REPLY_TEXT_BYTES);
+        assert_eq!(stored_text(&ascii[1..]), &ascii[1..]);
+        let umlauts = format!("a{}", "ü".repeat(REPLY_TEXT_BYTES));
+        let stored = stored_text(&umlauts);
+        assert_eq!(stored.len(), REPLY_TEXT_BYTES - 1);
+        assert!(stored.ends_with('ü'));
     }
 }
