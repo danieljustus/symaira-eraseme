@@ -2,7 +2,7 @@
 mod json;
 use crate::scheduler::{self, Platform};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -303,9 +303,7 @@ fn platform(o: &Options<'_>) -> Result<Platform, String> {
 fn generated(o: &Options<'_>, d: &str) -> Result<BTreeMap<String, String>, String> {
     let mut c = o.scheduler_config.clone();
     c.platform = Some(platform(o)?);
-    if c.output_dir.is_empty() {
-        c.output_dir = join(d, "schedules")
-    }
+    c.output_dir = wrapper_dir(o, d);
     if c.tick_hour == 0 && c.tick_minute == 0 {
         c.tick_hour = 10
     }
@@ -319,6 +317,46 @@ fn generated(o: &Options<'_>, d: &str) -> Result<BTreeMap<String, String>, Strin
         c.project_dir = o.project_dir.clone()
     }
     scheduler::generate(&c).map_err(|e| e.to_string())
+}
+/// The directory the migrated units call their wrappers in.
+fn wrapper_dir(o: &Options<'_>, d: &str) -> String {
+    [&o.scheduler_config.output_dir, &o.scheduler_dest]
+        .into_iter()
+        .find(|path| !path.is_empty())
+        .cloned()
+        .unwrap_or_else(|| join(d, "schedules"))
+}
+/// The job a native unit file belongs to: `tick`, `poll` or `rescan`.
+fn job(unit: &str) -> &str {
+    let stem = unit.rsplit_once('.').map_or(unit, |(stem, _)| stem);
+    stem.rsplit(['.', '-']).next().unwrap_or(stem)
+}
+/// The native unit files an earlier run of this migration planned, from its
+/// backup marker. A rewritten unit no longer looks Python-era, so the unit
+/// files alone would forget what is still to be written.
+fn planned_units(source: &str, destination: &str) -> Vec<String> {
+    let Some(state) = fs::read(join(destination, ".migration-state.json"))
+        .ok()
+        .and_then(|data| json::state(&data).ok())
+        .filter(|state| {
+            state.source_root == source
+                && state.destination_root == destination
+                && !state.backup_dir.is_empty()
+        })
+    else {
+        return Vec::new();
+    };
+    let marker = fs::read(join(&state.backup_dir, ".complete.json"))
+        .ok()
+        .and_then(|data| serde_json::from_slice::<serde_json::Value>(&data).ok())
+        .unwrap_or_default();
+    marker["artifacts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|id| id.as_str()?.strip_prefix("scheduler:native:"))
+        .map(str::to_owned)
+        .collect()
 }
 fn native_root(home: &str, p: Platform) -> String {
     match p {
@@ -464,12 +502,14 @@ pub fn detect(o: &Options<'_>) -> Result<Detection, String> {
         o.scheduler_source.clone()
     };
     let dst = if o.scheduler_dest.is_empty() {
-        join(&d, "schedules")
+        wrapper_dir(o, &d)
     } else {
         o.scheduler_dest.clone()
     };
+    let planned = planned_units(&s, &d);
+    let mut jobs = BTreeSet::new();
     for (src, dst, native) in [
-        (src, dst, false),
+        (src.clone(), dst.clone(), false),
         (
             native_root(&o.home_dir, p),
             native_root(&o.home_dir, p),
@@ -479,7 +519,7 @@ pub fn detect(o: &Options<'_>) -> Result<Detection, String> {
         if native && (o.home_dir.is_empty() || src.is_empty()) {
             continue;
         }
-        let names: Vec<_> = files
+        let mut names: Vec<_> = files
             .keys()
             .filter(|n| !native || native_file(n, p))
             .collect();
@@ -508,6 +548,22 @@ pub fn detect(o: &Options<'_>) -> Result<Detection, String> {
                 })?;
             }
         }
+        if native {
+            // Only the jobs that were installed before; a systemd job is its
+            // service and timer together.
+            let mut wanted: BTreeSet<&str> = planned.iter().map(|unit| job(unit)).collect();
+            if legacy {
+                wanted.extend(
+                    names
+                        .iter()
+                        .filter(|n| exists(&join(&src, n)))
+                        .map(|n| job(n)),
+                );
+            }
+            names.retain(|n| wanted.contains(job(n)));
+            jobs.extend(names.iter().map(|n| job(n).to_owned()));
+            legacy = !names.is_empty();
+        }
         if legacy {
             for n in names {
                 let path = join(&src, n);
@@ -524,6 +580,26 @@ pub fn detect(o: &Options<'_>) -> Result<Detection, String> {
                 )
             }
         }
+    }
+    // A unit without its wrapper cannot run, whatever the source held.
+    for job in jobs {
+        let name = format!("symeraseme-{job}.sh");
+        let id = format!("scheduler:{name}");
+        if result.artifacts.iter().flatten().any(|a| a.id == id) {
+            continue;
+        }
+        let existing = join(&src, &name);
+        result.add(
+            &id,
+            "scheduler",
+            if exists(&existing) {
+                existing
+            } else {
+                String::new()
+            },
+            join(&dst, &name),
+            "Wrapper script of a Python-era native scheduler unit",
+        )
     }
     if let Some(a) = &mut result.artifacts {
         a.sort_by(|a, b| a.id.cmp(&b.id));
@@ -901,11 +977,7 @@ fn mutate(
                 .map_err(|e| (e.clone(), e))
                 .and_then(|(mut data, mode)| {
                     if a.kind == "scheduler" {
-                        let wrapper = if o.scheduler_config.output_dir.is_empty() {
-                            join(destination, "schedules")
-                        } else {
-                            o.scheduler_config.output_dir.clone()
-                        };
+                        let wrapper = wrapper_dir(o, destination);
                         let content = String::from_utf8_lossy(&data);
                         data = scheduler::set_wrapper_dir(&a.destination, &content, &wrapper)
                             .into_bytes();

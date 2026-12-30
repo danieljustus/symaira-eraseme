@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- `schedule install` and `migrate` wrote cron and systemd entries that never ran
+  for a directory with a space, `%`, `$`, quotes or another character with a
+  meaning of its own; the generated `install.sh` had the same problem. A
+  directory name with a line break is now refused (#1482).
+- `schedule install` left the `poll` and `rescan` templates and wrappers of
+  earlier releases in `<data_dir>/schedules`, so running `install.sh` set all
+  three jobs up again. It now removes them, and the systemd `install.sh` enables
+  only the daily timer (#1495).
+- `migrate` wrote native units without the wrapper scripts they call when the
+  source had no `schedules` directory, and turned one installed job into three.
+  It now writes the wrappers and only the jobs that were installed, also when an
+  interrupted run resumes (#1483).
+
 ## [v0.28.0] - 2026-12-28
 
 After the update, run `symeraseme schedule install` once if you use the daily

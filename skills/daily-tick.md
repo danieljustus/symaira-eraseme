@@ -120,8 +120,9 @@ removed, because `tick` already records `RE_SCAN_TRIGGERED`. On macOS its output
 is in `<data_dir>/schedules/com.symeraseme.tick.log`. Inbox polling is
 not installed: `poll-inbox` reads `IMAP_USERNAME`, `IMAP_PASSWORD` and
 `IMAP_HOST` from its environment, which launchd, systemd and cron do not
-provide. To poll on a schedule, run `generate-scheduler --output-dir <dir>`,
-add those variables to `symeraseme-poll.sh` (a `symvault://` reference keeps the
+provide. To poll on a schedule, run `generate-scheduler --output-dir <dir>`
+with a directory other than `<data_dir>/schedules` (`schedule install` removes
+the `poll` and `rescan` files there), add those variables to `symeraseme-poll.sh` (a `symvault://` reference keeps the
 password out of the file) and load its unit yourself. `schedule install
 --dry-run` previews the full generator output.
 

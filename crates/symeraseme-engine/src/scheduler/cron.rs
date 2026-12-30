@@ -1,4 +1,4 @@
-use super::{Config, poll_wrapper, wrapper};
+use super::{Config, needs_quoting, output_directory, poll_wrapper, wrapper};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
@@ -29,7 +29,8 @@ pub(super) fn generate(
             &cfg.venv_activate,
         ),
     );
-    files.insert("install.sh".to_string(), install_script());
+    let quoted = needs_quoting(&output_directory(cfg));
+    files.insert("install.sh".to_string(), install_script(quoted));
     files.insert("uninstall.sh".to_string(), uninstall_script());
     files.insert(
         "crontab.txt".to_string(),
@@ -69,7 +70,18 @@ fn block_removal_script() -> &'static str {
      '"
 }
 
-fn install_script() -> String {
+/// Does what [`super::cron_word`] does, for the directory the script is in.
+const QUOTE_ENTRY_DIR: &str = r#"# Quoted for the shell and cron, then escaped for the sed replacement below.
+ENTRY_DIR=$(printf '%s' "$SCRIPT_DIR" | sed "s/'/'\\\\''/g; s/%/'\\\\%'/g")
+ENTRY_DIR=$(printf '%s' "'$ENTRY_DIR'" | sed 's/[\\&|]/\\&/g')
+"#;
+
+fn install_script(quoted: bool) -> String {
+    let (prepare, directory) = if quoted {
+        (QUOTE_ENTRY_DIR, "$ENTRY_DIR")
+    } else {
+        ("", "$SCRIPT_DIR")
+    };
     format!(
         "#!/usr/bin/env bash\n\
          set -euo pipefail\n\
@@ -78,7 +90,8 @@ fn install_script() -> String {
          TEMP=$(mktemp)\n\
          trap 'rm -f \"$TEMP\"' EXIT\n\
          (crontab -l 2>/dev/null || true) | {} > \"$TEMP\"\n\
-         sed \"s|{{wrapper_dir}}|$SCRIPT_DIR|g\" \"$SCRIPT_DIR/crontab.txt\" >> \"$TEMP\"\n\
+         {prepare}\
+         sed \"s|{{wrapper_dir}}|{directory}|g\" \"$SCRIPT_DIR/crontab.txt\" >> \"$TEMP\"\n\
          crontab \"$TEMP\"\n\
          printf 'Crontab installed. Wrappers in: %s\\n' \"$SCRIPT_DIR\"\n",
         block_removal_script()
